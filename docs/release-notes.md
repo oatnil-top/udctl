@@ -43,6 +43,32 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.197.0 (2026-11-29)
+
+**Months are now counted in your own time zone, not in UTC.** Also in this release: a list of the devices that sync photos, and a fix for agents that were meant to run on one of your machines but ran on the server. No database migrations.
+
+### New Features
+
+- **Sync devices on the Photos page.** The filter row shows "Sync devices" with a count when any device has photo sync set up. The list gives each device's name, whether sync is on, Wi-Fi only, and when it last synced or reported; a device not heard from for more than 7 days shows only that time. You can remove a device's record. This removes the record only, not photos, and the device reappears the next time it reports. It does not turn sync on or off on another device.
+- **API: transactions by month.** `GET /api/v1/transactions` returns one month of expenses and income together, grouped by day with totals per currency, and `GET /api/v1/transactions/months` lists the months that have records. No screen in this release uses them yet.
+- **API: expenses by attachment.** `GET /api/v1/expense?resource_id=` returns the expenses recognized from the given files (up to 50 ids).
+
+### Bug Fixes
+
+- **Monthly totals and budgets follow your time zone.** This month's income, expense and budget "Spent" cut months at UTC midnight, so east of UTC anything recorded early on the 1st counted in the previous month (in UTC+8, before 08:00), and the current month could show too little or nothing. The web and desktop apps now send the device's time zone. In the API, `GET /cash-flow` and `GET /budget-with-expenses` take an optional `tz` (an IANA name such as `Asia/Singapore`); without it they count in UTC as before.
+- **Dates of expenses and income show your local day.** Some places, including the edit form, the recurring payments list and the `ud` CLI, showed the UTC day, one day early for records made in the first hours of a day east of UTC.
+- **Agents pinned to a machine run there.** `ud apply` did not send `runtimes`, so an agent created with `daemon_mode: fixed` and `default_daemon_id` ran on the server. The CLI now sends `runtimes`, and the server places a fixed agent with a default machine and no `runtimes` on that machine.
+
+### Upgrade Notes (self-hosted)
+
+- Back up your database before upgrading. There are no new migrations, environment variables or settings.
+- Upgrade the server before the apps and the CLI.
+- **`ud apply` of an Agent now refuses unknown keys under `spec`.** Before, they were ignored silently. If a manifest of yours is refused, remove or correct the key it names.
+- **Agents created before this upgrade are not moved.** If one should run on your machine but runs on the server, set its `runtimes` to `["daemon:<machine-id>"]`.
+- Upgrading the CLI: `npm i -g @oatnil/ud` (npm), `brew update && brew upgrade ud` (Homebrew), or install the new desktop app if the app installed your `ud`. Use one route, not several. Check with `ud --version`, which must print `udctl version 0.197.0`.
+
+---
+
 ## v0.196.0 (2026-11-27)
 
 **Recurring expenses (first step): a place for subscriptions, contracts and instalments, on the web, in the desktop app, in the CLI and in the API.** There is no recurring expenses screen in the iOS app yet. Two database migrations run on first start.

@@ -40,6 +40,25 @@ sidebar_position: 6
 打开桌面 App 即自动上线，或在任意常用机器上执行 `ud daemon start`。之后你的下一条消息会启动会话，
 而它会读取所绑定的线程，因此能看到离线期间说过的一切。没有队列要排空，也不会重放。
 
+## 默认的 agent CLI
+
+每个账号都有下面这些 agent CLI 的一份自己的副本，可以在 个人资料 → Agents 里修改、改名或删除:
+
+| 名称 | CLI | 默认命令 |
+|---|---|---|
+| `claude` | Claude Code | `claude --dangerously-skip-permissions` |
+| `codex` | Codex | `codex --yolo` |
+| `opencode` | OpenCode | `opencode --auto --prompt {{prompt}}` |
+| `gemini` | Gemini CLI | `gemini --yolo` |
+| `copilot` | GitHub Copilot | `copilot --yolo -i {{prompt}}` |
+| `qwen` | Qwen Code | `qwen --yolo` |
+| `pi` | Pi | `pi` |
+| `agy` | Antigravity CLI | `agy -i` |
+
+Agent 没有指定 CLI 时，会话按 claude、codex、gemini、opencode、copilot、qwen、pi、agy 的顺序，用第一个有 daemon 报告已安装的。其他终端 agent 可以注册成自定义 CLI。
+
+`agy` 不带权限参数：它按自己设置文件 `~/.gemini/antigravity-cli/settings.json` 里的权限模式运行。
+
 ## 会话配置
 
 会话在哪个目录运行、是否包进 tmux，配置在**任务**和它关联的 **Project** 上，不在看板上。后端在解析会话参数时读取这些配置。

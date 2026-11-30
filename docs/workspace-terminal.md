@@ -60,6 +60,25 @@ bot replies with how to bring one back — open the desktop app, which connects 
 it reads the thread it is bound to, so it sees everything said while nobody was listening.
 There is no queue to drain and nothing replays.
 
+## Default agent CLIs
+
+Every account gets its own copy of these agent CLIs, which you can edit, rename or delete under Profile → Agents:
+
+| Name | CLI | Default command |
+|---|---|---|
+| `claude` | Claude Code | `claude --dangerously-skip-permissions` |
+| `codex` | Codex | `codex --yolo` |
+| `opencode` | OpenCode | `opencode --auto --prompt {{prompt}}` |
+| `gemini` | Gemini CLI | `gemini --yolo` |
+| `copilot` | GitHub Copilot | `copilot --yolo -i {{prompt}}` |
+| `qwen` | Qwen Code | `qwen --yolo` |
+| `pi` | Pi | `pi` |
+| `agy` | Antigravity CLI | `agy -i` |
+
+When an agent has no CLI of its own, the session runs the first of these that a daemon reports installed, in the order claude, codex, gemini, opencode, copilot, qwen, pi, agy. Any other terminal agent can be registered as a custom CLI.
+
+`agy` takes no permission flag: it follows the permission mode in its own settings file, `~/.gemini/antigravity-cli/settings.json`.
+
 ## Session Configuration
 
 Where a session runs and how it is wrapped is configured on the **task** and its **Project**, not on the board. The backend reads these when resolving session parameters.

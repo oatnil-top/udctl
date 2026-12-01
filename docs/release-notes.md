@@ -43,6 +43,46 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.198.0 (2026-12-01)
+
+**One rule for what you may change: a card, file, diagram or skill that is shared with you read-only now stays read-only everywhere.** Also in this release: a shared recycle bin view, `ud get sessions` by status and creation date, and Antigravity CLI as a default agent CLI. No database migrations.
+
+### New Features
+
+- **`ud get sessions` can show every session and filter by creation time.** `--status all` removes the status filter, and `--since` / `--until` take `30m`, `2h`, `3d`, `1w`, a date or an RFC3339 time. Without `--status`, a time filter covers every status. These options need a 0.198.0 server; against an older one the date filter stops with an error instead of listing everything.
+- **Antigravity CLI (`agy`) is a default agent CLI.** Agents you have already set up keep the CLI they use.
+- **Quick Note can start a session from a CLI badge.** A note whose only mention is one agent CLI (for example `@claude`) saves the card and starts a session on an online machine with no agent.
+- **Mermaid diagrams download as PNG and JPEG**, as well as SVG. The desktop app's `.md` editor now previews them.
+- **Daily recap job.** Each user gets one scheduled job for a daily recap, sent to their own Alfred. It is created switched off.
+- **Recycle bin shows what is shared with you.** Deleted cards, files and skills you can read are listed; only the owner can restore or delete them permanently, and the buttons are hidden for everyone else.
+
+### Improvements
+
+- **About is part of General settings**, showing the web app's version next to the server's.
+- **Calendar:** drag the left edge of the edit drawer to widen it.
+- **Read-only shares look read-only.** The web app no longer offers edit, link, upload or delete actions that the server would refuse.
+- **Plugins settings say why a plugin list failed to load**, including when the server is too old.
+
+### Bug Fixes
+
+- **Deleting or moving a folder only touches what is yours.** A folder delete could remove a diagram or possession another person had shared with your group, and moving a folder could change the path of a card shared with you read-only. Your own skills in a deleted folder are now removed too.
+- **Share links of a card are visible to its owner only.**
+- **Write permission is checked on the card, file or diagram being changed.** This covers attaching and detaching files and diagrams, choosing a parent or linked card, diagram rollback and version deletion, and attachments on a deleted card.
+- **Members with read and write access can start and close a sprint** on a shared board.
+- **Pinned cards keep their notes after a reload.**
+- **Clear errors instead of "internal error"** for linking to a card that is deleted or not visible to you, and for creating an expense with a missing file.
+- **Starting an agy session delivers the briefing**, and a failed trust prompt names the CLI that actually ran.
+- **Frequent setting changes no longer fail** on PostgreSQL servers under load.
+
+### Upgrade Notes
+
+- **No database migrations and no new settings.**
+- **Upgrade the server first, then the desktop app and the CLI.** The new `ud get sessions` options need server 0.198.0.
+- **Behaviour change:** scripts or integrations that wrote to something shared with them read-only are now refused. Skills shared with a group can be changed by their owner only.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the app instead (do not mix the two). Then `ud --version` must print `udctl version 0.198.0`.
+
+---
+
 ## v0.197.0 (2026-11-29)
 
 **Months are now counted in your own time zone, not in UTC.** Also in this release: a list of the devices that sync photos, and a fix for agents that were meant to run on one of your machines but ran on the server. No database migrations.

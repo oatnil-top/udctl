@@ -13,7 +13,7 @@ udctl 后端提供 REST API,其完整的机器可读规范发布在这里:
 
 ## 更想按行为看?
 
-OpenAPI 渲染是 400 个操作的平铺。对已经重写过的那部分 API 面,我们提供**按行为组织的
+OpenAPI 渲染是 473 个操作的平铺。对已经重写过的那部分 API 面,我们提供**按行为组织的
 参考**:端点按「你想做什么」分组,每条带完整 HTTP 调用(请求给 HTTP 原文与 curl,响应按
 状态码分开),只发布了契约、尚未实现的端点标 Draft。
 
@@ -21,8 +21,8 @@ OpenAPI 渲染是 400 个操作的平铺。对已经重写过的那部分 API �
 
 后续的组会陆续出现在那里;其余端点仍由下面的 OpenAPI 文件完整描述。
 
-原始文件是一份 Swagger 2.0(OpenAPI 2.0)JSON 文档,覆盖 **303 个路径 / 400 个操作 /
-438 个数据模型** —— 服务端注册的全部路由,包括 Web 端和桌面端自己在用的那些。
+原始文件是一份 Swagger 2.0(OpenAPI 2.0)JSON 文档,覆盖 **364 个路径 / 473 个操作 /
+553 个数据模型** —— 服务端注册的全部路由,包括 Web 端和桌面端自己在用的那些。
 
 ## Base URL {#base-url}
 
@@ -57,15 +57,14 @@ https://udctl.com/api/openapi.json
 
 ## 出处与新鲜度
 
-发布的文件与源码仓库中的 `go-backend/docs/swagger.json` 逐字节相同,由
-[swaggo/swag](https://github.com/swaggo/swag) 从 handler 注解生成。
+发布的文件与源码仓库中的 `ud-vite-app/api.json` 逐字节相同,由
+[swaggo/swag](https://github.com/swaggo/swag) 从 handler 注解生成(Web 客户端也从这份文件生成)。
 
 后端变更后,重新生成并复制过来即可更新:
 
 ```bash
-cd go-backend
-swag init -g cmd/server/main.go -d ./ -o docs --parseDependency --parseInternal
-cp docs/swagger.json ../docusaurus-opensource/static/api/openapi.json
+make generate-api
+cp ud-vite-app/api.json docusaurus-opensource/static/api/openapi.json
 ```
 
 同时更新本文和英文版中引用的数量统计。

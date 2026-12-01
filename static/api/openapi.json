@@ -6319,6 +6319,14 @@
                 ],
                 "summary": "Get GitHub OAuth authorization URL",
                 "operationId": "getGitHubAuthorize",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Referral code from an invite link",
+                        "name": "ref",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Authorization URL and state",
@@ -6503,6 +6511,14 @@
                 ],
                 "summary": "Get Google OAuth authorization URL",
                 "operationId": "getGoogleAuthorize",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Referral code from an invite link",
+                        "name": "ref",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Authorization URL and state",
@@ -6922,6 +6938,13 @@
                     },
                     "401": {
                         "description": "Invalid invite code",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "429": {
+                        "description": "Today's signup slots are taken (AUTH_SIGNUP_DAILY_LIMIT_REACHED, details.resets_at)",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -7421,6 +7444,74 @@
                     },
                     "403": {
                         "description": "Not the board owner",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/boards/{id}/active-sprint": {
+            "put": {
+                "description": "Repoints metadata.agile.activeSprintId under the board WRITE gate (owner or rw group member), unlike PUT /kanban/boards/{id} which needs owner / group admin. Empty sprintId clears it. Does not change the sprint card.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "kanban"
+                ],
+                "summary": "Set the board's active sprint (scope only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Board ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Active sprint",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_kanban.SetActiveSprintRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_kanban.BoardResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -7998,6 +8089,12 @@
                         "description": "Month in YYYY-MM format (default: current month)",
                         "name": "month",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "IANA time zone the months are read in, e.g. Asia/Shanghai (default: UTC)",
+                        "name": "tz",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -8059,6 +8156,12 @@
                         "type": "string",
                         "description": "Month in YYYY-MM format (default: current month)",
                         "name": "month",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "IANA time zone the months are read in, e.g. Asia/Shanghai (default: UTC)",
+                        "name": "tz",
                         "in": "query"
                     }
                 ],
@@ -8864,6 +8967,12 @@
                         "type": "integer",
                         "description": "Number of months for trend data (default: 6)",
                         "name": "trend_months",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "IANA time zone the months are read in, e.g. Asia/Shanghai (default: UTC)",
+                        "name": "tz",
                         "in": "query"
                     }
                 ],
@@ -10090,6 +10199,18 @@
                         "description": "Only expenses on this account (account ledger); same visibility as the unfiltered list",
                         "name": "account_id",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only expenses linked to this recurring expense (full id); hidden expenses excluded",
+                        "name": "recurring_expense_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only expenses recognized from these resources: comma-separated full resource ids, at most 50; same visibility as the unfiltered list",
+                        "name": "resource_id",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -10097,6 +10218,13 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_adapter_web_expense.ExpenseListResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     },
                     "401": {
@@ -10708,7 +10836,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Permanently deletes the virtual folder and cascades to every entity under it across all explorer types. Tasks and files go to the recycle bin; skills, possessions and diagrams are deleted for good. Best-effort: per-child failures are reported in the response, not thrown.",
+                "description": "Permanently deletes the virtual folder and cascades to every entity under it across all explorer types. Tasks, files and skills go to the recycle bin; possessions and diagrams are deleted for good. Only items the caller owns are deleted; the rest are listed in skipped. Best-effort: per-child failures are reported in the response, not thrown.",
                 "produces": [
                     "application/json"
                 ],
@@ -10757,7 +10885,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns counts of the entities (all types, all depths) that deleting this virtual folder would remove, split into recycle-bin vs permanent. Structural folder placeholders are excluded from the counts. Nothing is deleted.",
+                "description": "Returns counts of the entities (all types, all depths) that deleting this virtual folder would remove, split into recycle-bin vs permanent. Structural folder placeholders are excluded from the counts. Items the caller does not own (shared to them) are not deleted and are counted only in skippedCount. Nothing is deleted.",
                 "produces": [
                     "application/json"
                 ],
@@ -12855,6 +12983,342 @@
                 }
             }
         },
+        "/plugins": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The official catalog this server is paired with, the plugins approved for this instance (usable by every user), and the caller's install requests. An admin also gets every pending request.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plugins"
+                ],
+                "summary": "List plugins",
+                "operationId": "getPlugins",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_plugin.OverviewResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/plugins/requests": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Creates an install request for a plugin of the official catalog. The server downloads the package only when the request is approved. An admin's own request is approved in this call.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plugins"
+                ],
+                "summary": "Ask for an official plugin",
+                "operationId": "requestPlugin",
+                "parameters": [
+                    {
+                        "description": "Which plugin",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_plugin.CatalogRequestBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_plugin.RequestResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not in the catalog",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Already requested or installed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Download failed (admin request)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/plugins/requests/upload": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Uploads a .udplugin package and installs it in this call. Admin only: anyone else gets 403 PLUGIN_UPLOAD_ADMIN_ONLY and may only ask for a catalog plugin. This is the offline install path.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plugins"
+                ],
+                "summary": "Install a plugin by uploading its package (admin)",
+                "operationId": "requestPluginUpload",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "The .udplugin package",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "A note for the admin",
+                        "name": "note",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_plugin.RequestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a valid package",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Admin only",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Already requested or installed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/plugins/requests/{id}/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Downloads or takes the staged package, verifies and unpacks it, and makes the plugin available to every user. A failed install leaves the request pending.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plugins"
+                ],
+                "summary": "Approve an install request (admin)",
+                "operationId": "approvePluginRequest",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Request id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_plugin.RequestResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Admin only",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Not pending",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/plugins/requests/{id}/reject": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Plugins"
+                ],
+                "summary": "Reject an install request (admin)",
+                "operationId": "rejectPluginRequest",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Request id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Why",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_plugin.RejectBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_plugin.RequestResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Admin only",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Not pending",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/plugins/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Deletes the plugin's approval and its files. Every user loses it.",
+                "tags": [
+                    "Plugins"
+                ],
+                "summary": "Remove a plugin from this instance (admin)",
+                "operationId": "revokePlugin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plugin id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Admin only",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not installed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/possession": {
             "get": {
                 "security": [
@@ -14402,6 +14866,427 @@
                 }
             }
         },
+        "/recurring-expense": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Each plan carries its schedule as of as_of (default: today in the caller's profile time zone, else the server's date) and its attention items.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "List recurring expenses with their schedules",
+                "operationId": "listRecurringExpenses",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Calendar date YYYY-MM-DD",
+                        "name": "as_of",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only plans attached to this possession",
+                        "name": "possession_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only plans with at least one attention item",
+                        "name": "attention",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.RecurringExpenseViewListDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Create a recurring expense (固定支出): a plan of payments. It is not an expense, is never counted in totals, and never generates expenses.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "Create a recurring expense",
+                "operationId": "createRecurringExpense",
+                "parameters": [
+                    {
+                        "description": "Recurring expense",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.CreateRecurringExpenseDTO"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.RecurringExpenseResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expense/overview": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Monthly fixed outflow per currency (locked vs cancellable), attention items, and the next 60 days of due dates with monthly subtotals. Describes plans only; nothing here is counted in account, budget or cash-flow totals.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "Recurring expense overview",
+                "operationId": "getRecurringExpenseOverview",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Calendar date YYYY-MM-DD",
+                        "name": "as_of",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.OverviewDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expense/preview": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Projects the terms of a create body without storing anything (totalPeriods, lastDueDate, committedPeriods ...; nothing settled). Only the schedule fields are read: names, ids and references in the body are ignored, never resolved.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "Preview the schedule of unsaved terms",
+                "operationId": "previewRecurringExpense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Calendar date YYYY-MM-DD",
+                        "name": "as_of",
+                        "in": "query"
+                    },
+                    {
+                        "description": "Schedule fields of a create body",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.PreviewRecurringExpenseDTO"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.ScheduleDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expense/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "Get a recurring expense",
+                "operationId": "getRecurringExpense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID or unique prefix",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Calendar date YYYY-MM-DD",
+                        "name": "as_of",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.RecurringExpenseViewDTO"
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Omitted fields are left as they are. An empty string clears endsAt, committedUntil and the id references; terms replaces the whole list; an exitFee with an empty mode clears the rule.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "Update a recurring expense",
+                "operationId": "updateRecurringExpense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID or unique prefix",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.UpdateRecurringExpenseDTO"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.RecurringExpenseResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Refused with 409 RECURRING_EXPENSE_HAS_EXPENSES while expenses still point at it; end it instead.",
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "Delete a recurring expense",
+                "operationId": "deleteRecurringExpense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID or unique prefix",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Expenses still point at it",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expense/{id}/end": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Unsubscribed, paid off or terminated early. No period starting after endedAt is due any more.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RecurringExpense"
+                ],
+                "summary": "End a recurring expense",
+                "operationId": "endRecurringExpense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID or unique prefix",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "End date and reason",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.EndRecurringExpenseDTO"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_recurringexpense.RecurringExpenseResponseDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/recycle-bin": {
             "get": {
                 "security": [
@@ -14409,7 +15294,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Soft-deleted tasks, agents, skills and files the caller may see, merged into one\nlist, newest delete first, ordered by (deleted_at DESC, id DESC) and paged\nby keyset: pass the response's next_cursor back as cursor to continue; the\nlast page has an empty next_cursor. Each row carries the kind whose own\nrestore / permanent-delete route acts on it. counts holds the size of\nevery kind's bin whatever kind= asked for (\"all\" is the sum).\nThe cursor carries no kind. Changing kind= while still sending the previous\ncursor is not an error — it is a valid breakpoint and the result is the new\nfilter continued from that instant — so a client that changes the filter must\ndrop its cursor and start from the first page.\nFile rows (kind=file) also carry size_bytes, the bytes the file still holds against quota.\nPermanently deleted agents (shells kept only to render old comment authors)\nare not in the bin and not in counts.",
+                "description": "Soft-deleted tasks, agents, skills and files the caller may see, merged into one\nlist, newest delete first, ordered by (deleted_at DESC, id DESC) and paged\nby keyset: pass the response's next_cursor back as cursor to continue; the\nlast page has an empty next_cursor. Each row carries the kind whose own\nrestore / permanent-delete route acts on it. counts holds the size of\nevery kind's bin whatever kind= asked for (\"all\" is the sum).\nThe cursor carries no kind. Changing kind= while still sending the previous\ncursor is not an error — it is a valid breakpoint and the result is the new\nfilter continued from that instant — so a client that changes the filter must\ndrop its cursor and start from the first page.\nFile rows (kind=file) also carry size_bytes, the bytes the file still holds against quota.\nThe bin lists what the caller may read, whoever deleted it; can_restore says whether the\ncaller may restore and permanently delete the row (owner only).\nPermanently deleted agents (shells kept only to render old comment authors)\nare not in the bin and not in counts.",
                 "produces": [
                     "application/json"
                 ],
@@ -14454,6 +15339,50 @@
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_ginutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/referral/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller's referral code (minted on first call), counted invites, current extra daily AI units and the people who signed up through the link. enabled=false when the program is off.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Referral"
+                ],
+                "summary": "Get my invite link and referral bonus",
+                "operationId": "getReferralMe",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_referral.MeResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Visitor accounts cannot invite",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -16194,8 +17123,17 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "The task the file is attached to is read-only to the caller",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "404": {
-                        "description": "Resource not found",
+                        "description": "Resource not found, or the task is deleted or not visible (TASK_NOT_FOUND)",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -16275,8 +17213,17 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "The target task is read-only to the caller",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "404": {
-                        "description": "Resource not found",
+                        "description": "Resource not found, or the target task is deleted or not visible (TASK_NOT_FOUND)",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -16303,7 +17250,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Every version of this file's content that has been replaced, oldest first, each with a download URL. These bytes count against the storage quota and appear in no file listing.",
+                "description": "Every version of this file's content that has been replaced, by stored version number (never renumbered), each with a download URL, plus the current content as `current`. These bytes count against the storage quota and appear in no file listing.",
                 "produces": [
                     "application/json"
                 ],
@@ -16442,6 +17389,66 @@
                 "responses": {
                     "204": {
                         "description": "Deleted"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such version of this file",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/resources/{id}/histories/{historyId}/restore": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Make a replaced version the file's current content again. The current content is kept as a new history entry and the file takes the next version number; nothing is deleted and the storage used does not change. Owner only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Resources"
+                ],
+                "summary": "Restore a replaced version",
+                "operationId": "restoreResourceContentVersion",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resource ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Version ID",
+                        "name": "historyId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_resource.RestoreContentVersionResponse"
+                        }
                     },
                     "401": {
                         "description": "Unauthorized",
@@ -19884,7 +20891,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Retrieve all soft-deleted todolist items for the authenticated user (trash bin)",
+                "description": "Retrieve every soft-deleted todolist item the caller may read (owner or group member), each with can_restore",
                 "produces": [
                     "application/json"
                 ],
@@ -19924,7 +20931,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Retrieve a single soft-deleted todolist item by ID with all relations (notes, share links)",
+                "description": "Retrieve a single soft-deleted todolist item the caller may read (owner, or a member of the group it is shared to, 'r' or 'rw'), with all relations (notes, share links) and can_restore.\nWhile it is in the recycle bin the card is read-only to everyone, owner included: every write on it (fields, metadata, notes, comments, relations, slots, attachments) answers 404 TASK_NOT_FOUND until it is restored.",
                 "produces": [
                     "application/json"
                 ],
@@ -19978,7 +20985,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Permanently delete a soft-deleted todolist item and all its related data (notes, comments, attachments, history)",
+                "description": "Permanently delete a soft-deleted todolist item and all its related data (notes, comments, attachments, history).\nOwner only: a group member who can see the card in the recycle bin (can_restore false) gets 404, the same answer as for a card that does not exist.",
                 "tags": [
                     "Todolist"
                 ],
@@ -22751,7 +23758,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Restore a soft-deleted todolist item to make it visible again",
+                "description": "Restore a soft-deleted todolist item to make it visible again.\nOwner only: a group member who can see the card in the recycle bin (can_restore false) gets 404, the same answer as for a card that does not exist.",
                 "produces": [
                     "application/json"
                 ],
@@ -24242,6 +25249,143 @@
                 }
             }
         },
+        "/transactions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Everything the caller can see (owned, group, shared, budget-cascaded) whose occurredAt falls in the month, cut in tz. Days newest first, each with per-currency net (income positive).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Transactions"
+                ],
+                "summary": "Get one month of expenses and incomes, grouped by local day",
+                "operationId": "getTransactionMonth",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Month in YYYY-MM format (default: current month in tz)",
+                        "name": "month",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "IANA time zone months and days are read in, e.g. Asia/Shanghai (default: UTC)",
+                        "name": "tz",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "expense",
+                            "income"
+                        ],
+                        "type": "string",
+                        "description": "Only this kind",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Case-insensitive substring of expense title/description or income title/source/description",
+                        "name": "q",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_transactions.TransactionMonthDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/transactions/months": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Months with at least one visible row under type/q, newest first, each with counts and per-currency income/expense/net. Months are cut in tz.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Transactions"
+                ],
+                "summary": "List the months that have expenses or incomes",
+                "operationId": "listTransactionMonths",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "IANA time zone months are read in, e.g. Asia/Shanghai (default: UTC)",
+                        "name": "tz",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "expense",
+                            "income"
+                        ],
+                        "type": "string",
+                        "description": "Only this kind",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Case-insensitive substring of expense title/description or income title/source/description",
+                        "name": "q",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/internal_adapter_web_transactions.TransactionMonthSummaryDTO"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/workspace-events": {
             "get": {
                 "security": [
@@ -24407,6 +25551,81 @@
             "type": "object",
             "additionalProperties": {}
         },
+        "github_com_undercontrol_backend_internal_adapter_web_expense.ExpenseResponseDTO": {
+            "type": "object",
+            "required": [
+                "amount",
+                "created_at",
+                "created_by",
+                "currency",
+                "id",
+                "updated_at",
+                "updated_by"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "budgetId": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "groupId": {
+                    "type": "string"
+                },
+                "groupPermission": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "occurredAt": {
+                    "type": "string"
+                },
+                "ownerId": {
+                    "description": "Ownership, so a client can tell a read-only group member from an rw one before\noffering a write (web lib/share-permission.ts; card 55f37c96). Same names as the\nbudget DTO.",
+                    "type": "string"
+                },
+                "payByAccount": {
+                    "type": "string"
+                },
+                "recurringExpenseId": {
+                    "description": "The recurring expense (固定支出) plan this payment belongs to, and how many of its\nperiods it settles (0 = belongs but settles none). Both are absent when the expense\nbelongs to no plan; RecurringPeriods is a pointer so a linked 0 is still sent.",
+                    "type": "string"
+                },
+                "recurringPeriods": {
+                    "type": "integer"
+                },
+                "resourceId": {
+                    "description": "PRIMARY: AI source resource",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_undercontrol_backend_internal_adapter_web_ginutil.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -24441,6 +25660,60 @@
                     "type": "string"
                 },
                 "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_undercontrol_backend_internal_adapter_web_income.IncomeResponseDTO": {
+            "type": "object",
+            "properties": {
+                "accountId": {
+                    "type": "string"
+                },
+                "amount": {
+                    "type": "number"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "occurredAt": {
+                    "type": "string"
+                },
+                "ownerId": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "updated_by": {
                     "type": "string"
                 }
             }
@@ -24585,6 +25858,10 @@
             "properties": {
                 "assignee": {
                     "type": "string"
+                },
+                "can_restore": {
+                    "description": "Deleted-card routes only: caller may restore / purge (todolist.CanUserRestore); see toDeletedItemResponseDTO",
+                    "type": "boolean"
                 },
                 "checkInCount": {
                     "type": "integer"
@@ -24842,6 +26119,15 @@
         "github_com_undercontrol_backend_internal_domain_support_resource.ContentHistoryVersion": {
             "type": "object",
             "properties": {
+                "currentById": {
+                    "type": "string"
+                },
+                "currentByName": {
+                    "type": "string"
+                },
+                "currentSince": {
+                    "type": "string"
+                },
                 "downloadUrl": {
                     "type": "string"
                 },
@@ -24863,8 +26149,14 @@
                 "replacedBy": {
                     "type": "string"
                 },
+                "replacedById": {
+                    "type": "string"
+                },
+                "replacedByName": {
+                    "type": "string"
+                },
                 "version": {
-                    "description": "1 = oldest retired version",
+                    "description": "stored, never recomputed; see ContentHistory.Version",
                     "type": "integer"
                 }
             }
@@ -25298,6 +26590,13 @@
                     "$ref": "#/definitions/internal_adapter_web_account.MoneyDTO"
                 },
                 "created_at": {
+                    "type": "string"
+                },
+                "group_id": {
+                    "description": "Group share, so a client can tell a read-only member from an rw one before\noffering a write (web lib/share-permission.ts; card 55f37c96).",
+                    "type": "string"
+                },
+                "group_permission": {
                     "type": "string"
                 },
                 "id": {
@@ -26737,12 +28036,20 @@
         "internal_adapter_web_ai.UsageResponse": {
             "type": "object",
             "properties": {
+                "base": {
+                    "description": "Base is the limit before the referral bonus: the site value, or the\noverride when Overridden. Limit = Base + ReferralBonus (card 715bc756).",
+                    "type": "integer"
+                },
                 "limit": {
                     "type": "integer"
                 },
                 "overridden": {
                     "description": "Overridden is true when an admin set this user's limit away from the\nsite-wide default (card c4368cee); Limit is then the override.",
                     "type": "boolean"
+                },
+                "referral_bonus": {
+                    "description": "ReferralBonus is the bonus actually applied; 0 when overridden or when\nthe site value is unlimited / 0.",
+                    "type": "integer"
                 },
                 "resets_at": {
                     "type": "string"
@@ -27539,12 +28846,12 @@
         "internal_adapter_web_auth.RegisterRequest": {
             "type": "object",
             "required": [
-                "inviteCode",
                 "password",
                 "username"
             ],
             "properties": {
                 "inviteCode": {
+                    "description": "InviteCode is required by the domain only while REGISTRATION_INVITE_CODE_REQUIRED\nis true (the default); an empty one then fails as AUTH_INVITE_CODE_INVALID.",
                     "type": "string"
                 },
                 "language": {
@@ -27552,6 +28859,10 @@
                     "type": "string"
                 },
                 "password": {
+                    "type": "string"
+                },
+                "ref": {
+                    "description": "Ref is the referral code from an invite link (#/register?ref=...). Optional;\na valid one sends the signup to the invited pool and credits the inviter\n(card 715bc756). An unknown code is ignored, never an error.",
                     "type": "string"
                 },
                 "username": {
@@ -27604,6 +28915,13 @@
                 "google_oauth_enabled": {
                     "type": "boolean"
                 },
+                "invite_code_required": {
+                    "description": "InviteCodeRequired mirrors REGISTRATION_INVITE_CODE_REQUIRED: whether the\nregister form must collect an invite code. The login page hides the invite\nfield and \"get code\" button when false.",
+                    "type": "boolean"
+                },
+                "invited_signup_state": {
+                    "type": "string"
+                },
                 "license_state": {
                     "description": "LicenseState is empty in normal operation and \"expired\" only when this\nresponse is served by the license-recovery (restricted) server\n(internal/adapter/web/recovery). The login-page probe reads it BEFORE its\nnormal tier classification: a recovery tier-info still carries a `tier`\nfield and would otherwise be classified 'ok' and fall through to the login\nform. See ud-vite-app login-page/use-tier-detection.ts.",
                     "type": "string"
@@ -27615,7 +28933,19 @@
                     "description": "RegistrationEnabled reports whether this instance accepts self-service\nsignups. It rides on tier-info because that is already the public endpoint\nthe login page reads to learn what the instance allows — the alternative was\na second unauthenticated round trip saying one bool. The page uses it to\ndecide what to render; the backend still refuses on its own authority, so a\nclient working from a stale cache is wrong about the button, never about the\noutcome.",
                     "type": "boolean"
                 },
+                "signup_resets_at": {
+                    "description": "SignupResetsAt is the next UTC midnight, when the pools reopen.",
+                    "type": "string"
+                },
+                "signup_state": {
+                    "description": "SignupState is \"open\" or \"full\" for today's ordinary signup pool, and\nInvitedSignupState the same for invite-link signups (card 715bc756); the\nlogin page greys the form out on \"full\". Never a remaining count — that\nwould publish the daily signup volume. The submit is still the real gate.",
+                    "type": "string"
+                },
                 "tier": {
+                    "type": "string"
+                },
+                "visitor_signup_state": {
+                    "description": "VisitorSignupState is the same for the visitor button's own pool; the login\npage hides that button on \"full\" rather than offer a certain 429.",
                     "type": "string"
                 }
             }
@@ -28866,6 +30196,15 @@
                 "payByAccount": {
                     "type": "string"
                 },
+                "recurringExpenseId": {
+                    "description": "Recurring expense (固定支出) this payment belongs to: full id or unique prefix.",
+                    "type": "string"
+                },
+                "recurringPeriods": {
+                    "description": "Periods of that plan this payment settles; default 1, 0 = belongs but settles none.",
+                    "type": "integer",
+                    "minimum": 0
+                },
                 "resourceId": {
                     "description": "PRIMARY: AI source resource",
                     "type": "string"
@@ -28920,6 +30259,12 @@
                 "description": {
                     "type": "string"
                 },
+                "groupId": {
+                    "type": "string"
+                },
+                "groupPermission": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -28930,8 +30275,19 @@
                 "occurredAt": {
                     "type": "string"
                 },
+                "ownerId": {
+                    "description": "Ownership, so a client can tell a read-only group member from an rw one before\noffering a write (web lib/share-permission.ts; card 55f37c96). Same names as the\nbudget DTO.",
+                    "type": "string"
+                },
                 "payByAccount": {
                     "type": "string"
+                },
+                "recurringExpenseId": {
+                    "description": "The recurring expense (固定支出) plan this payment belongs to, and how many of its\nperiods it settles (0 = belongs but settles none). Both are absent when the expense\nbelongs to no plan; RecurringPeriods is a pointer so a linked 0 is still sent.",
+                    "type": "string"
+                },
+                "recurringPeriods": {
+                    "type": "integer"
                 },
                 "resourceId": {
                     "description": "PRIMARY: AI source resource",
@@ -28995,6 +30351,14 @@
                 },
                 "payByAccount": {
                     "type": "string"
+                },
+                "recurringExpenseId": {
+                    "description": "Omitted = unchanged (today's clients never send these, so they never clear them);\n\"\" unlinks, like budgetId.",
+                    "type": "string"
+                },
+                "recurringPeriods": {
+                    "type": "integer",
+                    "minimum": 0
                 },
                 "resourceId": {
                     "description": "PRIMARY: AI source resource",
@@ -29178,6 +30542,16 @@
                     "description": "items that go to the recycle bin (tasks, files)",
                     "type": "integer"
                 },
+                "skippedByType": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "skippedCount": {
+                    "description": "SkippedCount / SkippedByType: content under the folder the caller does not own\n(shared to them by others). Not counted above and never deleted (card 8e9183cf).",
+                    "type": "integer"
+                },
                 "totalCount": {
                     "description": "content items under the folder (all depths)",
                     "type": "integer"
@@ -29203,6 +30577,24 @@
                     }
                 },
                 "path": {
+                    "type": "string"
+                },
+                "skipped": {
+                    "description": "Skipped: items under the folder the caller does not own, left in place. The\nclient restores them after its optimistic removal (they are not in Failures).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_explorer.FolderDeleteSkippedDTO"
+                    }
+                }
+            }
+        },
+        "internal_adapter_web_explorer.FolderDeleteSkippedDTO": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "type": {
                     "type": "string"
                 }
             }
@@ -30462,6 +31854,14 @@
                 }
             }
         },
+        "internal_adapter_web_kanban.SetActiveSprintRequest": {
+            "type": "object",
+            "properties": {
+                "sprintId": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_adapter_web_kanban.ShareBoardRequest": {
             "type": "object",
             "required": [
@@ -30701,6 +32101,226 @@
                     "type": "string"
                 },
                 "user_role": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_plugin.CatalogEntryResponse": {
+            "type": "object",
+            "properties": {
+                "file": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "$ref": "#/definitions/internal_adapter_web_plugin.NameResponse"
+                },
+                "openers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_plugin.OpenerResponse"
+                    }
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_plugin.CatalogRequestBody": {
+            "type": "object",
+            "required": [
+                "plugin_id"
+            ],
+            "properties": {
+                "note": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_plugin.NameResponse": {
+            "type": "object",
+            "properties": {
+                "en": {
+                    "type": "string"
+                },
+                "zh": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_plugin.OpenerResponse": {
+            "type": "object",
+            "properties": {
+                "modes": {
+                    "description": "Modes: view, edit, create.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "suffixes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_adapter_web_plugin.OverviewResponse": {
+            "type": "object",
+            "properties": {
+                "catalog": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_plugin.CatalogEntryResponse"
+                    }
+                },
+                "is_admin": {
+                    "description": "IsAdmin tells the page whether the caller's own request is approved on the spot.",
+                    "type": "boolean"
+                },
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_plugin.PluginResponse"
+                    }
+                },
+                "requests": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_plugin.RequestResponse"
+                    }
+                }
+            }
+        },
+        "internal_adapter_web_plugin.PluginResponse": {
+            "type": "object",
+            "properties": {
+                "approved_at": {
+                    "type": "string"
+                },
+                "approved_by": {
+                    "description": "ApprovedBy is the user id of the admin who approved it.",
+                    "type": "string"
+                },
+                "asset_base": {
+                    "description": "AssetBase is the path this plugin's files are served under, ending in \"/\".",
+                    "type": "string"
+                },
+                "entry": {
+                    "description": "Entry is the page to load, relative to AssetBase.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "$ref": "#/definitions/internal_adapter_web_plugin.NameResponse"
+                },
+                "official": {
+                    "type": "boolean"
+                },
+                "openers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_plugin.OpenerResponse"
+                    }
+                },
+                "plugin_api": {
+                    "type": "integer"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_plugin.RejectBody": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_plugin.RequestResponse": {
+            "type": "object",
+            "properties": {
+                "can_edit": {
+                    "description": "CanEdit is true when the plugin can rewrite the files it opens.",
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "decided_at": {
+                    "type": "string"
+                },
+                "decided_by": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "$ref": "#/definitions/internal_adapter_web_plugin.NameResponse"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "official": {
+                    "type": "boolean"
+                },
+                "openers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_plugin.OpenerResponse"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is the admin's note on a rejection, or why an install failed.",
+                    "type": "string"
+                },
+                "requester_id": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "source": {
+                    "description": "Source: catalog (the server downloads it) or file (the requester uploaded it).",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status: pending, approved or rejected.",
+                    "type": "string"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -31717,9 +33337,729 @@
                 }
             }
         },
+        "internal_adapter_web_recurringexpense.AttentionDTO": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "number"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "price_change",
+                        "renewal",
+                        "commitment_ends",
+                        "ends"
+                    ]
+                },
+                "periods": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.CreateRecurringExpenseDTO": {
+            "type": "object",
+            "required": [
+                "currency",
+                "firstDue",
+                "frequency",
+                "name",
+                "startsAt",
+                "terms"
+            ],
+            "properties": {
+                "committedUntil": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "defaultBudgetId": {
+                    "type": "string"
+                },
+                "defaultPayAccount": {
+                    "type": "string"
+                },
+                "endsAt": {
+                    "type": "string"
+                },
+                "exitFee": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.ExitFeeDTO"
+                },
+                "firstDue": {
+                    "type": "string"
+                },
+                "frequency": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.FrequencyDTO"
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "possessionId": {
+                    "type": "string"
+                },
+                "startsAt": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "terms": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.PriceTermDTO"
+                    }
+                },
+                "vendor": {
+                    "type": "string",
+                    "maxLength": 255
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.CurrencyMonthlyDTO": {
+            "type": "object",
+            "properties": {
+                "cancellable": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "locked": {
+                    "type": "number"
+                },
+                "monthly": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.EndRecurringExpenseDTO": {
+            "type": "object",
+            "required": [
+                "endedAt",
+                "reason"
+            ],
+            "properties": {
+                "endedAt": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "completed",
+                        "cancelled",
+                        "terminated_early"
+                    ]
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.ExitFeeDTO": {
+            "type": "object",
+            "properties": {
+                "base": {
+                    "type": "number"
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": [
+                        "fixed",
+                        "prorata_remaining",
+                        "remaining_payments"
+                    ]
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.FrequencyDTO": {
+            "type": "object",
+            "required": [
+                "unit"
+            ],
+            "properties": {
+                "interval": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "unit": {
+                    "type": "string",
+                    "enum": [
+                        "week",
+                        "month",
+                        "year"
+                    ]
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.MonthSubtotalDTO": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "month": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.OverviewAttentionDTO": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "number"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "price_change",
+                        "renewal",
+                        "commitment_ends",
+                        "ends"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "periods": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "recurringExpenseId": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.OverviewDTO": {
+            "type": "object",
+            "properties": {
+                "asOf": {
+                    "type": "string"
+                },
+                "attention": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.OverviewAttentionDTO"
+                    }
+                },
+                "monthly": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.CurrencyMonthlyDTO"
+                    }
+                },
+                "monthlySubtotals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.MonthSubtotalDTO"
+                    }
+                },
+                "timeline": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.TimelineItemDTO"
+                    }
+                },
+                "timelineEnd": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.PaymentDTO": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "occurredAt": {
+                    "type": "string"
+                },
+                "recurringPeriods": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.PreviewRecurringExpenseDTO": {
+            "type": "object",
+            "required": [
+                "firstDue",
+                "frequency",
+                "startsAt",
+                "terms"
+            ],
+            "properties": {
+                "committedUntil": {
+                    "type": "string"
+                },
+                "endsAt": {
+                    "type": "string"
+                },
+                "exitFee": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.ExitFeeDTO"
+                },
+                "firstDue": {
+                    "type": "string"
+                },
+                "frequency": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.FrequencyDTO"
+                },
+                "startsAt": {
+                    "type": "string"
+                },
+                "terms": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.PriceTermDTO"
+                    }
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.PriceChangeDTO": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "from": {
+                    "type": "number"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.PriceTermDTO": {
+            "type": "object",
+            "required": [
+                "effectiveFrom"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "effectiveFrom": {
+                    "type": "string"
+                },
+                "effectiveTo": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.RecurringExpenseResponseDTO": {
+            "type": "object",
+            "properties": {
+                "committedUntil": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "defaultBudgetId": {
+                    "type": "string"
+                },
+                "defaultPayAccount": {
+                    "type": "string"
+                },
+                "endReason": {
+                    "type": "string"
+                },
+                "endedAt": {
+                    "type": "string"
+                },
+                "endsAt": {
+                    "type": "string"
+                },
+                "exitFee": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.ExitFeeDTO"
+                },
+                "firstDue": {
+                    "type": "string"
+                },
+                "frequency": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.FrequencyDTO"
+                },
+                "groupId": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "name": {
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "ownerId": {
+                    "type": "string"
+                },
+                "possessionId": {
+                    "type": "string"
+                },
+                "startsAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "active",
+                        "ended"
+                    ]
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "terms": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.PriceTermDTO"
+                    }
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.RecurringExpenseViewDTO": {
+            "type": "object",
+            "properties": {
+                "attention": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.AttentionDTO"
+                    }
+                },
+                "committedUntil": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "defaultBudgetId": {
+                    "type": "string"
+                },
+                "defaultPayAccount": {
+                    "type": "string"
+                },
+                "endReason": {
+                    "type": "string"
+                },
+                "endedAt": {
+                    "type": "string"
+                },
+                "endsAt": {
+                    "type": "string"
+                },
+                "exitFee": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.ExitFeeDTO"
+                },
+                "firstDue": {
+                    "type": "string"
+                },
+                "frequency": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.FrequencyDTO"
+                },
+                "groupId": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "name": {
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "ownerId": {
+                    "type": "string"
+                },
+                "payments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.PaymentDTO"
+                    }
+                },
+                "possessionId": {
+                    "type": "string"
+                },
+                "schedule": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.ScheduleDTO"
+                },
+                "startsAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "active",
+                        "ended"
+                    ]
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "terms": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.PriceTermDTO"
+                    }
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "vendor": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.RecurringExpenseViewListDTO": {
+            "type": "object",
+            "properties": {
+                "recurringExpenses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.RecurringExpenseViewDTO"
+                    }
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.ScheduleDTO": {
+            "type": "object",
+            "properties": {
+                "asOf": {
+                    "type": "string"
+                },
+                "committedPeriods": {
+                    "type": "integer"
+                },
+                "committedRemainingAmount": {
+                    "type": "number"
+                },
+                "committedRemainingPeriods": {
+                    "type": "integer"
+                },
+                "currentAmount": {
+                    "type": "number"
+                },
+                "dueCount": {
+                    "type": "integer"
+                },
+                "exitCostToday": {
+                    "type": "number"
+                },
+                "lastDueDate": {
+                    "type": "string"
+                },
+                "nextAmount": {
+                    "type": "number"
+                },
+                "nextDueDate": {
+                    "type": "string"
+                },
+                "nextPriceChange": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.PriceChangeDTO"
+                },
+                "paidAmount": {
+                    "description": "... next to what was actually paid",
+                    "type": "number"
+                },
+                "pendingAmount": {
+                    "type": "number"
+                },
+                "pendingCount": {
+                    "type": "integer"
+                },
+                "pendingSince": {
+                    "type": "string"
+                },
+                "settledCount": {
+                    "type": "integer"
+                },
+                "settledExpectedAmount": {
+                    "description": "expected for the settled periods ...",
+                    "type": "number"
+                },
+                "totalPeriods": {
+                    "description": "TotalPeriods / LastDueDate: omitted for a plan with no end. nextDueDate equal to\nlastDueDate means the next period is the last one (\"最后一期\").",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.TimelineItemDTO": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "last": {
+                    "description": "the plan's last period",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "recurringExpenseId": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_recurringexpense.UpdateRecurringExpenseDTO": {
+            "type": "object",
+            "properties": {
+                "committedUntil": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "defaultBudgetId": {
+                    "type": "string"
+                },
+                "defaultPayAccount": {
+                    "type": "string"
+                },
+                "endsAt": {
+                    "type": "string"
+                },
+                "exitFee": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.ExitFeeDTO"
+                },
+                "firstDue": {
+                    "type": "string"
+                },
+                "frequency": {
+                    "$ref": "#/definitions/internal_adapter_web_recurringexpense.FrequencyDTO"
+                },
+                "metadata": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "possessionId": {
+                    "type": "string"
+                },
+                "startsAt": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "terms": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_recurringexpense.PriceTermDTO"
+                    }
+                },
+                "vendor": {
+                    "type": "string",
+                    "maxLength": 255
+                }
+            }
+        },
         "internal_adapter_web_recyclebin.EntryDTO": {
             "type": "object",
             "properties": {
+                "can_restore": {
+                    "description": "CanRestore: the caller may restore and permanently delete this row (owner only).\nThe bin lists what the caller may read, so a group reader sees false and the web\nhides both buttons (card 55f37c96). Server-computed; no owner id is exposed.",
+                    "type": "boolean"
+                },
                 "deleted_at": {
                     "type": "string"
                 },
@@ -31765,6 +34105,62 @@
                 "next_cursor": {
                     "description": "NextCursor is \"\u003cRFC3339Nano\u003e_\u003cid\u003e\" of the last row, or \"\" on the last page.",
                     "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_referral.InviteeResponse": {
+            "type": "object",
+            "properties": {
+                "counted": {
+                    "description": "Counted is true when this signup earns the bonus (and the account still exists).",
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "email": {
+                    "description": "masked: a***@example.com",
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is why it does not: self, duplicate_email, network_limit,\ninviter_cap, or deleted (the account is gone). Empty when counted.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_referral.MeResponse": {
+            "type": "object",
+            "properties": {
+                "bonus": {
+                    "description": "whole current bonus, daily AI units",
+                    "type": "integer"
+                },
+                "bonus_cap": {
+                    "type": "integer"
+                },
+                "bonus_per_invite": {
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code is the caller's fixed referral code; the link is #/register?ref=\u003ccode\u003e.",
+                    "type": "string"
+                },
+                "counted_invites": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "description": "Enabled false = the program is off on this instance; every other field is empty.",
+                    "type": "boolean"
+                },
+                "invitee_bonus": {
+                    "description": "part of Bonus from the caller's own invited signup",
+                    "type": "integer"
+                },
+                "invitees": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_referral.InviteeResponse"
+                    }
                 }
             }
         },
@@ -32018,6 +34414,9 @@
         "internal_adapter_web_resource.ListContentVersionsResponse": {
             "type": "object",
             "properties": {
+                "current": {
+                    "$ref": "#/definitions/github_com_undercontrol_backend_internal_domain_support_resource.ContentHistoryVersion"
+                },
                 "resourceId": {
                     "type": "string"
                 },
@@ -32356,6 +34755,26 @@
                     "type": "integer"
                 },
                 "trashSize": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_adapter_web_resource.RestoreContentVersionResponse": {
+            "type": "object",
+            "properties": {
+                "currentVersion": {
+                    "description": "the file's number now",
+                    "type": "integer"
+                },
+                "resource": {
+                    "$ref": "#/definitions/internal_adapter_web_resource.ResourceResponse"
+                },
+                "restoredFrom": {
+                    "description": "the version's number in history",
+                    "type": "integer"
+                },
+                "retiredVersion": {
+                    "description": "the outgoing content, now in history",
                     "type": "integer"
                 }
             }
@@ -35290,6 +37709,10 @@
                 "assignee": {
                     "type": "string"
                 },
+                "can_restore": {
+                    "description": "Deleted-card routes only: caller may restore / purge (todolist.CanUserRestore); see toDeletedItemResponseDTO",
+                    "type": "boolean"
+                },
                 "checkInCount": {
                     "type": "integer"
                 },
@@ -36010,6 +38433,144 @@
                 },
                 "status": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_transactions.CurrencyAmountDTO": {
+            "type": "object",
+            "required": [
+                "amount",
+                "currency"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "currency": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_transactions.MonthTotalsDTO": {
+            "type": "object",
+            "required": [
+                "currency",
+                "expense",
+                "income",
+                "net"
+            ],
+            "properties": {
+                "currency": {
+                    "type": "string"
+                },
+                "expense": {
+                    "type": "number"
+                },
+                "income": {
+                    "type": "number"
+                },
+                "net": {
+                    "type": "number"
+                }
+            }
+        },
+        "internal_adapter_web_transactions.TransactionDayDTO": {
+            "type": "object",
+            "required": [
+                "date",
+                "items",
+                "net"
+            ],
+            "properties": {
+                "date": {
+                    "description": "YYYY-MM-DD in tz",
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_transactions.TransactionItemDTO"
+                    }
+                },
+                "net": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_transactions.CurrencyAmountDTO"
+                    }
+                }
+            }
+        },
+        "internal_adapter_web_transactions.TransactionItemDTO": {
+            "type": "object",
+            "required": [
+                "kind"
+            ],
+            "properties": {
+                "expense": {
+                    "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_expense.ExpenseResponseDTO"
+                },
+                "income": {
+                    "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_income.IncomeResponseDTO"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "expense",
+                        "income"
+                    ]
+                }
+            }
+        },
+        "internal_adapter_web_transactions.TransactionMonthDTO": {
+            "type": "object",
+            "required": [
+                "days",
+                "month",
+                "tz"
+            ],
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_transactions.TransactionDayDTO"
+                    }
+                },
+                "month": {
+                    "description": "YYYY-MM",
+                    "type": "string"
+                },
+                "olderMonth": {
+                    "description": "OlderMonth is the newest earlier month with rows under the same type/q; \"\" = none.",
+                    "type": "string"
+                },
+                "tz": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_transactions.TransactionMonthSummaryDTO": {
+            "type": "object",
+            "required": [
+                "expenseCount",
+                "incomeCount",
+                "month",
+                "totals"
+            ],
+            "properties": {
+                "expenseCount": {
+                    "type": "integer"
+                },
+                "incomeCount": {
+                    "type": "integer"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "totals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_transactions.MonthTotalsDTO"
+                    }
                 }
             }
         },

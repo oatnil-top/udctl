@@ -13,6 +13,8 @@ When a counter is running while you write, you start rationing: one line fewer, 
 
 This post shows another way to keep notes in udctl (UnDercontrol): write as many as you want, keep them as plain Markdown, and let your own agent read and edit them.
 
+We made a 63-second video of this: [watch it on YouTube](https://www.youtube.com/watch?v=LoLAaEtwyPA). This post is the written version. The screenshots are frames from the video, the notes in them are demo data, and the photos are CC0 public-domain images.
+
 ![Cover: udctl does not count your notes. Free for personal use.](https://dl.udctl.com/features/blog/notes-without-a-block-limit/01-cover.jpg)
 
 <!-- truncate -->

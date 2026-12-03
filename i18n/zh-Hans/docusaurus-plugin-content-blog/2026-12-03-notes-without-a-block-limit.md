@@ -13,6 +13,8 @@ image: https://dl.udctl.com/features/blog/notes-without-a-block-limit/01-cover.j
 
 这篇讲 udctl(UnDercontrol)里的另一种写法：笔记想写多少写多少，存下来的还是普通 Markdown，你自己的 agent 就能读、能写。
 
+我们把这件事拍成了一支 63 秒的视频：[在 B 站观看](https://www.bilibili.com/video/BV173krzNEMm)。这篇是文字版，截图取自片中画面，里面的笔记是演示数据，照片是 CC0 授权的公开图片。
+
 ![封面：udctl 不数你的笔记，个人使用免费](https://dl.udctl.com/features/blog/notes-without-a-block-limit/01-cover.jpg)
 
 <!-- truncate -->

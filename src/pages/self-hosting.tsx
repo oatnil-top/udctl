@@ -14,11 +14,11 @@ import {
 
 import styles from './self-hosting.module.css';
 
-// --- Free Pro trial license, valid until 2027-01-03 (dev-phase, shared publicly on purpose) ---
+// --- Free Pro trial license, valid until 2027-04-02 (dev-phase, shared publicly on purpose) ---
 const LICENSE_TOKEN =
-  'eyJjcmVhdGVkX2F0IjoxNzkxMTY5MDU3LCJ2YWxpZF91bnRpbCI6MTc5ODk0NTA1NywidGllciI6InBybyIsInVzZXJfbmFtZSI6IlNlbGYtSG9zdCBUcmlhbCIsInVzZXJfc2VjcmV0X2hhc2giOiJlZDJiYTE3OGM2NzBlYzdmZjA0NzdlZTc1MTAyNjVkM2M4NWUzN2QyNWI2NDcxNDc3OTBmZDJmZDJlMTI1YmQ4Iiwibm9uY2UiOiI0NmU0NTE5Mi04NWI0LTQzZDUtOTczYS1kMzg2MDc2NmZhNWMiLCJtYXhfdXNlcnMiOjV9.uP9ZL2efUQbLQAVa3RMgNVJi7br0o3i44yE64lhev21Gpw8_yp8Qs1jgKASLpEHsQgusS8oqq5QtVy7y5L0fBQ';
+  'eyJjcmVhdGVkX2F0IjoxNzk2MjYzMzI2LCJ2YWxpZF91bnRpbCI6MTgwNjYzMTMyNiwidGllciI6InBybyIsInVzZXJfbmFtZSI6IlNlbGYtSG9zdCBUcmlhbCIsInVzZXJfc2VjcmV0X2hhc2giOiJlZDJiYTE3OGM2NzBlYzdmZjA0NzdlZTc1MTAyNjVkM2M4NWUzN2QyNWI2NDcxNDc3OTBmZDJmZDJlMTI1YmQ4Iiwibm9uY2UiOiJiMWIyOTg2Yy0wM2RlLTRiZTUtYmM5Zi1jYjBiOWZhMGI3Y2YiLCJtYXhfdXNlcnMiOjV9.8nML9880fSov6U8AUTEjif2jgGbTXt0jsYm1zYgVSqv7FNN3CuM7L_TQ7JvhYOIJA0PpzFVyvxJPjhGJx6ZYCg';
 const LICENSE_SECRET = 'undercontrol-selfhost-trial';
-const LICENSE_VALID_UNTIL = '2027-01-03';
+const LICENSE_VALID_UNTIL = '2027-04-02';
 
 // --- Copy-paste-ready snippets (code is not translated) ---
 const HERO_RUN = `# the all-in-one image: frontend + backend in one container

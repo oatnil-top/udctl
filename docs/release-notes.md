@@ -43,6 +43,29 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.199.2 (2026-12-04)
+
+**Security and budget fixes.** This patch release hardens queue task handling, shared budget expense boundaries, and hidden-item visibility, and fixes budget invitation permissions and daily/month-end budget calculations.
+
+### Bug Fixes
+
+- **Queue task hardening:** `POST /api/v1/queue/task` now keeps only whitelisted fields and returns 400 for server-only task types; predefined saved queries can no longer be injected into another user's account.
+- **Shared budget boundaries:** budget collaborators can no longer move another user's expense into a different budget or remove it from its budget; the budget field on the expense detail page is now read-only for non-owners.
+- **Hidden and binned items:** collaborators can no longer read or modify hidden expenses and incomes; expenses belonging to a budget in the recycle bin no longer appear in a sharee's expense list.
+- **Daily budget plans:** totals and remaining amounts for `daily` budget plans are now accumulated per day; when a `daily` plan follows another plan, the ledger now includes the previously missed first day.
+- **Month-end monthly budget plans:** for monthly plans starting on the 29th, 30th, or 31st, ledger dates no longer drift and the previously missing period is restored while the budget total stays unchanged.
+- **Budget invitations:** fixed an issue where accepting a budget invitation link created with Read or Write permission returned 400; invitations for all three permission levels (`read`, `write`, `admin`) can now be accepted and grant the permission specified in the invitation.
+- **CLI help:** updated `ud apply` budget help text to document `initial_amount`, `adjustments`, and the single-currency rule.
+
+### Upgrade Notes
+
+- **No schema migrations are added in this release; back up your database before upgrading.**
+- **API behaviour change:** `POST /api/v1/queue/task` now discards non-whitelisted payload fields and rejects server-only task types with HTTP 400; non-owners attempting to change an expense's budget are refused.
+- **Upgrade the server first, then the desktop app and the CLI.**
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.199.2`.
+
+---
+
 ## v0.199.1 (2026-12-04)
 
 **One permission model across all your data.** Cards, files, budgets, expenses, boards, agents and the other top-level items now follow the same rules for reading, sharing, deleting and tagging. This release also fixes many error responses. It runs database migrations 00141 to 00147 on first start.

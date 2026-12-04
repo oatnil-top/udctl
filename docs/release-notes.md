@@ -43,6 +43,46 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.199.0 (2026-12-04)
+
+**One permission model across all your data.** Cards, files, budgets, expenses, boards, agents and the other top-level items now follow the same rules for reading, sharing, deleting and tagging. This release also fixes many error responses. It runs database migrations 00141 to 00147 on first start.
+
+### New Features
+
+- **Group skills can be read-only or read-write**, chosen per skill by the owner. Existing skills stay read-only for the group; only the owner can delete or re-share.
+- **Tags, folder path, metadata and project are stored the same way on every top-level item**, and tag counts now include files, incomes and other items, not only cards.
+- **Zoom and pan in image previews**: wheel or pinch to zoom at the pointer, drag to pan, fit button; the full-screen exit is no longer under the desktop title bar.
+
+### Improvements
+
+- **A deleted card opens in full** (subtasks, links, comments, attachments) for people who can read it, and links you cannot see are counted instead of silently dropped.
+- **Deleted budgets go to the recycle bin**; hiding a budget is now a separate thing.
+
+### Bug Fixes
+
+- **Group members see the subtasks and linked cards** of a card shared with them.
+- **Files attached to a card by a short id now show on the card**, including older ones (migration 00141).
+- **Moving a folder whose path contains non-ASCII characters** no longer cuts characters off.
+- **Tag counts follow the owner** when a read-write group member retags a card or file.
+- **Desktop daemon:** two messages sent to one session in quick succession are delivered one at a time.
+- **`ud pull`** no longer writes filenames longer than 255 bytes (long Chinese titles).
+- **Agents acting for you** now have captures and preference changes recorded under your account.
+- **Security hardening:** moving a board into a group requires being an admin of that group; creating a card in a group requires membership; manual image-processing routes only process your own queued tasks.
+- **Clearer error codes.** Several requests that answered 500 now answer 400, 404 or 409: invalid account, budget, budget plan or adjustment, expense and income fields (including negative amount and missing currency), linking a card with an empty list, unknown backup job or file, a backup job that is not completed, updating an unknown user. A server panic no longer answers an empty 200.
+
+### Upgrade Notes
+
+- **Database migrations 00141-00147 run on first start. Back up the database first.** 00141 repairs card attachment links stored under a short id; 00142 adds a group permission to skills; 00143 unifies the group permission on prompts, agent teams and agent CLIs; 00144 adds soft-delete columns to budgets; 00145 adds created_by / updated_by to agent configs and backfills existing rows from the owner; 00146 adds tags, path, metadata and project columns; 00147 normalises empty tags and metadata (PostgreSQL also adds NOT NULL constraints).
+- **Behaviour change:** group members can no longer read a card whose group permission is empty, nor its comments and slots.
+- **Removed:** `POST /api/v1/queue/task/{taskId}/status`. Queue task status is now set only by the server; calls to this endpoint return 403 ROUTE_NOT_REGISTERED.
+- **Behaviour change:** the board list no longer shows boards whose group permission is empty (the owner still sees them). Moving a card or file folder is refused as a whole if any descendant would go deeper than 32 levels. Hidden expenses and incomes no longer count in tag usage. Creating a budget accepts `daily` and no longer accepts `quarterly`. Card queries no longer have the `deleted_at` and `deleted_by` fields; a filter saved in the browser on those two columns is refused.
+- **Expect larger tag lists:** on first start tag counts are recalculated, and tags used on files, incomes and other non-card items now appear.
+- **Behaviour change:** agent CLIs can be shared with a group read-only only; recurring expenses are no longer readable or writable through a share.
+- **Upgrade the server first, then the desktop app and the CLI.**
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the app instead (do not mix the two). Then `ud --version` must print `udctl version 0.199.0`.
+
+---
+
 ## v0.198.0 (2026-12-01)
 
 **One rule for what you may change: a card, file, diagram or skill that is shared with you read-only now stays read-only everywhere.** Also in this release: a shared recycle bin view, `ud get sessions` by status and creation date, and Antigravity CLI as a default agent CLI. No database migrations.

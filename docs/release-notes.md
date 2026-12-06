@@ -43,6 +43,40 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.200.0 (2026-12-06)
+
+**Budgets in the recycle bin, faster conversations, and budget dates on your own calendar.** Deleted budgets can now be restored, the conversation list and comments refresh with far fewer requests, and budget dates follow your local day. It runs database migrations 00148 to 00150 on first start.
+
+### New Features
+
+- **Budgets in the recycle bin:** a deleted budget now appears in the recycle bin. Its owner can restore it, with its plans, adjustments, shares and expenses intact, or delete it permanently, which also removes its shares and share links. A budget that expenses still point at cannot be deleted permanently: move or delete those expenses first.
+- **Orphaned data cleanup (admins):** a new admin entry point previews data left behind by accounts deleted before 2026-10-20 (`GET /api/v1/admin/orphan-owners`) and purges only the previewed ids (`POST /api/v1/admin/orphan-owners/purge`); accounts that still exist are refused. Nothing is cleaned automatically.
+
+### Improvements
+
+- **Faster conversations and comments:** the conversation list endpoint went from about 450 ms to about 60 ms, and the first page of the resource list from about 110 ms to about 60 ms. The web conversation panel now loads in one request, and a new comment triggers 3 requests instead of 9. Comments on other cards no longer reload the open conversation, bursts of refresh events are merged into one, and writing a comment no longer reloads every comment on the card.
+- **Budget dates are calendar days in your time zone:** actions taken after midnight no longer land on the wrong day. An adjustment added today counts immediately, adding a plan for today no longer makes the budget vanish from the list or undercount its total, a plan starting tomorrow no longer leaves a one-day gap, and a new budget starts on your local today. The add-plan and add-adjustment dialogs default to your local day.
+- **Calendar quick-create follows the new block:** when a new card, or an existing card you schedule from the quick-create popover, lands outside the week or day on screen, the view moves there and highlights it for 2 seconds. In Month view it moves to that month, and highlights the "+N" row when the block is collapsed there.
+
+### Bug Fixes
+
+- **Budget totals:** for budgets whose plan does not start at the beginning of a period (a weekly plan not starting on Monday, a monthly plan not starting on the 1st, a yearly plan not starting on 1 January), totals and remaining amounts now count a period only from its plan date, matching the ledger.
+- **Budget invitations no longer downgrade:** accepting an invitation with a lower permission than the one you already have keeps your current permission. A higher-permission invitation still upgrades it, and owners can still lower a permission by hand.
+- **Budget date range:** budget, plan and adjustment dates must lie between 1970-01-01 and 2099-12-31; dates outside it are refused with a clear message, and so is an out-of-range ledger reference date.
+- **Transactions page:** the "Budget · Plan" filter no longer lists a budget that was deleted elsewhere after a full page reload.
+- **Scheduled jobs of deleted accounts:** a due scheduled job whose owner account no longer exists is now disabled instead of creating cards.
+- **Leaving a group:** cleanup no longer stops when the member leaving the group has no account any more.
+
+### Upgrade Notes
+
+- **This release runs three database migrations on first start; back up your database before upgrading.** `00148` adds comment thread indexes, `00149` adds nullable or defaulted columns to `scheduled_jobs`, `custom_field_definitions`, `daemons` and `projects` (no backfill), and `00150` drops the comment index that `00148` supersedes.
+- **API changes:** new `GET /api/v1/conversation-feed` (the web app of this version calls it, so upgrade the server together with or before the web app); budgets gain a restore route and permanent delete, which returns `409 BUDGET_HAS_EXPENSES` while expenses point at the budget; out-of-range budget dates return `400 BUDGET_DATE_OUT_OF_RANGE`; a new diagram's `createdBy` now records its source like other items. Existing endpoints keep their responses.
+- **A few existing budget plans may show one day earlier** after the switch to calendar days.
+- **Upgrade the server first, then the desktop app and the CLI.**
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.200.0`.
+
+---
+
 ## v0.199.2 (2026-12-04)
 
 **Security and budget fixes.** This patch release hardens queue task handling, shared budget expense boundaries, and hidden-item visibility, and fixes budget invitation permissions and daily/month-end budget calculations.

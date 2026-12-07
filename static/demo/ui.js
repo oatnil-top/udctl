@@ -1,0 +1,841 @@
+/* udctl homepage demo: the drawing and interaction layer.
+   Forked from the conversation-sidebar POC, artifact T7hd3kAx9DW8DmLzj2GjhE version 1796580012-b502
+   (design note 4423e209 on card 60710dbb). Changes after the fork never come over by themselves.
+
+   Files (all under static/demo/, no library, no bundler, nothing loaded from anywhere else):
+     app.html      picks the language, sets data-theme, loads the files below in order
+     data.zh.js    window.DEMO = { T: interface text, data(now, H): the fabricated workspace }  (Chinese)
+     data.en.js    the same shape, the same stories rewritten in English (not a line-by-line translation)
+     engine.js     what happens after a message is sent; W2 puts the replies there
+     ui.js         this file: state, drawing, events. Holds no user-facing text of its own: every
+                   visible string comes from T, every row/card/member from D, so a stray Chinese line
+                   in the English demo is a bug here (scripts/demo-tests/demo-check.mjs looks for it).
+   Nothing is stored: no cookie, no localStorage; reload = reset, and the footer "reset" rebuilds in memory. */
+(function () {
+'use strict';
+var L = window.DEMO, T = L.T;
+var PARAMS = new URLSearchParams(location.search);
+var EMBED = PARAMS.get('embed') === '1'; /* inside the homepage iframe: never move focus on load (note 4.8) */
+
+/* ---------- time: every date is counted back from the moment the page opened (note 4.5) ---------- */
+var NOW;
+function dayStart(d) { var x = new Date(d.getTime()); x.setHours(0, 0, 0, 0); return x; }
+function daysBack(d) { return Math.round((dayStart(NOW) - dayStart(d)) / 864e5); }
+function agoDate(min) { return new Date(NOW.getTime() - min * 60000); }
+function whenOf(min) {
+  var d = agoDate(min), back = daysBack(d);
+  if (back === 0) return min < 60 ? T.mins(Math.max(1, min)) : T.hours(Math.floor(min / 60));
+  return back === 1 ? T.yesterday : T.date(d);
+}
+function dayLabel(d) { var back = daysBack(d); return back === 0 ? T.today : back === 1 ? T.yesterday : T.date(d); }
+function hhmm(d) { return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+/* handed to data(now, H) so both languages place their rows on the same days */
+var H = {
+  /* minutes from a given clock time `back` days ago until now */
+  agoAt: function (back, h, m) { var d = dayStart(NOW); d.setDate(d.getDate() - back); d.setHours(h, m); return Math.max(1, Math.round((NOW - d) / 60000)); },
+  ago: agoDate,
+  inDays: function (n) { var d = dayStart(NOW); d.setDate(d.getDate() + n); return d; },
+  monthsBack: function (n) { var d = dayStart(NOW); d.setDate(1); d.setMonth(d.getMonth() - n); return d; }
+};
+
+/* ---------- the fabricated workspace (rebuilt by reset) ---------- */
+var D, ME = 'me', MEMBERS, ROWS, STREAMS, CARDS, TREE, PAGES, BLOCKS, S;
+function R(id, title, card, owner, parts, ago, last, extra) {
+  var r = { id: id, title: title, card: card, cardOwner: owner, parts: parts, ago: ago, when: whenOf(ago), last: last, status: 'open' };
+  for (var k in (extra || {})) r[k] = extra[k];
+  return r;
+}
+function initialState() {
+  return { gpage: {}, ldg: {}, note: 'closed', noteMax: false, noteText: '', hints: { pin: true, card: true, rail: true }, rowMenu: null, newAgent: false, pins: { member: ['alfred'], card: [] }, drag: null, mute: { 'export:tester': true }, tabs: [], tabId: 1, tabSeq: 3, flash: null, chat: null, sv: 'conv', page: D.START_PAGE, blk: { boards: true }, fold: {}, explorer: false, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, pinned: {}, dismissed: {}, mode: 'member', more: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
+    /* starting screen (note 4.4): sidebar on conversations by member, main area on Alfred's "today";
+       Alfred's row starts open so the open conversation is marked in the list */
+    open: { 'side:alfred': true }, got: { 'side:alfred': true },
+    view: 'thread', conv: 'a-today', to: null, order: null, picked: {} };
+}
+function boot() {
+  NOW = new Date();
+  D = L.data(NOW, H, R);
+  MEMBERS = D.MEMBERS; ROWS = D.ROWS; STREAMS = D.STREAMS; CARDS = D.CARDS; TREE = D.TREE; PAGES = D.PAGES; BLOCKS = D.BLOCKS;
+  /* a session has no name of its own: it shows the title of the thread it is on */
+  ROWS.forEach(function (r) { (r.sessions || []).forEach(function (x) { x.name = r.title; }); });
+  S = initialState();
+  refreshOrder();
+}
+/* desktop (tabs) above 760, web (no tabs, saves 36px) at 760 and below; replaces the POC's footer toggle (note 4.2) */
+var NARROW = window.matchMedia('(max-width:760px)');
+function isWeb() { return NARROW.matches; }
+
+/* ---------- the pure part: rows -> member groups ---------- */
+var SOLO = '__solo';
+function firstName(id) { return MEMBERS[id].name.split(' ')[0]; }
+/* waiting on you ends when you answer, pick an option or end the conversation; opening it does not end it */
+function needsMe(row) { return !!row.needBy && row.status === 'open'; }
+function passes(row, filter) {
+  if (filter === 'all') return true;
+  if (row.status !== 'open') return false;
+  return filter === 'need' ? needsMe(row) : true;
+}
+function cardKey(row) { return 'card:' + (row.day ? 'alfred-days' : row.shell ? 'shell' : (row.cardKey || (row.cardOwner + '/' + row.card))); }
+function cardTitle(row) { return row.day ? D.ALFRED_CARD : row.shell ? T.shellCard : row.card; }
+/* mode 'member': one group per other participant (a row sits under each of them).
+   mode 'card': one group per card; its people are everyone on any of its threads. */
+function groupByMember(rows, filter, read, mode) {
+  var groups = {}, total = {};
+  rows.forEach(function (row) {
+    if (!passes(row, filter)) return;
+    var others = row.parts.filter(function (p) { return p !== ME; });
+    var keys = mode === 'card' ? [cardKey(row)] : (others.length ? others : [SOLO]);
+    keys.forEach(function (k) {
+      var g = groups[k] || (groups[k] = { id: k, rows: [], needN: 0, workN: 0, ago: Infinity, people: [], title: cardTitle(row), owner: row.cardOwner });
+      g.rows.push(row);
+      others.forEach(function (p) { if (g.people.indexOf(p) < 0) g.people.push(p); });
+      if (needsMe(row)) { total[row.id] = 1; if (mode === 'card' || k === row.needBy || others.indexOf(row.needBy) < 0) g.needN += 1; }
+      var mine = mode === 'card'
+        ? ((row.sessions || []).some(function (s) { return s.run; }) || !!row.answering)
+        : ((row.sessions || []).some(function (s) { return s.actor === k && s.run; }) || row.answering === k);
+      if (mine && row.status === 'open') g.workN += 1;
+      if (row.ago < g.ago) g.ago = row.ago;
+    });
+  });
+  var list = Object.keys(groups).map(function (k) {
+    var g = groups[k];
+    g.rows.sort(function (a, b) { return (needsMe(b) - needsMe(a)) || (a.ago - b.ago); });
+    return g;
+  });
+  return { groups: list, needTotal: Object.keys(total).length };
+}
+/* order: waiting-on-you first, then latest activity; "only you" always last.
+   Frozen in `order` so the row you just read does not jump under the pointer. */
+function orderOf(groups) {
+  return groups.slice().sort(function (a, b) {
+    if ((a.id === SOLO) !== (b.id === SOLO)) return a.id === SOLO ? 1 : -1;
+    return ((b.needN > 0) - (a.needN > 0)) || (a.ago - b.ago);
+  }).map(function (g) { return g.id; });
+}
+var G_PAGE = 8; /* groups per screen here; the real page size is the API's */
+var SKEL_M = '<div class="skel"><span class="sk a"></span><span class="skl"><span class="sk" style="width:46%"></span><span class="sk" style="width:78%"></span></span></div>';
+var SKEL_C = '<div class="skel c"><span class="skl"><span class="sk" style="width:70%"></span><span class="sk" style="width:44%"></span></span></div>';
+var SIDE_CAP = 1e9, CONV_CAP = 3; /* ruled 2026-12-06: no member cap in the sidebar, the list scrolls */
+function refreshOrder() { S.order = orderOf(groupByMember(ROWS, 'all', S.read, S.mode).groups); }
+
+/* ---------- drawing ---------- */
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function svg(d, w) { return '<svg aria-hidden="true" width="' + (w || 15) + '" height="' + (w || 15) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
+var I = { people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><path d="M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14.800c1.700.800 2.700 2.600 3 5.200"/>', card: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M7.500 10h9M7.500 14h5"/>', plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="M9 6l6 6-6 6"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', note: '<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6"/>', files: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/>', chat: '<path d="M5 5h14v10H10l-5 4z"/>', fold: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>', unfold: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', check: '<path d="M5 12l5 5 9-10"/>', ring: '<path d="M12 3a9 9 0 1 0 9 9"/>' };
+function avatar(id, dot) {
+  if (id === SOLO) return '<span class="av user" style="background:var(--hover);color:var(--muted)">' + esc(T.youShort) + '</span>';
+  var m = MEMBERS[id], dark = m.hue === 0;
+  var st = dark ? 'background:var(--ink);color:var(--bg)' : 'background:hsl(' + m.hue + ' 70% 88%);color:hsl(' + m.hue + ' 60% 26%)';
+  return '<span class="av ' + (m.kind === 'agent' ? 'agent' : 'user') + '" style="' + st + '">' + esc(m.name.charAt(0).toUpperCase()) + (dot ? '<span class="dot"></span>' : '') + '</span>';
+}
+/* the one participants component. variants: size 'sm' (rows) or 'md' (thread header), max = avatars shown before +N */
+var BELLOFF = '<path d="M8.7 3A6 6 0 0 1 18 8c0 2.7.7 4.6 1.5 6M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/><path d="M2 2l20 20"/>';
+function participants(people, max, size, mutedIn) {
+  var isMuted = function (p) { return !!(mutedIn && S.mute[mutedIn + ':' + p]); };
+  var av = function (p) { var a = avatar(p, false); return isMuted(p) ? a.replace('class="av', 'class="av muted') : a; };
+  if (!people.length) return '<span class="pp-solo">' + esc(T.onlyYou) + '</span>';
+  var shown = people.slice(0, max), extra = people.length - shown.length;
+  var pop = people.map(function (p) { var m = MEMBERS[p];
+    return '<span class="pp-item">' + av(p) + '<span>' + esc(m.name) + '</span>' + (isMuted(p) ? '<span class="mu" style="font-size:11px">' + esc(T.unsubscribed) + '</span>' : '') + (m.kind === 'agent' && m.owner !== ME ? '<span class="mu" style="font-size:11px">' + esc(T.owns(firstName(m.owner))) + '</span>' : '')
+      /* on a conversation page an agent's row carries the one routing action there is: mute, or undo it */
+      + (mutedIn && m.kind === 'agent' ? '<button type="button" class="pp-act" data-act="mute" data-k="' + mutedIn + ':' + p + '">' + svg(BELLOFF, 11) + esc(isMuted(p) ? T.sub : T.unsub) + '</button>' : '') + '</span>'; }).join('');
+  return '<span class="pp' + (size === 'md' ? ' md' : '') + '" aria-label="' + esc(T.participants(people.map(function (p) { return MEMBERS[p].name; }))) + '"><span class="pp-avs">' + shown.map(function (p) { return av(p); }).join('') + (extra > 0 ? '<span class="pp-more">+' + extra + '</span>' : '') + '</span><span class="pp-pop">' + pop + '</span></span>';
+}
+function memberLabel(id) {
+  if (id === SOLO) return '<span class="t">' + esc(T.onlyYou) + '</span>';
+  var m = MEMBERS[id];
+  var h = '<span class="t">' + esc(m.name) + '</span>';
+  if (m.kind === 'agent' && m.owner !== ME) h += '<span class="mu" style="font-size:11px;flex-shrink:0">' + esc(T.owns(firstName(m.owner))) + '</span>';
+  return h;
+}
+function clock(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+function cardLine(row) {
+  if (row.day) return esc(row.source || '');
+  if (row.shell) return esc(T.noCard);
+  return esc(row.card);
+}
+function tree(filter, host) {
+  var byCard = S.mode === 'card';
+  var res = groupByMember(ROWS, filter, S.read, S.mode), by = {};
+  res.groups.forEach(function (g) { by[g.id] = g; });
+  var ids = S.order.filter(function (id) { return by[id]; });
+  Object.keys(by).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+  var soloAt = ids.indexOf(SOLO); if (soloAt >= 0) { ids.splice(soloAt, 1); ids.push(SOLO); }
+  var total = ids.filter(function (id) { return id !== SOLO; }).length;
+  var cut = host === 'page' ? ids : ids.filter(function (id, i) { return id === SOLO || i < SIDE_CAP; });
+  if (S.only) cut = ids.filter(function (id) { return id === S.only; });
+  /* pinned members (or cards) stand first in the order the person gave them, whether or not they pass the filter */
+  var pins = [];
+  if (!S.only) {
+    var allBy = {}; groupByMember(ROWS, 'all', S.read, S.mode).groups.forEach(function (g) { allBy[g.id] = g; });
+    pins = S.pins[S.mode].filter(function (id) { return by[id] || allBy[id]; });
+    pins.forEach(function (id) { if (!by[id]) by[id] = allBy[id]; });
+    cut = pins.concat(cut.filter(function (id) { return pins.indexOf(id) < 0; }));
+  }
+  /* progressive: the list arrives a screen at a time. Pinned rows always come with the first screen; the rest load when the end scrolls into view */
+  var moreG = 0;
+  if (!S.only) { var shown = 0, lim = G_PAGE * (S.gpage[host] || 1); cut = cut.filter(function (id) { if (pins.indexOf(id) >= 0) return true; if (id === SOLO) return true; shown++; if (shown > lim) { moreG++; return false; } return true; });
+    if (moreG) cut = cut.filter(function (id) { return id !== SOLO; }); }
+  var sepDone = false;
+  var pinSep = function () { return S.only ? '' : '<div class="pinsep' + (pins.length ? '' : ' empty') + '" data-drop="end"><span>' + esc(T.dropHereToPin) + '</span></div>'; };
+  var h = '', curDone = false;
+  var curG = S.curG && by[S.curG] && by[S.curG].rows.some(function (r) { return r.id === S.conv; }) ? S.curG : null;
+  cut.forEach(function (id) {
+    var g = by[id], m = MEMBERS[id];
+    var pinned = pins.indexOf(id) >= 0;
+    if (!pinned && !sepDone) { h += pinSep(); sepDone = true; }
+    var key = host + ':' + id;
+    var isOpen = S.only ? true : (S.open[key] !== undefined ? S.open[key] : (host === 'page' || filter === 'need'));
+    var latest = g.rows.slice().sort(function (a, b) { return a.ago - b.ago; })[0];
+    var line = g.needN > 0 ? '<span class="t">' + esc(T.waitN(g.needN)) + '</span>' + (g.workN > 0 ? '<span class="live" style="margin-left:6px"></span><span style="font-weight:400;flex-shrink:0">' + esc(T.runN(g.workN)) + '</span>' : '')
+      : g.workN > 0 ? '<span class="live"></span><span class="t">' + esc(T.runN(g.workN)) + '</span>'
+      : '<span class="t">' + esc(MEMBERS[latest.last[0]].name + ' · ' + latest.last[1]) + '</span>';
+    if (byCard) line = participants(g.people, host === 'page' ? 6 : 4) + line;
+    var head = byCard
+      ? '<span class="av card">' + svg(I.note, 14) + (g.needN > 0 ? '<span class="dot"></span>' : '') + '</span>'
+      : avatar(id, g.needN > 0);
+    var label = byCard
+      ? '<span class="t2">' + esc(g.title) + '</span>'
+      : memberLabel(id);
+    h += '<div class="' + (isOpen ? 'open' : '') + '"' + (S.only || id === SOLO ? '' : ' data-gid="' + esc(id) + '" data-pin="' + (pinned ? 1 : 0) + '"') + '><div class="m-row hov"' + (S.only || id === SOLO ? '' : ' draggable="true" title="' + esc(pinned ? T.pinnedDragTip : T.dragToPinTip) + '"') + '>'
+      + '<button class="m-btn" data-act="toggle" data-key="' + key + '" aria-expanded="' + isOpen + '">' + head
+      + '<span class="m-main"><span class="m-name" style="' + (g.needN > 0 ? 'font-weight:600' : '') + '">' + label + '</span>'
+      + '<span class="m-line' + (g.needN > 0 ? ' need' : '') + '">' + line + '<span class="mono" style="margin-left:auto;padding-left:6px">' + esc(latest.when) + '</span></span></span>'
+      + '<span class="chev">' + svg(I.chev, 11) + '</span></button>'
+      + (!byCard && m && m.kind === 'agent' ? '<button class="ic add" data-act="compose" data-to="' + id + '" title="' + esc(T.newWith(m.name)) + '" aria-label="' + esc(T.newWith(m.name)) + '">' + svg(I.plus, 13) + '</button>' : '')
+      + '</div>';
+    if (isOpen && S.ldg[key]) h += SKEL_C + SKEL_C;
+    else if (isOpen) {
+      var showAll = host === 'page' || S.more[key];
+      var rows = showAll ? g.rows : g.rows.slice(0, CONV_CAP);
+      rows.forEach(function (row) {
+        var need = needsMe(row), cur = S.view === 'thread' && S.conv === row.id && (curG ? id === curG : !curDone); if (cur) curDone = true;
+        var rest = row.parts.filter(function (p) { return p !== ME && (byCard || p !== id); });
+        var subText = byCard ? esc(MEMBERS[row.last[0]].name + ' · ' + row.last[1]) : cardLine(row);
+        var sub = ((byCard || rest.length) ? participants(rest, 4) : '') + '<span class="t">' + subText + '</span>';
+        h += '<button class="c-row hov' + (need ? ' need' : '') + '" data-act="open" data-g="' + esc(id) + '" data-id="' + row.id + '"' + (cur ? ' aria-current="page"' : '') + '>'
+          + (need ? '<span class="c-dot"></span>' : '')
+          + '<span class="c-main"><span class="c-title t2">' + esc(row.title) + '</span><span class="c-sub">' + sub + '<span class="mono" style="margin-left:auto;padding-left:6px">' + esc(row.when) + '</span></span></span>'
+          + (row.status !== 'open' ? '<span class="ended">' + esc(T.ended) + '</span>' : '')
+          + '</button>';
+        (row.sessions || []).filter(function (s) { return s.run && (byCard || s.actor === id); }).forEach(function (s) {
+          var sk = row.id + ':' + s.actor, scur = S.view === 'thread' && S.conv === row.id && S.pane === 'stream' && S.sess === sk;
+          h += '<button class="s-row" data-act="sess" data-id="' + row.id + '" data-s="' + s.actor + '"' + (scur ? ' aria-current="true"' : '') + ' title="' + esc(T.openSession) + '">' + (s.run ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 11) + '</span>' : svg(I.check, 11))
+            + '<span class="t">' + esc((byCard ? MEMBERS[s.actor].name + ' · ' : '') + s.name) + '</span><span class="where">' + esc(s.where) + '</span>'
+            + '<span class="mono" style="margin-left:auto"' + (s.run ? ' data-tick="' + row.id + ':' + s.actor + '"' : '') + '>' + clock(s.sec) + '</span></button>';
+        });
+      });
+      if (rows.length < g.rows.length) h += '<button class="more" data-act="more" data-key="' + key + '">' + esc(T.moreN(g.rows.length - rows.length)) + '</button>';
+    }
+    h += '</div>';
+  });
+  if (!cut.length) h += '<div class="mu" style="padding:10px 20px;font-size:12px">' + esc(filter === 'need' ? T.noneWaiting : T.noConvs) + '</div>';
+  if (S.only) return { html: h, total: total };
+  if (!sepDone) h += pinSep();
+  if (moreG) return { html: h + '<div data-moreg="' + host + '" aria-label="' + esc(T.loadingMore) + '">' + SKEL_M + SKEL_M + SKEL_M + '</div>', needTotal: res.needTotal };
+  if (!byCard) h += '<button class="addagent hov" data-act="addAgent">' + '<span class="av agent" style="background:none;border:1px dashed var(--line);color:var(--muted)">' + svg(I.plus, 13) + '</span><span>' + esc(T.addAgent) + '</span></button>';
+  if (host !== 'page' && total > SIDE_CAP) h += '<button class="more" style="padding-left:20px" data-act="all">' + esc(byCard ? T.allCardsN(total) : T.allMembersN(total)) + '</button>';
+  else if (host !== 'page') h += '<button class="more" style="padding-left:20px" data-act="all">' + esc(T.openAllPage) + '</button>';
+  return { html: h, needTotal: res.needTotal };
+}
+function seg() {
+  return '<span class="seg" role="group" aria-label="' + esc(T.groupBy) + '"><button data-act="mode" data-m="member" aria-pressed="' + (S.mode === 'member') + '">' + esc(T.byMember) + '</button><button data-act="mode" data-m="card" aria-pressed="' + (S.mode === 'card') + '">' + esc(T.byCard) + '</button></span>';
+}
+function block(host) {
+  var t = tree(S.sideNeed ? 'need' : 'open', host);
+  var need = (t.needTotal || S.sideNeed)
+    ? '<button class="needbtn" data-act="sideNeed" aria-pressed="' + S.sideNeed + '" title="' + esc(S.sideNeed ? T.showAll : T.onlyWaiting) + '"><span class="nd"></span>' + esc(T.waitingChip(t.needTotal)) + '</button>' : '';
+  return '<div class="blk"><span class="mu" style="flex-shrink:0">' + esc(T.convs) + '</span>' + need
+    + '<span class="vsw" role="group" aria-label="' + esc(T.groupBy) + '" style="margin-left:auto">'
+    + '<button data-act="mode" data-m="member" aria-pressed="' + (S.mode === 'member') + '" title="' + esc(T.byMember) + '" aria-label="' + esc(T.byMember) + '">' + svg(I.people, 14) + '</button>'
+    + '<button data-act="mode" data-m="card" aria-pressed="' + (S.mode === 'card') + '" title="' + esc(T.byCard) + '" aria-label="' + esc(T.byCard) + '">' + svg(I.card, 14) + '</button></span>'
+    + '<button class="ic" style="flex-shrink:0;width:24px;height:24px;margin-right:-4px" data-act="compose" data-to="" title="' + esc(T.newConv) + '" aria-label="' + esc(T.newConv) + '">' + svg(I.plus, 14) + '</button></div>' + t.html;
+}
+/* one sidebar, three views switched in place: conversations, folders, pages. Nothing opens a second column. */
+function viewBody(v, host) {
+  if (v === 'tree') return treeBody();
+  if (v === 'pages') return '<div class="scroll"><div class="pages">' + PAGES.map(function (p) { return navRow(p[0], IS[p[1]]); }).join('') + '</div>' + BLOCKS.map(sideBlock).join('') + '</div>';
+  return '<div class="scroll">' + block(host) + '</div>';
+}
+function views() { return [['conv', T.vConv, 'chat'], ['tree', T.vTree, 'tree'], ['pages', T.vPages, 'grid']]; }
+function railTip(name, g) { return name + (g.needN ? T.sep + T.waitN(g.needN) : '') + (g.workN ? T.sep + T.runN(g.workN) : ''); }
+function sidebar() {
+  var n = groupByMember(ROWS, 'open', S.read).needTotal;
+  if (S.rail) {
+    /* folded: the people themselves stand in the rail, so who waits on you and who is working shows without opening anything */
+    var mg = groupByMember(ROWS, 'open', S.read, 'member').groups.filter(function (g) { return g.id !== SOLO; });
+    var by = {}; mg.forEach(function (g) { by[g.id] = g; });
+    var rp = S.pins.member.filter(function (id) { return by[id]; });
+    var ord = orderOf(mg); ord = rp.concat(ord.filter(function (id) { return rp.indexOf(id) < 0; })); var RAIL_CAP = 6, cur = S.view === 'thread' ? curRow() : null;
+    var people = ord.slice(0, RAIL_CAP).map(function (id) {
+      var g = by[id], m = MEMBERS[id], here = cur && cur.parts.indexOf(id) >= 0;
+      var tip = railTip(m.name, g);
+      return '<button class="rcell' + (here ? ' here' : '') + '" data-act="peek" data-v="m:' + id + '" aria-expanded="' + (S.peek === 'm:' + id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + avatar(id, g.needN > 0) + (g.workN > 0 ? '<span class="rlive' + (g.needN > 0 ? ' top' : '') + '"></span>' : '') + '</button>' + (rp.length && rp[rp.length - 1] === id ? '<span class="rsep" style="width:14px;margin:1px 0"></span>' : '');
+    }).join('');
+    var rest = ord.length - Math.min(ord.length, RAIL_CAP);
+    if (S.mode === 'card') {
+      /* by card: a card is a bordered tile with the first two characters of its title; same dots, same bar */
+      var cg = groupByMember(ROWS, 'open', S.read, 'card').groups, cby = {}; cg.forEach(function (g) { cby[g.id] = g; });
+      var cord = orderOf(cg); rp = S.pins.card.filter(function (id) { return cby[id]; }); cord = rp.concat(cord.filter(function (id) { return rp.indexOf(id) < 0; }));
+      people = cord.slice(0, RAIL_CAP).map(function (id) {
+        var g = cby[id], here = cur && cardKey(cur) === id;
+        var tip = railTip(g.title, g);
+        return '<button class="rcell' + (here ? ' here' : '') + '" data-act="peek" data-v="c:' + esc(id) + '" aria-expanded="' + (S.peek === 'c:' + id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '"><span class="ctile">' + esc(g.title.slice(0, 2)) + '</span>' + (g.needN > 0 ? '<span class="rlive need"></span>' : '') + (g.workN > 0 ? '<span class="rlive' + (g.needN > 0 ? ' top' : '') + '"></span>' : '') + '</button>' + (rp.length && rp[rp.length - 1] === id ? '<span class="rsep" style="width:14px;margin:1px 0"></span>' : '');
+      }).join('');
+      rest = cord.length - Math.min(cord.length, RAIL_CAP);
+    }
+    var byCardRail = S.mode === 'card';
+    var peek = '';
+    if (S.peek && S.peek.indexOf('c:') === 0) { var keepc = S.mode; S.mode = 'card'; S.only = S.peek.slice(2); peek = '<div class="scroll" style="padding-top:8px">' + tree('open', 'peek').html + '</div>'; S.only = null; S.mode = keepc; }
+    else
+    if (S.peek && S.peek.indexOf('m:') === 0) { var keep = S.mode; S.mode = 'member'; S.only = S.peek.slice(2); var pm = MEMBERS[S.only]; peek = '<div class="scroll" style="padding-top:8px">' + tree('open', 'peek').html + '</div>'
+        + (pm.kind === 'agent' ? '<button class="newchat" data-act="chatNew" data-to="' + S.only + '">' + svg(I.plus, 13) + esc(T.chatWith(pm.name)) + (ctxNow() ? '<span class="mu" style="margin-left:auto;font-size:11px" class="t">' + esc(T.withCard(ctxNow())) + '</span>' : '') + '</button>' : ''); S.only = null; S.mode = keep; }
+    else if (S.peek) peek = viewBody(S.peek, 'peek');
+    var nowTip = byCardRail ? T.nowByCard : T.nowByMember;
+    return '<div class="rail"><button class="cell" style="margin-top:4px;height:32px" data-act="rail" title="' + esc(T.expandSide) + '" aria-label="' + esc(T.expandSide) + '">' + svg(I.unfold, 17) + '</button>'
+      + '<button class="cell" data-act="panel" data-k="search" title="' + esc(T.search) + '" aria-label="' + esc(T.search) + '">' + svg(I.search, 18) + '</button>'
+      + '<button class="cell' + (S.note !== 'closed' ? ' on' : '') + '" data-act="note" data-tip="' + esc(T.quickNote) + '" aria-label="' + esc(T.quickNote) + '">' + svg(PEN, 18) + '</button>'
+      + '<span class="rsep"></span>'
+      /* the same three views as the expanded sidebar, same state; what stands below follows the view */
+      + '<div class="rviews" role="tablist">' + views().map(function (v) { var on = S.sv === v[0]; return '<button role="tab" data-act="sv" data-v="' + v[0] + '" aria-selected="' + on + '" data-tip="' + esc(v[1]) + '" aria-label="' + esc(v[1]) + '">' + svg(v[0] === 'conv' ? I.chat : IS[v[2]], 15) + '</button>'; }).join('') + '</div>'
+      + '<span class="rsep"></span>'
+      + (S.sv === 'conv' ? ''
+      + '<button class="rmode" data-act="mode" data-m="' + (byCardRail ? 'member' : 'card') + '" title="' + esc(nowTip) + '" aria-label="' + esc(nowTip) + '"><span aria-pressed="' + !byCardRail + '">' + svg(I.people, 12) + '</span><span aria-pressed="' + byCardRail + '">' + svg(I.card, 12) + '</span></button>'
+      + '<div class="rscroll">' + people
+      + '<button class="cell" style="height:28px;font-size:11px" data-act="peek" data-v="conv" aria-expanded="' + (S.peek === 'conv') + '" title="' + esc(T.allConvs) + '" aria-label="' + esc(T.allConvs) + '">' + (rest > 0 ? '+' + rest : svg(I.chat, 16)) + '</button></div>'
+      : S.sv === 'tree' ? '<div class="rscroll">'
+        + D.TREE_PINS.map(function (c) { return '<button class="rcell' + (S.view === 'home' && S.page === c ? ' here' : '') + '" data-act="page" data-p="' + esc(c) + '" data-tip="' + esc(T.pinnedPrefix(c)) + '" aria-label="' + esc(c) + '"><span class="ctile">' + esc(c.slice(0, 2)) + '</span></button>'; }).join('')
+        + '<span class="rsep" style="width:14px;margin:1px 0"></span>'
+        + TREE.map(function (f) { return '<button class="rcell" data-act="peek" data-v="tree" aria-expanded="' + (S.peek === 'tree') + '" data-tip="' + esc(T.folderPrefix(f.n)) + '" aria-label="' + esc(f.n) + '"><span class="ctile fold">' + esc(f.n.slice(0, 2)) + '</span></button>'; }).join('') + '</div>'
+      : '<div class="rscroll">' + PAGES.map(function (p) { return '<button class="cell' + (S.view === 'home' && S.page === p[0] ? ' on' : '') + '" data-act="page" data-p="' + esc(p[0]) + '" data-tip="' + esc(p[0]) + '" aria-label="' + esc(p[0]) + '">' + svg(IS[p[1]], 18) + '</button>'; }).join('')
+        + '<button class="cell" style="height:28px;font-size:11px" data-act="peek" data-v="pages" aria-expanded="' + (S.peek === 'pages') + '" data-tip="' + esc(T.allPagesBlocks) + '" aria-label="' + esc(T.allPagesBlocks) + '">' + esc(T.all) + '</button></div>')
+      + '<span class="rmach" title="' + esc(T.machinesTip) + '" style="margin-top:auto;padding-bottom:4px"><span class="sdot run"></span><span class="sdot run"></span><span class="sdot"></span></span>'
+      + '</div>'
+      + (S.chat ? chatColumn() : '') + (S.peek ? '<div class="peek"><div class="peek-hd"><span class="t" style="flex:1">' + esc(S.peek === 'tree' ? T.vTree : S.peek === 'pages' ? T.vPages : T.vConv) + '</span><button class="dock" data-act="dock" title="' + esc(T.dockTip) + '">' + svg(I2.pin, 12) + esc(T.dock) + '</button></div>' + peek + '</div>' : '') + floatPanel().replace(/left:320px/, 'left:76px');
+  }
+  return '<div class="side"><div class="sgrip" title="' + esc(T.resizeTip) + '"></div><div class="brand" style="padding-left:16px;gap:8px"><span class="mark" role="img" aria-label="udctl" title="udctl"><svg class="mk" width="28" height="28" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="16" fill="var(--ink)"/><path d="M20 20V40C20 46.6 25.4 52 32 52C38.6 52 44 46.6 44 40V20" stroke="var(--bg)" stroke-width="8" stroke-linecap="round"/><circle cx="32" cy="34" r="4" fill="var(--bg)"/></svg></span>'
+    + '<button class="ic' + (S.float === 'search' ? ' on' : '') + '" data-act="panel" data-k="search" title="' + esc(T.searchK) + '" aria-label="' + esc(T.search) + '">' + svg(I.search, 16) + '</button>'
+    + '<button class="ic' + (S.note !== 'closed' ? ' on' : '') + '" data-act="note" title="' + esc(T.quickNote) + '" aria-label="' + esc(T.quickNote) + '">' + svg(PEN, 16) + '</button>'
+    + '<button class="ic" data-act="rail" title="' + esc(T.foldSide) + '" aria-label="' + esc(T.foldSide) + '">' + svg(I.fold, 17) + '</button></div>'
+    + (S.chat ? chatColumn().replace('<div class="chatcol">', '<div class="chatcol in">') : '<div class="vtabs" role="tablist">' + views().map(function (v) {
+      var on = S.sv === v[0];
+      return '<span class="vtab-w"><button class="vtab" role="tab" data-act="sv" data-v="' + v[0] + '" aria-selected="' + on + '">' + svg(v[0] === 'conv' ? I.chat : IS[v[2]], 14) + esc(v[1]) + (v[0] === 'conv' && n && !on ? '<span class="pill">' + n + '</span>' : '') + '</button>'
+        + '</span>'; }).join('') + '</div>'
+    + viewBody(S.sv, 'side') + hintStrip() + machines()) + rowMenuHtml()
+    + '<button class="acct hov" data-act="nyi">' + '<span class="av user" style="background:var(--hover);color:var(--ink);width:24px;height:24px;font-size:11px">' + esc(T.youShort) + '</span><span class="t" style="flex:1">demo@example.com</span>' + svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.300 21a1.900 1.900 0 0 0 3.400 0"/>', 14) + svg(IS.sliders, 14) + '</button>'
+    /* note 4.7: the POC's footer line and its desktop/web toggle are gone; only "reset" stays, at the right end */
+    + '<div class="foot" style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><button class="lnk" style="font-size:11px;flex-shrink:0" data-act="reset">' + esc(T.reset) + '</button></div></div>' + floatPanel();
+}
+/* ---------- the rest of today's sidebar, carried over as it is ---------- */
+var IS = { grid: '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', tree: '<path d="M4 5h6l2 2h8v4H4zM9 15h11v4H9zM6 11v6h3"/>', kanban: '<rect x="4" y="4" width="4" height="14" rx="1"/><rect x="10" y="4" width="4" height="9" rx="1"/><rect x="16" y="4" width="4" height="12" rx="1"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', bank: '<path d="M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>', folder: '<path d="M4 6h6l2 2h8v10H4z"/>', bot: '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/>', doc: '<path d="M6 4h9l4 4v12H6z"/><path d="M14 4v5h5"/>', file: '<path d="M6 4h9l4 4v12H6z"/>', pig: '<circle cx="12" cy="13" r="6"/><path d="M12 10v6M10 12h4"/>' };
+function navRow(label, icon, trail, over) {
+  var cur = S.view === 'home' && S.page === label;
+  return '<button class="hov nv' + (cur ? ' cur' : '') + '" data-act="page" data-p="' + esc(label) + '"' + (cur ? ' aria-current="page"' : '') + '>' + (icon ? svg(icon) : '') + '<span class="t" style="flex:1">' + esc(label) + '</span>' + (trail ? '<span class="trail"' + (over ? ' style="color:#c2570c"' : '') + '>' + esc(trail) + '</span>' : '') + '</button>';
+}
+function sideBlock(b) {
+  var open = !!S.blk[b.id];
+  var h = '<div class="sb' + (open ? ' open' : '') + '"><div class="sb-hd"><button class="sb-t" data-act="blk" data-b="' + b.id + '" aria-expanded="' + open + '"><span class="chev">' + svg(I.chev, 11) + '</span>' + esc(b.label) + '</button>'
+    + (b.action ? '<button class="sb-a" data-act="nyi">' + esc(b.action) + '</button>' : '') + '</div>';
+  if (!open) return h + '</div>';
+  if (b.groups) return h + b.groups.map(function (g) { return '<div class="sb-g">' + esc(g[0]) + '</div>' + g[1].map(function (p) { return navRow(p); }).join(''); }).join('') + '</div>';
+  return h + b.rows.map(function (r) { return navRow(r[0], IS[b.icon], r[1], r[2]); }).join('') + '</div>';
+}
+function machines() {
+  var list = D.MACHINES;
+  var onN = list.filter(function (m) { return m[1] === 'on'; }).length, open = !!S.blk.mach;
+  return '<div class="mach"><button class="mach-hd hov" data-act="blk" data-b="mach" aria-expanded="' + open + '" title="' + esc(list.map(function (m) { return m[0] + ' ' + (m[1] === 'on' ? T.online : T.offline); }).join(T.sep)) + '"><span>' + esc(T.machines) + '</span><span>' + esc(T.machinesOn(onN)) + '</span><span class="dots">'
+    + list.map(function (m) { return '<span class="sdot' + (m[1] === 'on' ? ' run' : '') + '"></span>'; }).join('') + '</span></button>'
+    + (open ? list.map(function (m) {
+      return '<button class="hov nv" style="padding-top:4px;padding-bottom:4px" data-act="page" data-p="' + esc(PAGES[0][0]) + '"><span class="sdot' + (m[1] === 'on' ? ' run' : '') + '" style="width:8px;height:8px"></span><span class="t">' + esc(m[0]) + '</span><span class="' + (m[1] === 'on' ? 'where' : 'trail') + '" style="margin-left:0">' + esc(m[2]) + '</span></button>'; }).join('') : '') + '</div>';
+}
+/* the docked folder tree: cards live in folders by their path */
+function treeRows(nodes, depth, path) {
+  return nodes.map(function (nd) {
+    var pad = 12 + depth * 16;
+    if (nd.c) return '<button class="tr hov' + (S.page === nd.c && S.view === 'home' ? ' cur' : '') + '" style="padding-left:' + (pad + 16) + 'px" data-act="page" data-p="' + esc(nd.c) + '">' + svg(IS.doc, 13) + '<span class="t">' + esc(nd.c) + '</span></button>';
+    var key = path + '/' + nd.n, open = S.fold[key] !== undefined ? S.fold[key] : depth === 0 && nd.open;
+    return '<button class="tr hov' + (open ? ' open' : '') + '" style="padding-left:' + pad + 'px" data-act="fold" data-k="' + esc(key) + '" aria-expanded="' + open + '"><span class="chev" style="display:flex">' + svg(I.chev, 11) + '</span>' + svg(IS.folder, 13) + '<span class="t" style="flex:1">' + esc(nd.n) + '</span><span class="trail">' + nd.kids.length + '</span></button>'
+      + (open ? treeRows(nd.kids, depth + 1, key) : '');
+  }).join('');
+}
+function treeBody() {
+  /* act: what a click does; the product's own actions that the demo does not carry say so (note 4.6) */
+  var xi = function (t, d, act) { return '<button class="ic" title="' + esc(t) + '" aria-label="' + esc(t) + '"' + (act || ' data-act="nyi"') + '>' + svg(d, 14) + '</button>'; };
+  /* the existing Explorer panel's own title row and its four actions stay as they are in the product */
+  return '<div style="display:flex;align-items:center;gap:2px;padding:8px 8px 0 12px"><span style="flex:1;font-size:11px;letter-spacing:.06em;color:var(--muted)">EXPLORER</span>'
+    + xi(T.locate, '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>')
+    + xi(T.graph, '<circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 8.500l3 7.500M16 8.500l-3 7.500M8.500 7h7"/>')
+    + xi(T.refresh, '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>')
+    + xi(T.openFull, '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', ' data-act="page" data-p="' + esc(T.vTree) + '"') + '</div>'
+    + '<div style="padding:8px 12px 4px"><input id="xp-search" aria-label="' + esc(T.searchTree) + '" placeholder="' + esc(T.searchTree) + '" style="width:100%;box-sizing:border-box;height:28px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg)"></div>'
+    + '<div class="scroll"><div class="sb-g" style="padding-left:12px">' + esc(T.pinned) + '</div>' + D.TREE_PINS.map(function (c) { return '<button class="tr hov" style="padding-left:12px" data-act="page" data-p="' + esc(c) + '">' + svg(I2.pin, 13) + '<span class="t">' + esc(c) + '</span></button>'; }).join('')
+    + '<div class="sb-g" style="padding-left:12px;padding-top:10px">' + esc(T.folders) + '</div>' + treeRows(TREE, 0, '')
+    + '<button class="tr hov mu" style="padding-left:12px;margin-top:6px" data-act="page" data-p="' + esc(T.unfiled) + '">' + esc(T.unfiled) + ' · 6</button>'
+    + '</div>';
+}
+var PEN = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>';
+/* quick note as the product has it today: a window docked at the bottom right, with minimize, maximize and close; the sidebar key toggles it */
+function notePopup() {
+  var min = S.note === 'min', max = S.noteMax && !min;
+  return '<div class="qn' + (min ? ' min' : max ? ' max' : '') + '"><div class="qn-hd"' + (min ? ' data-act="noteOpen"' : '') + '><span class="t" style="flex:1;font-weight:500">' + esc(T.quickNote) + '</span>'
+    + '<button class="ic" data-act="noteMin" title="' + esc(T.minimize) + '" aria-label="' + esc(T.minimize) + '">' + svg('<path d="M5 12h14"/>', 13) + '</button>'
+    + '<button class="ic" data-act="noteMax" title="' + esc(max ? T.restore : T.maximize) + '" aria-label="' + esc(max ? T.restore : T.maximize) + '">' + svg(I2.max, 12) + '</button>'
+    + '<button class="ic" data-act="noteClose" title="' + esc(T.close) + '" aria-label="' + esc(T.close) + '">' + svg(I2.x, 12) + '</button></div>'
+    + (min ? '' : '<textarea id="qn-text" aria-label="' + esc(T.quickNote) + '" placeholder="' + esc(T.startWriting) + '">' + esc(S.noteText || '') + '</textarea>'
+      + '<div class="qn-ft"><span>' + (S.noteText ? '<button class="lnk" data-act="noteClear" style="font-size:12px">' + esc(T.clear) + '</button>' : '') + '</span><button class="chip" aria-pressed="true" data-act="noteSave">' + esc(T.save) + '</button></div>') + '</div>';
+}
+function floatPanel() {
+  if (S.float === 'search') return (S.note !== 'closed' ? notePopup() : '') + '<div class="fl" style="top:70px;left:320px;width:420px"><input id="search-input" aria-label="' + esc(T.search) + '" placeholder="' + esc(T.searchPh) + '" style="width:100%;box-sizing:border-box;height:38px;border:0;border-bottom:1px solid var(--line);padding:0 12px;background:transparent;outline:none">'
+    + D.SEARCH_RESULTS.map(function (r) { return '<button class="tr hov" style="padding-left:12px;height:32px" data-act="page" data-p="' + esc(r) + '">' + svg(IS.doc, 13) + '<span class="t">' + esc(r) + '</span></button>'; }).join('') + '</div>';
+  if (S.note !== 'closed') return notePopup();
+  return '';
+}
+function backBtn() { return '<button class="ic back" data-act="backList" aria-label="' + esc(T.backToList) + '">' + svg(I.back, 18) + '</button>'; }
+function main() {
+  if (S.view === 'all') {
+    var t = tree(S.pageFilter, 'page'), n = groupByMember(ROWS, 'open', S.read).needTotal;
+    var chip = function (k, label) { return '<button class="chip" data-act="pf" data-f="' + k + '" aria-pressed="' + (S.pageFilter === k) + '">' + label + '</button>'; };
+    return '<div class="band">' + backBtn() + '<h1>' + esc(T.convs) + '</h1><button class="chip" style="margin-left:auto" data-act="compose" data-to="">' + esc(T.newConv) + '</button></div>'
+      + '<div class="chips">' + seg() + '<span style="width:1px;height:18px;background:var(--line);flex-shrink:0;margin:0 4px"></span>' + chip('open', esc(T.fOpen)) + chip('need', esc(T.fNeed) + ' <span class="mono">' + n + '</span>') + chip('all', esc(T.fAll)) + '</div>'
+      + '<div class="allwrap">' + t.html + '</div>';
+  }
+  if (S.view === 'thread') return threadView();
+  if (S.view === 'compose') {
+    var to = S.to ? MEMBERS[S.to] : null;
+    return '<div class="band">' + backBtn() + '<h1>' + esc(T.newConv) + '</h1></div><div class="page" style="display:flex;flex-direction:column"><form class="reply" style="margin-top:auto;padding:0" data-form="compose">'
+      + '<div class="sub"><span>' + esc(T.sendTo) + '</span>' + (to ? '<span class="chip" aria-pressed="true">@' + esc(to.name) + '</span>' : '<span class="chip">' + esc(T.noRecipient) + '</span>') + '<span>' + esc(T.agentsOnly) + '</span></div>'
+      + '<input id="compose-input" aria-label="' + esc(T.firstLine) + '" autocomplete="off" style="height:52px" placeholder="' + esc(to ? T.sayToEnter(to.name) : T.sayEnter) + '"></form></div>';
+  }
+  if (S.page === D.PAGE_AGENTS) {
+    var mine = Object.keys(MEMBERS).filter(function (k) { return MEMBERS[k].kind === 'agent' && MEMBERS[k].owner === ME; });
+    return '<div class="band"><h1>' + esc(D.PAGE_AGENTS) + '</h1></div><div class="page" style="position:relative"><div style="max-width:620px"><div style="display:flex;align-items:center;margin-bottom:6px"><h2 style="margin:0;flex:1">Agent</h2><button class="chip" data-act="addAgent">' + esc(T.newAgent) + '</button></div>'
+      + mine.map(function (k) { return '<div class="nt" style="flex-direction:row;align-items:center;gap:10px">' + avatar(k, false) + '<span style="color:var(--ink)">' + esc(MEMBERS[k].name) + '</span></div>'; }).join('')
+      + '<p style="margin-top:14px">' + esc(T.agentPageNote) + '</p></div>'
+      + (S.newAgent ? '<form class="drawer" data-form="newAgent"><div style="display:flex;align-items:center"><b style="flex:1;font-size:14px">' + esc(T.newAgent) + '</b><button type="button" class="ic" data-act="addAgentClose" aria-label="' + esc(T.close) + '">' + svg(I2.x, 13) + '</button></div>'
+        + '<label>' + esc(T.naName) + '<input id="na-name" autocomplete="off" placeholder="' + esc(T.naNamePh) + '"></label><label>' + esc(T.naPrinciples) + '<textarea rows="4" placeholder="' + esc(T.naPrinciplesPh) + '"></textarea></label>'
+        + '<div class="mu" style="font-size:12px">' + esc(T.naOmitted) + '</div>'
+        + '<button class="chip" aria-pressed="true" style="align-self:flex-start">' + esc(T.naCreate) + '</button></form>' : '') + '</div>'; }
+  if (allCards()[S.page]) { var pc = cardOf(S.page);
+    return '<div class="band"><h1>' + esc(S.page) + '</h1><span class="mu" style="font-size:12px">' + esc(T.cardLabel) + '</span></div><div class="page"><div class="cardbody" style="padding:0;max-width:680px;overflow:visible"><h2>' + esc(S.page) + '</h2>' + cardProps(pc) + '<p style="color:var(--ink)">' + esc(pc.desc) + '</p>'
+      + cardNotes(pc)
+      + '<p style="margin-top:14px">' + esc(T.cardPageTip) + '</p></div></div>'; }
+  /* note 4.3: a page the demo does not draw says so in one line and offers the way back to a conversation */
+  return '<div class="band">' + backBtn() + '<h1>' + esc(S.page) + '</h1></div><div class="page"><h2>' + esc(T.pageEmpty(S.page)) + '</h2>'
+    + '<button class="chip" style="margin-top:8px" data-act="toConv">' + esc(T.backToConv) + '</button></div>';
+}
+function cardProps(c) {
+  return '<div class="props"><span class="prop"><span class="sdot' + (c.status === 'doing' ? ' run' : '') + '"></span>' + esc(T.status[c.status]) + '</span>' + (c.due ? '<span class="prop">' + esc(T.due(c.due)) + '</span>' : '') + c.tags.map(function (t) { return '<span class="prop mu">' + esc(t) + '</span>'; }).join('') + '</div>';
+}
+function cardNotes(c) {
+  return c.notes.length ? '<div><div class="mu" style="font-size:11px;margin-bottom:4px">' + esc(T.notes) + '</div>' + c.notes.map(function (n) { return '<div class="nt"><span style="font-size:11px" class="mu">' + esc(n[0] + ' · ' + n[1]) + '</span><span>' + esc(n[2]) + '</span></div>'; }).join('') + '</div>' : '';
+}
+function keepScroll(fn) {
+  var q = ['.side .scroll', '.peek .scroll', '.allwrap'], tops = q.map(function (x) { var e = document.querySelector(x); return e ? e.scrollTop : 0; });
+  fn(); q.forEach(function (x, i) { var e = document.querySelector(x); if (e && tops[i]) e.scrollTop = tops[i]; });
+}
+var moreTimer = null;
+function watchMore() {
+  var e = document.querySelector('[data-moreg]'); if (!e || moreTimer || typeof IntersectionObserver === 'undefined') return;
+  var io = new IntersectionObserver(function (en) { if (!en[0].isIntersecting || moreTimer) return; io.disconnect(); var hst = e.getAttribute('data-moreg');
+    moreTimer = setTimeout(function () { moreTimer = null; S.gpage[hst] = (S.gpage[hst] || 1) + 1; keepScroll(function () { draw(); }); }, 700); });
+  io.observe(e);
+}
+function draw(what) { drawNow(what); watchMore(); }
+function drawNow(what) {
+  var app = document.getElementById('app');
+  if (!app.firstChild) app.innerHTML = '<div id="side" style="display:contents"></div><div class="main" id="main"></div>';
+  app.className = 'app' + (S.view !== 'home' ? ' show-main' : '');
+  if (!S.tabs.length) S.tabs = [{ id: 1, st: snap() }, { id: 2, st: stFor('thread', { conv: 'export' }) }, { id: 3, st: stFor('home', { page: D.TAB3_PAGE }) }];
+  curTab().st = snap();
+  /* one conversation in one place: the tab now shows the conversation the column holds, so the column closes */
+  if (S.chat && S.view === 'thread' && S.conv === S.chat.id) { S.chat = null; what = undefined; }
+  if (what !== 'main') { document.getElementById('side').innerHTML = sidebar(); var cm = document.querySelector('.chatcol .msgs'); if (cm) cm.scrollTop = cm.scrollHeight; }
+  if (what !== 'side') { document.getElementById('main').innerHTML = tabStrip() + main(); var te = document.getElementById('term'); if (te) te.scrollTop = te.scrollHeight; var ms = document.querySelector('.msgs'); if (ms) { if (S.scrolledFor !== S.conv) { S.scrolledFor = S.conv; S.msgTop = 1e9; } ms.scrollTop = S.msgTop; ms.addEventListener('scroll', function () { S.msgTop = ms.scrollTop; }); } }
+}
+
+/* ---------- conversation page: thread column + one pushed pane ---------- */
+var I2 = { term: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', max: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>', clip: '<path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.500 3.500 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>' };
+function sessOf(key) { if (!key) return null; var p = key.split(':'); var row = ROWS.filter(function (r) { return r.id === p[0]; })[0]; var s = row && (row.sessions || []).filter(function (x) { return x.actor === p[1]; })[0]; return s || null; }
+function curRow() { return ROWS.filter(function (r) { return r.id === S.conv; })[0]; }
+function defaultSess(row) { var ss = row.sessions || []; var run = ss.filter(function (x) { return x.run; })[0] || ss[0]; return run ? row.id + ':' + run.actor : null; }
+function streamOf(key) {
+  var st = STREAMS[key]; if (st && st.shown === undefined) st.shown = st.start || (st.lines || []).length; return st || null;
+}
+function termHtml(st, s) {
+  var h = st.lines.slice(0, st.shown).map(function (l) { return esc(l).replace(/&lt;(dim|ok)&gt;/g, '<span class="$1">').replace(/&lt;\/(dim|ok)&gt;/g, '</span>'); }).join('\n');
+  (s.typed || []).forEach(function (t) { h += '\n<span class="you">&gt; ' + esc(t) + '</span>'; });
+  return h + (s.run ? '\n<span class="cur"></span>' : '');
+}
+/* the running session writes one more line every few seconds; nothing is skipped ahead */
+var tickN = 0;
+function tickStream() {
+  tickN += 1; if (tickN % 3) return;
+  Object.keys(STREAMS).forEach(function (k) { var st = STREAMS[k], s = sessOf(k); if (st.kind === 'term' && s && s.run) { streamOf(k); if (st.shown < st.lines.length) st.shown += 1; } });
+  var el = document.getElementById('term'); if (!el) return;
+  var st = streamOf(S.sess), s = sessOf(S.sess); if (!st || st.kind !== 'term') return;
+  var stick = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+  el.innerHTML = termHtml(st, s); if (stick) el.scrollTop = el.scrollHeight;
+}
+function cardOf(title) { return CARDS[title] || { status: 'doing', due: '', tags: [], desc: T.defaultCardDesc, notes: [] }; }
+function suggestionFor(row) { return row.id === 'export' && !S.dismissed[row.id] && S.paneCard !== D.SUGGEST_CARD ? D.SUGGEST_CARD : null; }
+/* a card link inside a message is written [[card:Title]] in the data, in both languages */
+function bodyHtml(text) {
+  return esc(text).replace(/\[\[card:(.+?)\]\]/g, function (_, c) { return '<button class="cardlink" data-act="card" data-c="' + c + '">' + c + '</button>'; });
+}
+function streamPane(row) {
+  var ss = row.sessions || [], s = sessOf(S.sess), st = streamOf(S.sess);
+  var h = '<div class="pane-hd">' + svg(I2.term, 14) + '<span style="margin-right:auto">' + esc(T.session) + '</span>'
+    + '<button class="ic" data-act="paneFull" title="' + esc(S.full ? T.unexpand : T.expand) + '" aria-label="' + esc(S.full ? T.unexpand : T.expand) + '">' + svg(I2.max, 13) + '</button>'
+    + '<button class="ic" data-act="paneClose" title="' + esc(T.close) + '" aria-label="' + esc(T.close) + '">' + svg(I2.x, 13) + '</button></div>';
+  if (!s) {
+    var who = row.answering ? MEMBERS[row.answering].name : null;
+    return h + '<div class="log"><div><div class="lbl">' + esc(who ? T.thisTurn(who) : T.thisConv) + '</div><div class="think">' + esc(who ? T.turnPending : T.noSession) + '</div></div></div>';
+  }
+  if (ss.length > 1) h += '<div class="tabs" role="tablist">' + ss.map(function (x) { var k = row.id + ':' + x.actor; return '<button class="tab" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (k === S.sess) + '"><span class="sdot' + (x.run ? ' run' : '') + '"></span>' + esc(MEMBERS[x.actor].name) + '</button>'; }).join('') + '</div>';
+  h += '<div class="meta"><span style="color:var(--ink)">' + esc(MEMBERS[s.actor].name + ' · ' + s.name) + '</span><span>·</span><span>' + esc(s.where) + '</span><span>·</span><span' + (s.run ? ' data-tick="' + S.sess + '"' : '') + '>' + clock(s.sec) + '</span><span>·</span><span>' + esc(s.run ? T.running : T.ended) + '</span></div>';
+  if (st && st.kind === 'term') {
+    h += '<div class="term" id="term">' + termHtml(st, s) + '</div>';
+    h += s.run ? '<form class="ctl" data-form="term"><input id="term-input" aria-label="' + esc(T.termAria) + '" autocomplete="off" placeholder="' + esc(T.termPh) + '"><button type="button" class="btn" data-act="stop">' + esc(T.stop) + '</button></form>'
+      : '<div class="ctl mu" style="font-size:12px">' + esc(T.sessionEnded) + '</div>';
+  } else if (st) {
+    h += '<div class="log">' + st.items.map(function (it) {
+      if (it[0] === 'think') return '<div><div class="lbl">' + esc(T.lblThink) + '</div><div class="think">' + esc(it[1]) + '</div></div>';
+      if (it[0] === 'tool') return '<details class="tool"><summary>' + svg(I.chev, 11) + '<span class="mono" style="color:var(--ink)">' + esc(it[1]) + '</span><span class="mu">' + esc(T.toolCalled) + '</span></summary><pre>' + esc(it[2]).replace(/\\n/g, '\n') + '</pre></details>';
+      if (it[0] === 'text') return '<div><div class="lbl">' + esc(T.lblAnswer) + '</div><div>' + esc(it[1]) + '</div></div>';
+      return '<div class="mu" style="font-size:11px">' + esc(it[1]) + '</div>';
+    }).join('') + '</div>';
+  }
+  return h;
+}
+function cardPane(row) {
+  var title = S.paneCard, c = cardOf(title), sug = suggestionFor(row);
+  var h = '<div class="pane-hd">' + svg(I.card, 14) + '<span class="t" style="color:var(--ink);font-weight:500;margin-right:auto">' + esc(title) + '</span>'
+    + '<button class="ic" data-act="nyi" title="' + esc(T.fullPage) + '" aria-label="' + esc(T.fullPage) + '">' + svg(I2.ext, 13) + '</button>'
+    + '<button class="ic" data-act="paneFull" title="' + esc(S.full ? T.unexpand : T.expand) + '" aria-label="' + esc(S.full ? T.unexpand : T.expand) + '">' + svg(I2.max, 13) + '</button>'
+    + '<button class="ic" data-act="paneClose" title="' + esc(T.close) + '" aria-label="' + esc(T.close) + '">' + svg(I2.x, 13) + '</button></div>';
+  if (sug) h += '<div class="notice"><span class="t" style="flex:1">' + esc(T.mentioned(sug)) + '</span><button class="link" data-act="card" data-c="' + esc(sug) + '">' + esc(T.switchTo) + '</button><button data-act="dismiss">' + esc(T.ignore) + '</button></div>';
+  h += '<div class="cardbody"><h2>' + esc(title) + '</h2>' + cardProps(c) + '<p>' + esc(c.desc) + '</p>' + cardNotes(c);
+  return h + '</div><div class="pane-ft"><span style="flex:1">' + esc(T.paneFoot) + '</span><button class="link" data-act="nyi">' + esc(T.fullPage) + '</button></div>';
+}
+function threadView() {
+  var row = curRow();
+  var others = row.parts.filter(function (p) { return p !== ME; });
+  var base = row.msgs || [row.last], msgs = base.slice().concat(row.sent || []);
+  var asking = !!row.choices && !S.picked[row.id] && !(row.sent || []).length;
+  var cardT = row.day ? '' : row.card;
+  var ss = row.sessions || [];
+  var runN = ss.filter(function (x) { return x.run; }).length;
+  var hasAgent = others.some(function (p) { return MEMBERS[p].kind === 'agent'; });
+  var at = agoDate(row.ago), today = daysBack(at) === 0;
+  var h = '<div class="conv' + (S.pane ? ' has-pane' : '') + '">';
+  if (!(S.pane && S.full)) {
+    h += '<div class="col"><div class="hd">' + backBtn() + '<div style="min-width:0;flex:1"><h1 class="t">' + esc(row.title) + (S.pinned[row.id] ? ' <span class="mu" style="font-size:11px;font-weight:400">' + esc(T.pinnedTag) + '</span>' : '') + '</h1><div class="hd-sub">'
+      + participants(others, S.pane ? 3 : 6, 'md', row.id)
+      + (cardT ? '<button class="cardbtn" data-act="card" data-c="' + esc(cardT) + '" aria-pressed="' + (S.pane === 'card' && S.paneCard === cardT) + '" title="' + esc(T.openCardRight) + '">' + svg(I.card, 12) + '<span class="t">' + esc(cardT) + '</span></button>' : '')
+      + '</div></div>'
+      + (row.answering ? '<button class="hbtn" data-act="stop" title="' + esc(T.stopTip(MEMBERS[row.answering].name)) + '">' + esc(T.stop) + '</button>' : '')
+      + (hasAgent ? '<button class="hbtn' + (runN ? ' live-on' : '') + '" data-act="stream" aria-pressed="' + (S.pane === 'stream') + '" title="' + esc(runN ? ss.filter(function (x) { return x.run; }).map(function (x) { return MEMBERS[x.actor].name + ' · ' + x.name; }).join(T.semi) + T.clickToSee : T.seeSession) + '">' + (runN ? '<span class="live"></span>' : svg(I2.term, 14)) + esc(T.session) + (runN ? '<span class="runn">' + esc(T.runN(runN)) + '</span>' : ss.length ? '<span class="runn" style="color:var(--muted)">' + ss.length + '</span>' : '') + '</button>' : '')
+      + '<button class="ic" data-act="resolve" title="' + esc(row.status === 'open' ? T.resolve : T.reopen) + '" aria-label="' + esc(T.resolve) + '" style="' + (row.status !== 'open' ? 'color:var(--ink);background:var(--hover)' : '') + '">' + svg(I.check, 15) + '</button>'
+      + '<span style="position:relative;display:flex"><button class="ic" data-act="menu" aria-expanded="' + S.menu + '" title="' + esc(T.more) + '" aria-label="' + esc(T.more) + '">' + svg(I2.more, 15) + '</button>'
+      /* note 4.6: every menu entry the demo does not carry answers with the one-line notice instead of closing silently */
+      + (S.menu ? '<span class="menu"><button data-act="pin">' + esc(S.pinned[row.id] ? T.unpin : T.pin) + '</button>' + T.menu.map(function (grp) { return grp.map(function (x) { return '<button data-act="nyi">' + esc(x) + '</button>'; }).join(''); }).join('<hr>') + '<hr><button data-act="resolve">' + esc(T.resolveAll) + '</button></span>' : '')
+      + '</span></div><div class="msgs">';
+    h += '<div class="day">' + esc(dayLabel(at)) + '</div>';
+    msgs.forEach(function (m, i) {
+      var mm = MEMBERS[m[0]], isSent = i >= base.length;
+      /* earlier messages three minutes apart, the last one at the row's own time */
+      var tm = isSent ? T.justNow : (today ? hhmm(agoDate(row.ago + (base.length - 1 - i) * 3)) : '');
+      var cont = i > 0 && msgs[i - 1][0] === m[0] && !(i === 1 && ss.length);
+      if (m[0] === ME) h += '<div class="msg mine' + (cont ? ' cont' : '') + '"><span class="tm">' + esc(tm) + '</span><span class="body">' + bodyHtml(m[1]) + '</span></div>';
+      else h += '<div class="msg' + (cont ? ' cont' : '') + '"><span class="gut">' + (cont ? '' : avatar(m[0], false)) + '</span><span class="mc">' + (cont ? '' : '<span class="who">' + esc(mm.name) + '<span class="tm">' + esc(tm) + '</span></span>') + '<span class="body">' + bodyHtml(m[1]) + '</span></span></div>';
+      if (i === 0 && ss.length) h += '<div class="sess" aria-label="' + esc(T.sessionsHere) + '">' + ss.map(function (x) { var k = row.id + ':' + x.actor;
+        return '<button data-act="sess" data-id="' + row.id + '" data-s="' + x.actor + '"' + (S.pane === 'stream' && S.sess === k ? ' aria-current="true"' : '') + '>' + (x.run ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : svg(I.check, 12)) + '<span class="t">' + esc(T.openedSession(MEMBERS[x.actor].name, x.name)) + '</span><span class="where">' + esc(x.where) + '</span><span class="mono" style="margin-left:auto"' + (x.run ? ' data-tick="' + k + '"' : '') + '>' + clock(x.sec) + '</span><span class="mu" style="font-size:11px;flex-shrink:0">' + esc(T.view) + '</span></button>'; }).join('') + '</div>';
+    });
+    if (row.answering) h += '<div class="pend">' + avatarSm(row.answering) + '<span class="live"></span><span>' + esc(T.answering(MEMBERS[row.answering].name)) + '</span><button class="link" data-act="stream">' + esc(T.view) + '</button><button class="link" data-act="stop">' + esc(T.stop) + '</button></div>';
+    if (asking) h += '<div class="opts">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-i="' + i + '">' + esc(c[0]) + (c[1] ? '<span class="mu" style="font-size:11px">' + esc(T.recommended) + '</span>' : '') + '</button>'; }).join('') + '</div>';
+    var agents = others.filter(function (p) { return MEMBERS[p].kind === 'agent'; });
+    h += '</div><form class="reply" data-form="reply"><div class="box"><input id="reply-input" aria-label="' + esc(T.reply) + '" autocomplete="off" placeholder="' + esc(T.reply) + '" style="width:100%;box-sizing:border-box;height:42px;padding:0 12px">'
+      + '<div class="box-ft">' + (agents.length ? '<span>' + esc(T.sendTo) + '</span>' + agents.map(function (p) { return '<button type="button" class="rcp" data-act="rcp" data-p="' + p + '" aria-pressed="' + !S.mute[row.id + ':' + p] + '" title="' + esc(T.rcpTip) + '">@' + esc(MEMBERS[p].name) + '</button>'; }).join('') : '<span>' + esc(T.noAgentHere) + '</span>')
+      + '<button type="button" style="margin-left:auto" class="ic" data-act="nyi" title="' + esc(T.attach) + '" aria-label="' + esc(T.attach) + '">' + svg(I2.clip, 14) + '</button><span>' + esc(T.enterToSend) + '</span><button class="sendb" aria-label="' + esc(T.send) + '" title="' + esc(T.send) + '">' + svg(I2.up, 14) + '</button></div></div></form></div>';
+  }
+  if (S.pane) h += '<div class="pane' + (S.full ? ' full' : '') + '">' + (S.pane === 'stream' ? streamPane(row) : cardPane(row)) + '</div>';
+  return h + '</div>';
+}
+function avatarSm(id) { return '<span class="pp">' + avatar(id, false) + '</span>'; }
+
+/* ---------- chatting while the main area shows something else ---------- */
+function allCards() { var out = {}; (function walk(n) { n.forEach(function (x) { if (x.c) out[x.c] = 1; else walk(x.kids); }); })(TREE); Object.keys(CARDS).forEach(function (k) { out[k] = 1; }); return out; }
+/* what the main area is showing, when it is something a message can point at */
+function ctxNow() { return S.view === 'home' && allCards()[S.page] ? S.page : null; }
+function curChatRow() { return ROWS.filter(function (r) { return r.id === S.chat.id; })[0]; }
+function chatColumn() {
+  var c = S.chat, row = c.id ? curChatRow() : null, to = c.to ? MEMBERS[c.to] : null, ctx = c.card || null, nowCard = ctxNow();
+  var others = row ? row.parts.filter(function (p) { return p !== ME; }) : [c.to];
+  var h = '<div class="chatcol"><div class="pane-hd" style="height:44px;gap:6px;color:var(--ink)"><button class="ic" data-act="chatBack" title="' + esc(T.backToConvs) + '" aria-label="' + esc(T.backToConvs) + '">' + svg(I.back, 15) + '</button>'
+    + participants(others, 3) + '<span class="t" style="flex:1;font-weight:500">' + esc(row ? row.title : T.newChatWith(to.name)) + '</span>'
+    + '<button class="ic" data-act="chatExpand" title="' + esc(T.openInMain) + '" aria-label="' + esc(T.openInMain) + '">' + svg(I2.max, 13) + '</button>'
+    + '<button class="ic" data-act="chatClose" title="' + esc(T.collapseEsc) + '" aria-label="' + esc(T.collapse) + '">' + svg(I2.x, 13) + '</button></div><div class="msgs" style="padding:14px 14px">';
+  if (row) {
+    var msgs = (row.msgs || [row.last]).slice().concat(row.sent || []);
+    msgs.forEach(function (m, i) {
+      var mm = MEMBERS[m[0]], cont = i > 0 && msgs[i - 1][0] === m[0];
+      if (m[0] === ME) h += '<div class="msg mine' + (cont ? ' cont' : '') + '" style="max-width:88%"><span class="body">' + bodyHtml(m[1]) + '</span></div>';
+      else h += '<div class="msg' + (cont ? ' cont' : '') + '"><span class="gut">' + (cont ? '' : avatar(m[0], false)) + '</span><span class="mc">' + (cont ? '' : '<span class="who">' + esc(mm.name) + '</span>') + '<span class="body">' + bodyHtml(m[1]) + '</span></span></div>';
+    });
+    /* a question waiting on you can be answered here: the same option buttons as on the full page */
+    if (row.choices && !S.picked[row.id] && !(row.sent || []).length) h += '<div class="opts" style="padding-left:38px">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-id="' + row.id + '" data-i="' + i + '">' + esc(c[0]) + (c[1] ? '<span class="mu" style="font-size:11px">' + esc(T.recommended) + '</span>' : '') + '</button>'; }).join('') + '</div>';
+    if (row.answering) h += '<div class="pend" style="padding-left:38px"><span class="live"></span><span>' + esc(T.answering(MEMBERS[row.answering].name)) + '</span></div>';
+    /* sessions are one line here; the session pane itself only opens in the main area */
+    var ss = row.sessions || [];
+    if (ss.length) { var rn = ss.filter(function (x) { return x.run; }), fs = rn[0] || ss[0];
+      h += '<button class="sessline" data-act="sess" data-id="' + row.id + '" data-s="' + fs.actor + '">' + (rn.length ? '<span class="live"></span>' : svg(I2.term, 12)) + '<span class="t" style="flex:1">' + esc(rn.length ? T.sessRunning(rn.length) : T.sessEnded(ss.length)) + '</span><span class="mu">' + esc(T.seeInMain) + '</span></button>'; }
+  } else h += '<div class="mu" style="font-size:12px;margin:auto 0 0">' + esc(T.chatFirst + (ctx ? T.chatCtxNote(ctx) : '')) + '</div>';
+  h += '</div><form class="reply" style="padding:8px 12px 12px" data-form="chat"><div class="box">'
+    + (ctx ? '<div style="padding:8px 10px 0"><button type="button" class="ctxchip" data-act="chatCtx" aria-pressed="' + c.ctx + '" title="' + esc(c.ctx ? T.ctxOff : T.ctxOn) + '">' + svg(I.card, 12) + '<span class="t">' + esc(c.ctx ? T.withCard(ctx) : T.withoutCard) + '</span>' + (c.ctx ? svg(I2.x, 11) : '') + '</button>' + (nowCard && nowCard !== ctx ? '<button type="button" class="lnk" style="font-size:11px;margin-left:8px" data-act="chatSwap">' + esc(T.swapTo(nowCard)) + '</button>' : '') + '</div>' : (nowCard ? '<div style="padding:8px 10px 0"><button type="button" class="lnk" style="font-size:11px" data-act="chatSwap">' + esc(T.withCard(nowCard)) + '</button></div>' : ''))
+    + '<input id="chat-input" aria-label="' + esc(T.say) + '" autocomplete="off" placeholder="' + esc(row ? T.replyEnter : T.sayToEnter(to.name)) + '" style="width:100%;box-sizing:border-box;height:40px;padding:0 12px"></div></form></div>';
+  return h;
+}
+
+/* ---------- actions ---------- */
+/* ---------- window tabs (desktop only): a tab is the main area's path; the sidebar belongs to the window ---------- */
+var TKEYS = ['view', 'page', 'conv', 'to', 'pane', 'sess', 'paneCard', 'full'];
+function snap() { var o = {}; TKEYS.forEach(function (k) { o[k] = S[k]; }); return o; }
+function load(st) { TKEYS.forEach(function (k) { S[k] = st[k]; }); S.menu = false; }
+function tabKey(st) { return st.view === 'thread' ? 't:' + st.conv : st.view === 'home' ? 'p:' + st.page : st.view === 'compose' ? 'n:' + (st.to || '') : st.view; }
+function tabTitle(st) { if (st.view === 'thread') { var r = ROWS.filter(function (x) { return x.id === st.conv; })[0]; return r ? r.title : T.conv; } return st.view === 'all' ? T.allConvs : st.view === 'compose' ? T.newConv : st.page; }
+function tabIcon(st) { return st.view === 'home' ? (allCards()[st.page] ? I.card : IS.grid) : I.chat; }
+function curTab() { return S.tabs.filter(function (t) { return t.id === S.tabId; })[0]; }
+function ownerOf(key, except) { return S.tabs.filter(function (t) { return t !== except && tabKey(t.st) === key; })[0]; }
+function stFor(view, extra) { var st = { view: view, page: S.page, conv: null, to: null, pane: null, sess: null, paneCard: null, full: false }; for (var k in (extra || {})) if (TKEYS.indexOf(k) >= 0) st[k] = extra[k]; return st; }
+/* Cmd/Ctrl or middle click: a background tab; a path that is already open gets no second tab */
+function openBg(view, extra) { var st = stFor(view, extra); if (isWeb() || ownerOf(tabKey(st), null)) { S.flash = (ownerOf(tabKey(st), null) || {}).id; draw('main'); S.flash = null; return; } S.tabs.push({ id: ++S.tabSeq, st: st }); S.flash = S.tabSeq; draw('main'); S.flash = null; }
+function tabStrip() {
+  if (isWeb()) return '';
+  return '<div class="tabs" role="tablist"><span class="thist"><button class="ic" disabled title="' + esc(T.backTab) + '" aria-label="' + esc(T.back) + '">' + svg(I.back, 14) + '</button><button class="ic" disabled title="' + esc(T.forward) + '" aria-label="' + esc(T.forward) + '" style="transform:scaleX(-1)">' + svg(I.back, 14) + '</button></span>' + S.tabs.map(function (t) {
+    var on = t.id === S.tabId;
+    return '<span class="wtab' + (on ? ' on' : '') + (S.flash === t.id ? ' flash' : '') + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" data-act="wtab" data-id="' + t.id + '" title="' + esc(tabTitle(t.st)) + '">' + svg(tabIcon(t.st), 13) + '<span class="t">' + esc(tabTitle(t.st)) + '</span></button>'
+      + (S.tabs.length > 1 ? '<button class="wtab-x" data-act="wclose" data-id="' + t.id + '" title="' + esc(T.closeTab) + '" aria-label="' + esc(T.closeTab) + '">' + svg(I2.x, 11) + '</button>' : '') + '</span>';
+  }).join('') + '<button class="ic" style="margin-left:4px" data-act="wnew" title="' + esc(T.newTab) + '" aria-label="' + esc(T.newTab) + '">' + svg(I.plus, 14) + '</button></div>';
+}
+function go(view, extra) {
+  var cur = curTab(), before = snap();
+  S.view = view; S.peek = false; for (var k in (extra || {})) S[k] = extra[k];
+  /* the path is the tab's identity: going to a path another tab already shows focuses that tab, this one stays where it was */
+  var owner = isWeb() ? null : ownerOf(tabKey(snap()), cur);
+  if (owner) { cur.st = before; S.tabId = owner.id; load(owner.st); for (var k2 in (extra || {})) S[k2] = extra[k2]; }
+  draw();
+}
+/* note 4.6: anything the demo does not carry answers a click with one line beside it, gone after two seconds */
+var nyiTimer = null;
+function nyi(el) {
+  var t = document.getElementById('nyi'); if (!t) { t = document.createElement('div'); t.id = 'nyi'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  var r = el.getBoundingClientRect(); t.textContent = T.nyi; t.style.display = 'block';
+  var w = t.offsetWidth, x = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), y = r.bottom + 6 + 28 > window.innerHeight ? r.top - 34 : r.bottom + 6;
+  t.style.left = x + 'px'; t.style.top = y + 'px';
+  clearTimeout(nyiTimer); nyiTimer = setTimeout(function () { t.style.display = 'none'; }, 2000);
+}
+var longPressed = 0; /* a long press opened the row menu: swallow the click that follows the finger lifting */
+document.addEventListener('click', onClick);
+document.addEventListener('auxclick', onClick);
+function onClick(e) {
+  if (longPressed && Date.now() - longPressed < 700) { e.preventDefault(); e.stopPropagation(); return; }
+  var el = e.target.closest('[data-act]');
+  if (S.rowMenu && !(el && /^row/.test(el.getAttribute('data-act')))) { S.rowMenu = null; draw('side'); if (!el) return; }
+  if (!el) { var ppx = e.target.closest('.hd .pp'); if (ppx) { ppx.classList.toggle('demo'); return; } if (S.peek && !e.target.closest('.peek')) { S.peek = false; draw('side'); } if (S.menu) { S.menu = false; draw('main'); } if (S.float && !e.target.closest('.fl')) { S.float = null; draw('side'); } return; }
+  var a = el.getAttribute('data-act');
+  var mod = e.metaKey || e.ctrlKey || e.button === 1;
+  if (mod && (a === 'open' || a === 'page' || a === 'sess' || a === 'all')) {
+    e.preventDefault();
+    if (a === 'open' || a === 'sess') openBg('thread', { conv: el.getAttribute('data-id') });
+    else if (a === 'page') openBg('home', { page: el.getAttribute('data-p') });
+    else openBg('all');
+    return;
+  }
+  if (e.button === 1) return;
+  if (a === 'nyi') { var inMenu = el.closest('.menu'); nyi(el); if (inMenu) { S.menu = false; draw('main'); } }
+  else if (a === 'reset') { boot(); document.getElementById('app').innerHTML = ''; draw(); }
+  else if (a === 'toConv') go('thread', { conv: S.conv || 'a-today', pane: null, full: false });
+  else if (a === 'wtab') { S.tabId = +el.getAttribute('data-id'); load(curTab().st); S.peek = false; draw(); }
+  else if (a === 'wclose') { var wid = +el.getAttribute('data-id'), wi = S.tabs.map(function (t) { return t.id; }).indexOf(wid); S.tabs.splice(wi, 1); if (wid === S.tabId) { var nx = S.tabs[wi] || S.tabs[wi - 1]; S.tabId = nx.id; load(nx.st); } draw(); }
+  else if (a === 'wnew') { var cand = D.NEW_TAB_PAGES.filter(function (p) { return !ownerOf('p:' + p, null); })[0];
+    if (!cand) { var home = ownerOf('p:' + D.NEW_TAB_PAGES[0], null); S.tabId = home.id; load(home.st); } else { S.tabs.push({ id: ++S.tabSeq, st: stFor('home', { page: cand }) }); S.tabId = S.tabSeq; load(curTab().st); } draw(); }
+  else if (a === 'note') { S.note = S.note === 'open' ? 'min' : 'open'; draw('side'); }
+  else if (a === 'noteOpen') { S.note = 'open'; draw('side'); }
+  else if (a === 'noteMin') { S.note = 'min'; e.stopPropagation(); draw('side'); }
+  else if (a === 'noteMax') { S.noteMax = !S.noteMax; S.note = 'open'; draw('side'); }
+  else if (a === 'noteClose') { S.note = 'closed'; S.noteMax = false; draw('side'); }
+  else if (a === 'noteClear') { S.noteText = ''; draw('side'); }
+  else if (a === 'noteSave') { S.noteText = ''; S.note = 'closed'; S.noteMax = false; draw('side'); }
+  else if (a === 'addAgent') { S.newAgent = true; S.float = null; go('home', { page: D.PAGE_AGENTS }); }
+  else if (a === 'addAgentClose') { S.newAgent = false; draw('main'); }
+  else if (a === 'hintOk') { S.hints[el.getAttribute('data-h')] = false; draw('side'); }
+  else if (a === 'rowPin') { var rg = S.rowMenu.gid, pl = S.pins[S.mode], at = pl.indexOf(rg); if (at >= 0) pl.splice(at, 1); else pl.push(rg); S.hints.pin = false; S.rowMenu = null; draw(); }
+  else if (a === 'rowNew') { var rn = S.rowMenu.gid; S.rowMenu = null; go('compose', { to: rn }); }
+  else if (a === 'toggle') { var k = el.getAttribute('data-key'); S.open[k] = el.getAttribute('aria-expanded') !== 'true';
+    /* the first time a row opens, its conversations are fetched: two grey lines stand in for them */
+    if (S.open[k] && !S.got[k]) { S.ldg[k] = true; setTimeout(function () { delete S.ldg[k]; S.got[k] = true; keepScroll(function () { draw(S.view === 'all' ? undefined : 'side'); }); }, 600); }
+    keepScroll(function () { draw(S.view === 'all' ? undefined : 'side'); }); }
+  else if (a === 'more') { S.more[el.getAttribute('data-key')] = true; draw('side'); }
+  else if (a === 'open') { var id = el.getAttribute('data-id'); S.read[id] = true; S.curG = el.getAttribute('data-g');
+    /* folded, and the main area is not a conversation: the conversation opens in a column beside the rail and the main area stays */
+    if (S.view === 'home') { var orow = ROWS.filter(function (r) { return r.id === id; })[0]; S.chat = { id: id, to: null, card: ctxNow(), ctx: !!ctxNow() && orow.card !== ctxNow() }; S.peek = false; draw(); }
+    else go('thread', { conv: id, pane: null, full: false, menu: false, chat: null }); }
+  else if (a === 'chatNew') { S.chat = { id: null, to: el.getAttribute('data-to'), card: ctxNow(), ctx: !!ctxNow() }; S.peek = false; draw('side'); }
+  else if (a === 'chatClose') { S.chat = null; draw('side'); }
+  else if (a === 'chatBack' && !S.rail) { S.chat = null; draw('side'); }
+  else if (a === 'chatBack') { var cb = S.chat, who = cb.to || curChatRow().parts.filter(function (p) { return p !== ME; })[0]; S.chat = null; S.peek = S.mode === 'card' && cb.id ? 'c:' + cardKey(ROWS.filter(function (r) { return r.id === cb.id; })[0]) : who ? 'm:' + who : 'conv'; draw('side'); }
+  else if (a === 'chatExpand') { var ce = S.chat; if (ce.id) go('thread', { conv: ce.id, pane: null, chat: null }); else go('compose', { to: ce.to, chat: null }); }
+  else if (a === 'chatCtx') { S.chat.ctx = !S.chat.ctx; draw('side'); }
+  else if (a === 'chatSwap') { S.chat.card = ctxNow(); S.chat.ctx = true; draw('side'); }
+  else if (a === 'sess') { var sid = el.getAttribute('data-id'); S.read[sid] = true; go('thread', { conv: sid, pane: 'stream', sess: sid + ':' + el.getAttribute('data-s'), full: false, menu: false }); }
+  else if (a === 'stream') { var on = S.pane === 'stream'; S.pane = on ? null : 'stream'; S.full = false; if (!on) S.sess = defaultSess(curRow()); S.menu = false; draw(); }
+  else if (a === 'tab') { S.sess = el.getAttribute('data-k'); draw(); }
+  else if (a === 'card') { var ct = el.getAttribute('data-c') || curRow().card || D.ALFRED_CARD; var same = S.pane === 'card' && S.paneCard === ct; S.pane = same ? null : 'card'; S.paneCard = ct; S.full = false; S.menu = false; draw(); }
+  else if (a === 'paneClose') { S.pane = null; S.full = false; draw(); }
+  else if (a === 'paneFull') { S.full = !S.full; draw('main'); }
+  else if (a === 'menu') { S.menu = !S.menu; draw('main'); }
+  else if (a === 'pin') { S.pinned[S.conv] = !S.pinned[S.conv]; S.menu = false; draw('main'); }
+  else if (a === 'resolve') { var rr = curRow(); rr.status = rr.status === 'open' ? 'resolved' : 'open'; S.menu = false; draw(); }
+  else if (a === 'stop') { var r2 = curRow(); r2.answering = null; (r2.sessions || []).forEach(function (x) { x.run = false; }); draw(); }
+  else if (a === 'dismiss') { S.dismissed[S.conv] = true; draw('main'); }
+  else if (a === 'mute') { var mk = el.getAttribute('data-k'); S.mute[mk] = !S.mute[mk]; e.stopPropagation(); draw('main'); }
+  else if (a === 'rcp') { var k3 = S.conv + ':' + el.getAttribute('data-p'); S.mute[k3] = !S.mute[k3]; draw('main'); }
+  else if (a === 'compose') go('compose', { to: el.getAttribute('data-to') || null });
+  else if (a === 'sideNeed') { S.sideNeed = !S.sideNeed; refreshOrder(); draw('side'); }
+  else if (a === 'pf') { S.pageFilter = el.getAttribute('data-f'); refreshOrder(); draw(); }
+  else if (a === 'mode') { S.mode = el.getAttribute('data-m'); S.hints.card = false; S.peek = false; refreshOrder(); draw(); }
+  else if (a === 'all') go('all');
+  else if (a === 'home') go('home');
+  else if (a === 'page') { var kp = el.closest('.peek') ? S.peek : false; S.float = null; go('home', { page: el.getAttribute('data-p') });
+    /* picked from the flyout beside the rail: the flyout stays, so several cards can be opened in a row; a click outside closes it */
+    if (kp) { S.peek = kp; draw('side'); } }
+  else if (a === 'dock') { var dk = S.peek; S.rail = false; S.peek = false; S.hints.rail = false;
+    if (dk === 'tree' || dk === 'pages' || dk === 'conv') S.sv = dk;
+    else { S.sv = 'conv'; S.mode = dk.charAt(0) === 'c' ? 'card' : 'member'; refreshOrder(); S.open['side:' + dk.slice(2)] = true; }
+    draw(); }
+  else if (a === 'blk') { var bk = el.getAttribute('data-b'); S.blk[bk] = !S.blk[bk]; draw('side'); }
+  else if (a === 'fold') { var fk = el.getAttribute('data-k'); S.fold[fk] = el.getAttribute('aria-expanded') !== 'true'; draw('side'); }
+  else if (a === 'panel') { var pk = el.getAttribute('data-k'); S.float = S.float === pk ? null : pk; draw('side'); }
+  else if (a === 'backList') go('home');
+  else if (a === 'rail') { S.rail = !S.rail; S.hints.rail = false; S.peek = false; draw('side'); }
+  else if (a === 'peek') { var pv = el.getAttribute('data-v'); S.peek = S.peek === pv ? false : pv; draw('side'); }
+  else if (a === 'sv') { var nv = el.getAttribute('data-v');
+    /* on the rail, choosing any of the three views also opens it beside the rail; a second click closes it */
+    S.peek = S.rail && !(S.sv === nv && S.peek === nv) ? nv : false; S.sv = nv; draw('side'); }
+  else if (a === 'pick') {
+    var pid = el.getAttribute('data-id') || S.conv, row = ROWS.filter(function (r) { return r.id === pid; })[0];
+    send(row, row.choices[+el.getAttribute('data-i')][0]);
+  }
+}
+/* a sent message: your line appears and the agent engine.js picks is marked as answering.
+   What comes after (the replies) is engine.js's business, not this file's. */
+function send(row, text) {
+  row.sent = (row.sent || []).concat([[ME, text]]); row.needBy = null;
+  row.last = [ME, text]; row.ago = 0; row.when = T.justNow;
+  var agent = window.DemoEngine.responder(row, MEMBERS, ME);
+  if (agent) row.answering = agent;
+  S.picked[row.id] = true; draw();
+}
+/* after a message goes out, the cursor goes back to the box it was typed in (note 4.8) */
+function refocus(id) { var el = document.getElementById(id); if (el) el.focus(); }
+document.addEventListener('submit', function (e) {
+  e.preventDefault();
+  var f = e.target.getAttribute('data-form'), input = e.target.querySelector('input'), text = input.value.trim();
+  if (!text) return;
+  if (f === 'term') { var ss = sessOf(S.sess); if (ss) { ss.typed = (ss.typed || []).concat([text]); } draw('main'); refocus('term-input'); return; }
+  if (f === 'newAgent') {
+    var nm = (document.getElementById('na-name').value || '').trim() || text; if (!nm) return;
+    var nk = 'a' + Date.now(); MEMBERS[nk] = { name: nm, kind: 'agent', owner: ME, hue: 30 + Math.floor(Math.random() * 300) };
+    S.newAgent = false; go('compose', { to: nk }); return;
+  }
+  if (f === 'chat') {
+    var ctx = S.chat.ctx ? S.chat.card : null, body = text + (ctx ? ' [[card:' + ctx + ']]' : '');
+    if (S.chat.id) { var cr = curChatRow(); S.chat.ctx = false; send(cr, body); refocus('chat-input'); return; }
+    var nid = 'new-' + Date.now(), nto = S.chat.to;
+    var nrow = R(nid, text.length > 24 ? text.slice(0, 24) + '...' : text, null, 'me', ['me', nto], 0, [ME, text], { shell: true, answering: nto, msgs: [[ME, body]], when: T.justNow });
+    ROWS.unshift(nrow); S.chat = { id: nid, to: null, ctx: false, card: S.chat.card }; draw(); refocus('chat-input'); return;
+  }
+  if (f === 'reply') { send(ROWS.filter(function (r) { return r.id === S.conv; })[0], text); refocus('reply-input'); return; }
+  var to = S.to || 'alfred', id = 'new-' + Date.now();
+  var row = R(id, text.length > 24 ? text.slice(0, 24) + '...' : text, null, 'me', S.to ? ['me', to] : ['me'], 0, [ME, text], { shell: true, direct: !S.to, answering: to, msgs: [[ME, (S.to ? '@' + MEMBERS[to].name + ' ' : '') + text]], when: T.justNow });
+  ROWS.unshift(row); S.open['side:' + to] = true; S.open['peek:' + to] = true;
+  var gk = S.mode === 'card' ? cardKey(row) : (S.to ? to : SOLO); S.open['side:' + gk] = true; S.open['peek:' + gk] = true;
+  if (S.order.indexOf(gk) < 0) S.order.unshift(gk);
+  go('thread', { conv: id }); refocus('reply-input');
+});
+/* ---------- finding things: one hint at a time, at the place it is about, gone once used or dismissed ---------- */
+/* note 7.3: at 760 and below there is no drag (touch) and no rail (single column), so those two hints never show */
+function hintStrip() {
+  if (S.sv !== 'conv') return '';
+  var hnt = T.hints.filter(function (x) { return S.hints[x[0]] && !(isWeb() && (x[0] === 'pin' || x[0] === 'rail')); })[0]; if (!hnt) return '';
+  return '<div class="hint"><span style="flex:1">' + esc(hnt[1]) + '</span><button class="lnk" data-act="hintOk" data-h="' + hnt[0] + '">' + esc(T.gotIt) + '</button></div>';
+}
+function rowMenuHtml() {
+  var rm = S.rowMenu; if (!rm) return '';
+  var pinned = S.pins[S.mode].indexOf(rm.gid) >= 0, m = MEMBERS[rm.gid];
+  return '<span class="menu rowmenu" style="position:fixed;left:' + rm.x + 'px;top:' + rm.y + 'px;right:auto"><button data-act="rowPin">' + esc(pinned ? T.unpin : T.pin) + '</button>'
+    + (m && m.kind === 'agent' ? '<button data-act="rowNew">' + esc(T.newWith(m.name)) + '</button>' : '') + '</span>';
+}
+function openRowMenu(target, x, y) {
+  var g = target.closest && target.closest('.side [data-gid]'); if (!g || !target.closest('.m-row')) return false;
+  S.rowMenu = { gid: g.getAttribute('data-gid'), x: Math.min(x, 110), y: y }; draw('side'); return true;
+}
+document.addEventListener('contextmenu', function (e) { if (openRowMenu(e.target, e.clientX, e.clientY)) e.preventDefault(); });
+/* note 7.3: HTML drag and drop never fires on touch screens, so a long press on a member row opens the same pin menu */
+var lp = null;
+document.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'mouse' || !(e.target.closest && e.target.closest('.side .m-row'))) return;
+  var t = e.target, x = e.clientX, y = e.clientY;
+  lp = { x: x, y: y, timer: setTimeout(function () { lp = null; if (openRowMenu(t, x, y)) longPressed = Date.now(); }, 500) };
+});
+function cancelLp(e) { if (!lp) return; if (e.type === 'pointermove' && Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) < 10) return; clearTimeout(lp.timer); lp = null; }
+['pointerup', 'pointercancel', 'pointermove'].forEach(function (ev) { document.addEventListener(ev, cancelLp); });
+/* ---------- drag a member row or a card row to pin it ---------- */
+function dropPin(mode, id, target) {
+  var p = S.pins[mode].filter(function (x) { return x !== id; });
+  if (target.drop === 'end') p.push(id);
+  else if (target.pin) p.splice(p.indexOf(target.gid), 0, id);
+  /* dropped on a row below the line: no longer pinned */
+  S.pins[mode] = p; S.hints.pin = false;
+}
+function dropTargetOf(el) { var t = el.closest && el.closest('[data-gid],[data-drop]'); return t ? { el: t, gid: t.getAttribute('data-gid'), pin: t.getAttribute('data-pin') === '1', drop: t.getAttribute('data-drop') } : null; }
+function clearDropAt() { [].forEach.call(document.querySelectorAll('.dropat'), function (x) { x.classList.remove('dropat'); }); }
+document.addEventListener('dragstart', function (e) {
+  var r = e.target.closest && e.target.closest('.m-row[draggable]'); if (!r) return;
+  S.drag = r.parentNode.getAttribute('data-gid'); r.parentNode.classList.add('dragsrc'); document.getElementById('app').classList.add('dragging');
+  if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', S.drag); }
+});
+document.addEventListener('dragover', function (e) { if (!S.drag) return; var t = dropTargetOf(e.target); if (!t) return; e.preventDefault(); if (!t.el.classList.contains('dropat')) { clearDropAt(); if (t.drop || t.pin) t.el.classList.add('dropat'); } });
+document.addEventListener('drop', function (e) { if (!S.drag) return; var t = dropTargetOf(e.target); if (!t) return; e.preventDefault(); dropPin(S.mode, S.drag, t); });
+document.addEventListener('dragend', function () { if (!S.drag) return; S.drag = null; document.getElementById('app').classList.remove('dragging'); draw(); });
+document.addEventListener('input', function (e) { if (e.target.id === 'qn-text') { var had = !!S.noteText; S.noteText = e.target.value; if (had !== !!S.noteText) { var p = e.target.selectionStart; draw('side'); var n = document.getElementById('qn-text'); n.focus(); n.setSelectionRange(p, p); } } });
+document.addEventListener('mousedown', function (e) {
+  if (!e.target.classList || !e.target.classList.contains('sgrip')) return;
+  e.preventDefault(); var app = document.getElementById('app'), grip = e.target; grip.classList.add('on');
+  function mv(ev) { S.sw = Math.max(240, Math.min(560, Math.min(ev.clientX, window.innerWidth - 400))); app.style.setProperty('--sw', S.sw + 'px'); }
+  function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); var g = document.querySelector('.sgrip'); if (g) g.classList.remove('on'); }
+  document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+});
+document.addEventListener('mouseover', function (e) {
+  var t = e.target.closest && e.target.closest('[data-tip]'), tip = document.getElementById('tip');
+  if (!tip) { tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip); }
+  if (!t) { tip.style.display = 'none'; return; }
+  var r = t.getBoundingClientRect(); tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = (r.right + 8) + 'px'; tip.style.top = (r.top + r.height / 2 - 12) + 'px';
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.chat) { S.chat = null; draw('side'); } });
+/* crossing 760 switches between desktop (tabs) and web (no tabs) drawing */
+if (NARROW.addEventListener) NARROW.addEventListener('change', function () { draw(); });
+setInterval(function () {
+  ROWS.forEach(function (r) { (r.sessions || []).forEach(function (s) { if (s.run) s.sec += 1; }); });
+  document.querySelectorAll('[data-tick]').forEach(function (el) {
+    var p = el.getAttribute('data-tick').split(':');
+    var row = ROWS.filter(function (r) { return r.id === p[0]; })[0];
+    var s = row && (row.sessions || []).filter(function (x) { return x.actor === p[1]; })[0];
+    if (s) el.textContent = clock(s.sec);
+  });
+  tickStream();
+}, 1000);
+/* app.html inserts the scripts from <head>, so the body may not be parsed yet */
+function start() { boot(); document.title = T.docTitle; draw(); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

@@ -220,83 +220,103 @@ function useTiles(): Tile[] {
 
 function FirstScreen() {
   const tiles = useTiles();
-  const {siteConfig: {tagline}} = useDocusaurusContext();
+  const {siteConfig: {tagline}, i18n: {currentLocale}} = useDocusaurusContext();
+  // The playable demo (static/demo/app.html, ud card 053adfb3). Not useBaseUrl:
+  // the language travels in ?lang=, and one address serves both locales. A plain
+  // <a>/<iframe>, because it is a static file and not a Docusaurus route.
+  const demoUrl = `/demo/app.html?lang=${currentLocale === 'zh-Hans' ? 'zh' : 'en'}`;
   return (
     <div className={hero.heroBleed}>
       <PlatformGlyphDefs />
       <header className={hero.hero}>
         <div className={hero.body}>
-          {/*
-            The headline is the product name in BOTH locales — the chosen layout
-            (slogan as the subtitle, master's default 2026-08-29) keeps the
-            reference's structure, and the reference's headline is its product
-            name. The ZH cost is real and known: the biggest line a Chinese
-            reader sees is a Latin word, and the Chinese claim sits one line
-            below it. Promoting the slogan into the headline is the one change
-            that buys that back, and it is a structural change, not a copy edit.
-          */}
-          <h1 className={hero.h1}>udctl</h1>
+          <div className={hero.top}>
+            <div>
+              {/*
+                The headline is the product name in BOTH locales — the chosen layout
+                (slogan as the subtitle, master's default 2026-08-29) keeps the
+                reference's structure, and the reference's headline is its product
+                name. The ZH cost is real and known: the biggest line a Chinese
+                reader sees is a Latin word, and the Chinese claim sits one line
+                below it. Promoting the slogan into the headline is the one change
+                that buys that back, and it is a structural change, not a copy edit.
+              */}
+              <h1 className={hero.h1}>udctl</h1>
 
-          {/*
-            EN renders siteConfig.tagline itself (docusaurus.config.ts), not a
-            copy of it: the previous literal here was pasted from the tagline
-            and silently went stale when the tagline changed on 2026-09-19
-            (ud card 674aa679). master 2026-09-20: the homepage uses the new
-            slogan. ZH resolves the same key through code.json home5.hero.sub,
-            which since 2026-09-20 carries the Chinese slogan (noun 工作空间,
-            master's word, card 674aa679); before that it held the sentence
-            master approved verbatim on 2026-08-29, 「把一切放回你手里」, plus
-            the entry list. There is no zh tagline in docusaurus.config.ts, so
-            the zh sentence is kept in step with the EN tagline by hand.
-          */}
-          <p className={hero.sub}>
-            <Translate id="home5.hero.sub">{tagline}</Translate>
-          </p>
-
-          <div className={hero.ctas}>
-            <Link className={hero.ctaPrimary} to="/download">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true">
-                <path d="M12 3v12M7.5 10.5L12 15l4.5-4.5M4 19.5h16" />
-              </svg>
-              <Translate id="home5.hero.ctaDownload">Download for macOS</Translate>
-            </Link>
-            {/* master 2026-10-07 (ud card 20efddc7): "Read the docs" became these two.
-                Docs stay reachable from the navbar (Docs) and the footer (Getting Started).
-                Try online goes to the hosted app's login, the same entry /download uses. */}
-            <Link className={hero.ctaSecondary} href="https://app.udctl.com/#/login">
-              <Translate id="home5.hero.ctaTryOnline">Try online</Translate>
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true">
-                <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
-              </svg>
-            </Link>
-            <Link className={hero.ctaSecondary} to="/self-hosting">
-              <Translate id="home5.hero.ctaSelfHost">Self-host</Translate>
-            </Link>
+              {/*
+                EN renders siteConfig.tagline itself (docusaurus.config.ts), not a
+                copy of it: the previous literal here was pasted from the tagline
+                and silently went stale when the tagline changed on 2026-09-19
+                (ud card 674aa679). master 2026-09-20: the homepage uses the new
+                slogan. ZH resolves the same key through code.json home5.hero.sub,
+                which since 2026-09-20 carries the Chinese slogan (noun 工作空间,
+                master's word, card 674aa679); before that it held the sentence
+                master approved verbatim on 2026-08-29, 「把一切放回你手里」, plus
+                the entry list. There is no zh tagline in docusaurus.config.ts, so
+                the zh sentence is kept in step with the EN tagline by hand.
+              */}
+              <p className={hero.sub}>
+                <Translate id="home5.hero.sub">{tagline}</Translate>
+              </p>
+            </div>
+            <div>
+              <div className={hero.ctas}>
+                <Link className={hero.ctaPrimary} to="/download">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.7}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true">
+                    <path d="M12 3v12M7.5 10.5L12 15l4.5-4.5M4 19.5h16" />
+                  </svg>
+                  <Translate id="home5.hero.ctaDownload">Download for macOS</Translate>
+                </Link>
+                {/* master 2026-10-07 (ud card 20efddc7): "Read the docs" became these two.
+                    Docs stay reachable from the navbar (Docs) and the footer (Getting Started).
+                    Try online goes to the hosted app's login, the same entry /download uses. */}
+                <Link className={hero.ctaSecondary} href="https://app.udctl.com/#/login">
+                  <Translate id="home5.hero.ctaTryOnline">Try online</Translate>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.7}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true">
+                    <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
+                  </svg>
+                </Link>
+                <Link className={hero.ctaSecondary} to="/self-hosting">
+                  <Translate id="home5.hero.ctaSelfHost">Self-host</Translate>
+                </Link>
+              </div>
+              {/* Order follows our own download page, not the reference's. The
+                  "Built since September 2024" trust signal lived on the first
+                  screen until the 2026-08-29 copied-hero redesign (d9f0567c)
+                  pushed the old hero below the fold; master 2026-09-28 wanted it
+                  back on the first screen, so it rides this fine line (verbatim
+                  from home4.hero.fine, which still carries it in ShowcaseSection).
+                  The date is verifiable — first ud-next-web commit is 2024-09-22. */}
+              <p className={hero.fine}>
+                <Translate id="home5.hero.fine">Available for macOS, Windows, and Linux · Built since September 2024</Translate>
+              </p>
+            </div>
           </div>
-          {/* Order follows our own download page, not the reference's. The
-              "Built since September 2024" trust signal lived on the first
-              screen until the 2026-08-29 copied-hero redesign (d9f0567c)
-              pushed the old hero below the fold; master 2026-09-28 wanted it
-              back on the first screen, so it rides this fine line (verbatim
-              from home4.hero.fine, which still carries it in ShowcaseSection).
-              The date is verifiable — first ud-next-web commit is 2024-09-22. */}
-          <p className={hero.fine}>
-            <Translate id="home5.hero.fine">Available for macOS, Windows, and Linux · Built since September 2024</Translate>
+
+          <p className={hero.demoLink}>
+            <a href={demoUrl} target="_blank" rel="noopener">
+              <Translate id="home8.demo.fullWindow">Open in a full window</Translate>
+            </a>
           </p>
+          <iframe
+            className={hero.demoFrame}
+            src={`${demoUrl}&theme=dark&embed=1`}
+            title={translate({id: 'home8.demo.frameTitle', message: 'Playable udctl demo'})}
+          />
 
           <p className={hero.waysLabel}>
             <Translate id="home5.hero.ways">Other ways to use udctl:</Translate>

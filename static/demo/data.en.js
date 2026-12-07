@@ -1,0 +1,255 @@
+/* udctl homepage demo: English interface text (T) and workspace (data).
+   Forked from the conversation-sidebar POC, artifact T7hd3kAx9DW8DmLzj2GjhE version 1796580012-b502.
+   Same shape as data.zh.js, same stories rewritten in English rather than translated line by line
+   (design note 4423e209 6.2); people keep their names, 周岚 included (a cross-border team).
+   Same rules as the Chinese file: a line may say a part is not in the demo where the visitor meets it;
+   no line says the data is invented or the replies are prepared (4.9). Dates are never written out. */
+window.DEMO = (function () {
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function pl(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+var T = {
+  docTitle: 'udctl',
+  /* time */
+  mins: function (n) { return n + ' min'; },
+  hours: function (n) { return n + ' h'; },
+  yesterday: 'Yesterday', today: 'Today', justNow: 'just now',
+  date: function (d) { return MONTHS[d.getMonth()] + ' ' + d.getDate(); },
+  due: function (d) { return 'Due ' + T.date(d); },
+  sep: ', ', semi: '; ',
+  /* people */
+  you: 'You', youShort: 'Y', onlyYou: 'Only you',
+  owns: function (n) { return n + "'s"; },
+  participants: function (names) { return 'Participants: ' + names.join(', '); },
+  unsubscribed: 'Muted', sub: 'Unmute', unsub: 'Mute',
+  /* sidebar */
+  waitN: function (n) { return n + ' waiting on you'; },
+  runN: function (n) { return n + ' running'; },
+  waitingChip: function (n) { return n + ' for you'; },
+  moreN: function (n) { return pl(n, 'more', 'more'); },
+  allMembersN: function (n) { return 'All ' + pl(n, 'member', 'members'); },
+  allCardsN: function (n) { return 'All ' + pl(n, 'card', 'cards'); },
+  newWith: function (n) { return 'New conversation with ' + n; },
+  chatWith: function (n) { return 'Say something to ' + n; },
+  withCard: function (c) { return 'Attach "' + c + '"'; },
+  pinnedPrefix: function (c) { return 'Pinned: ' + c; },
+  folderPrefix: function (f) { return 'Folder: ' + f; },
+  dropHereToPin: 'Drop here to pin', pinnedDragTip: 'Pinned. Drag to reorder, drag below the line to unpin', dragToPinTip: 'Drag to the top to pin',
+  ended: 'Ended', openSession: 'Open this session', noneWaiting: 'Nothing is waiting on you', noConvs: 'No conversations yet',
+  loadingMore: 'Loading more', addAgent: 'Add an agent', openAllPage: 'Open all conversations',
+  groupBy: 'Group the list by', byMember: 'By member', byCard: 'By card', showAll: 'Show all', onlyWaiting: 'Only waiting on you',
+  convs: 'Conversations', conv: 'Conversation', newConv: 'New conversation', allConvs: 'All conversations',
+  vConv: 'Chats', vTree: 'Folders', vPages: 'Pages',
+  expandSide: 'Expand sidebar', foldSide: 'Collapse sidebar', search: 'Search', searchK: 'Search (Ctrl K)', quickNote: 'Quick note',
+  nowByCard: 'Grouped by card. Click to group by member', nowByMember: 'Grouped by member. Click to group by card',
+  allPagesBlocks: 'All pages and blocks', all: 'All', machinesTip: 'Machines: 2 online, 1 offline',
+  dock: 'Pin to sidebar', dockTip: 'Pinned, it becomes the expanded sidebar and stays open; the collapse key at the top left folds it again',
+  resizeTip: 'Drag to resize the sidebar', reset: 'Reset',
+  machines: 'Machines', machinesOn: function (n) { return n + ' online'; }, online: 'online', offline: 'offline',
+  locate: 'Reveal current card', graph: 'Graph', refresh: 'Refresh', openFull: 'Open full page', searchTree: 'Search folders and cards',
+  pinned: 'Pinned', folders: 'Folders', unfiled: 'Unfiled',
+  minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', startWriting: 'Start writing...', clear: 'Clear', save: 'Save',
+  searchPh: 'Search cards, conversations, files', backToList: 'Back to the list',
+  hints: [['pin', 'Drag a row to the top to pin it, or right-click the row'], ['card', 'The two small icons at the top right: by member, or by card'], ['rail', 'Collapse the sidebar and these people stay in a rail on the left']],
+  gotIt: 'Got it',
+  /* all-conversations page and new conversation */
+  fOpen: 'Open', fNeed: 'Waiting on you', fAll: 'All',
+  sendTo: 'To', noRecipient: 'No one picked yet: Alfred will answer, and the conversation is filed under "Only you"', agentsOnly: 'A first message can only go to an agent',
+  firstLine: 'First message', sayEnter: 'Say something, Enter to send', sayToEnter: function (n) { return 'Say something to ' + n + ', Enter to send'; },
+  /* pages (note 4.3, 4.9) */
+  pageEmpty: function (p) { return '"' + p + '" is empty in this demo'; },
+  backToConv: 'Back to the conversation',
+  newAgent: 'New agent', agentPageNote: 'The demo shows only the agents section.',
+  naName: 'Name', naNamePh: 'e.g. release-notes', naPrinciples: 'How it should work (principles)', naPrinciplesPh: 'A sentence or two on what it is responsible for',
+  naOmitted: 'No machine, CLI or skills to pick in the demo.', naCreate: 'Create and send it a first message',
+  cardLabel: 'Card', notes: 'Notes',
+  status: { doing: 'In progress', todo: 'To do' },
+  defaultCardDesc: 'This card has no description in the demo.',
+  cardPageTip: 'Collapse the sidebar, click an agent in the rail on the left, then "Say something to": the conversation opens in a column beside the rail and this card stays put.',
+  /* conversation page */
+  session: 'Session', expand: 'Expand', unexpand: 'Back to the side',
+  thisTurn: function (n) { return n + ' · this turn'; }, thisConv: 'This conversation',
+  turnPending: 'Reading your message and the thread so far.', noSession: 'No agent has done anything in this conversation yet, so there is no session to show.',
+  running: 'running', termAria: 'Type straight into this session', termPh: 'Type straight into this session, Enter to send', stop: 'Stop', sessionEnded: 'This session has ended',
+  lblThink: 'Thinking', lblAnswer: 'Answer', toolCalled: 'called a tool, open to see what came back',
+  fullPage: 'Full page', mentioned: function (c) { return 'The conversation just mentioned "' + c + '"'; }, switchTo: 'Switch', ignore: 'Ignore',
+  paneFoot: 'Properties, attachments, links and other threads are on the full page',
+  pinnedTag: 'Pinned', openCardRight: 'Open this card on the right',
+  stopTip: function (n) { return 'Ask ' + n + ' to stop'; }, clickToSee: '. Click to see', seeSession: 'See sessions',
+  resolve: 'End this conversation', reopen: 'Reopen', more: 'More', pin: 'Pin', unpin: 'Unpin',
+  menu: [['Rename this conversation', 'Open in a new window'], ['Hand over to another running session', 'Keep as a standing conversation'], ['Rename the card', 'Change where it runs', 'Manage agents', 'Scheduled jobs']],
+  resolveAll: 'End the conversation and its sessions',
+  sessionsHere: 'Sessions in this conversation',
+  openedSession: function (n, t) { return n + ' started a session: ' + t; }, view: 'View',
+  answering: function (n) { return n + ' is answering'; }, recommended: 'Recommended',
+  reply: 'Reply', replyEnter: 'Reply, Enter to send', rcpTip: 'Click to choose whether this message goes to it', noAgentHere: 'No agent in this conversation',
+  attach: 'Attach a file', enterToSend: 'Enter to send', send: 'Send',
+  nyi: "This isn't wired up in the demo",
+  /* side chat column */
+  backToConvs: 'Back to conversations', newChatWith: function (n) { return 'New conversation with ' + n; },
+  openInMain: 'Open in the main area', collapseEsc: 'Collapse (Esc)', collapse: 'Collapse',
+  sessRunning: function (n) { return 'Sessions · ' + n + ' running'; }, sessEnded: function (n) { return 'Sessions · ' + n + ' ended'; },
+  seeInMain: 'View in the main area', chatFirst: 'Send the first message and this becomes the conversation. ',
+  chatCtxNote: function (c) { return 'Sending with "' + c + '" only adds a link to that card after your message; the conversation is not filed on the card.'; },
+  ctxOn: 'Click to attach', ctxOff: 'Click to leave it out', withoutCard: 'Without the current card',
+  swapTo: function (c) { return 'You are looking at "' + c + '". Use that instead'; }, say: 'Say something',
+  /* tabs */
+  backTab: "Back (this tab's own history)", back: 'Back', forward: 'Forward', closeTab: 'Close tab', newTab: 'New tab',
+  shellCard: 'Conversations not on a card', noCard: 'Not on a card'
+};
+
+
+/* Words of the replies, English (same keys and rules as data.zh.js; rewritten, not translated line by line). */
+var S = {
+  where: { mac: 'Your Mac', server: 'Server' },
+  suggest: ['Remind me to send the quote by Friday', 'Import fails from row 200, get someone on it', 'Who is working on what right now?'],
+  peopleNote: "Teammates don't reply in the demo. Try @-mentioning an agent.",
+  termAck: 'Got it, carrying on',
+  money: {
+    fmt: function (n, sym) { return (sym === '¥' ? '¥' : '$') + n; },
+    cats: { dining: 'Dining', transport: 'Transport', subs: 'Subscriptions', other: 'Everyday' },
+    left: function (n, sym) { return S.money.fmt(n, sym) + ' left there this month'; },
+    over: function (n, sym) { return 'that line is ' + S.money.fmt(n, sym) + ' over this month'; }
+  },
+  scripts: {
+    A: { process: [['think', 'Something to remember: make a card and put the reminder on it.'], ['tool', 'create_task', 'title: {q20}\nstatus: todo']], reply: 'Noted. I made a card: [[card:{q20}]]. I will remind you here when it is time.' },
+    B: { process: [['think', 'An error report. Give it to dev.'], ['tool', 'create_task', 'title: {q20}'], ['tool', 'assign_agent', 'agent: dev\nmachine: Your Mac']],
+      reply: 'Handed to dev; it has started on your Mac. It will ask you in its own conversation once it knows more.', handoff: '@dev {text}' },
+    C: { process: [['think', 'Look at the sessions running right now.'], ['tool', 'list_sessions', 'running: 3']],
+      reply: 'Three things are running: dev is fixing [[card:Export button hidden on small screens]], dev is also digging into [[card:Cards vanish on board drag]], and designer is surveying for [[card:Unify empty states]].' },
+    D: { process: [['think', 'An expense: record it and file it under this month\'s budget.'], ['tool', 'create_expense', 'amount: {amount}\nbudget: {cat}']], reply: 'Recorded {amount} under the {cat} budget; {left}.' },
+    E: { process: [['think', 'Say hello and what I can help with.']], reply: 'Hi, I am Alfred. I can keep track of things for you, hand work to the right agent, and tell you who is busy with what. Pick one below to try?',
+      choices: ['Remind me to send the weekly update tomorrow', 'The login page throws an error, get someone on it', 'Who is working right now?'] },
+    F1: { process: [['think', 'Write it down first.']], reply: 'Added to today\'s card: "{q40}"' },
+    F2: { process: [['think', 'Not sure whether to hand this out. Ask.']], reply: 'Sure. Should I hand it to one of the agents, or leave it for now?', choices: ['Give it to dev', 'Leave it for now'] },
+    F3: { process: [['think', 'Put it on a card.'], ['tool', 'create_task', 'title: {q20}']], reply: 'Got it. I put the related bits on this card: [[card:{q20}]]' },
+    'F2-dev': { process: [['tool', 'assign_agent', 'agent: dev']], reply: 'Handed to dev, after the thing it is working on now.' },
+    'F2-keep': { process: [['think', 'Not handing it out yet.']], reply: 'OK, it stays on today\'s card until you come back to it.' },
+    'B-dev': { process: ['$ git pull --ff-only', 'Already up to date.', '<dim>Reading the card: {q40}</dim>', 'Writing a test that reproduces it first', '$ npm run test -- repro', '<err> FAIL </err> repro.test.ts  1 failed', '<dim>Reproduced. The same function has the same pattern a few lines down</dim>'],
+      reply: 'I can reproduce it. Fix just this spot first, or the one next to it as well?', choices: ['Just this spot', 'Both of them'] },
+    'B-dev-one': { process: ['$ git switch -c fix/repro', 'Changing only the reported spot', '$ npm run test -- repro', '<ok>1 passed</ok>', '$ git commit -m "fix: the reported case"'], reply: 'Fixed that spot, the test passes, the change is in PR 415. I noted the other one on the card.' },
+    'B-dev-both': { process: ['$ git switch -c fix/repro', 'Changing both spots', '$ npm run test', '<ok>214 passed</ok>', '$ git commit -m "fix: the reported case and its twin"', 'Opened PR 415'], reply: 'Both fixed, 214 tests pass, the change is in PR 415.' },
+    'dev-1': { process: ['$ git pull --ff-only', 'Already up to date.', '<dim>Making the change you asked for</dim>', '$ npm run test', '<ok>7 passed</ok>', '$ git commit -m "apply review notes"'], reply: 'Done, 7 tests pass, the change is in PR 413.' },
+    'dev-2': { process: ['$ git log --oneline -3', 'b81c2d0 board: keep order on refresh', '4e09a7f export: button follows content', '<dim>None of the last three commits touched this</dim>', '$ npm run lint', '<ok>no problems</ok>'], reply: 'Checked: none of the last three commits touched this. I wrote on the card where I will look next.' },
+    'tester-1': { process: [['think', 'Run the regression on main first, then on the fix branch.'], ['tool', 'run_tests', 'suite: regression\nbase: main\n38 cases, 38 passed'], ['tool', 'run_tests', 'suite: regression\nhead: fix branch\n38 cases, 38 passed'], ['tool', 'add_note', 'card: report attached']], reply: 'Regression done, all 38 pass. The report is on the card.' },
+    'tester-2': { process: [['think', 'Run the smoke tests and keep the screenshots.'], ['tool', 'run_tests', 'suite: smoke\n12 cases, 12 passed']], reply: 'All 12 smoke tests pass; the screenshots are on the card.' },
+    'arch-1': { process: ['$ ls design/', 'settings.fig  empty-states.fig', '<dim>Reading the two existing sketches</dim>', 'Two ways: edit right in the list, or open a panel to edit'], reply: 'There are two ways to do it: edit right in the list, or open a panel to edit. Which do you prefer?', choices: ['Edit in the list', 'Open a panel'] },
+    'arch-1-a': { process: ['<dim>Drawing it as editing in the list</dim>', '$ ls design/', 'settings.fig  empty-states.fig  inline-edit.fig'], reply: 'Editing in the list it is. The sketch is on the card.' },
+    'arch-1-b': { process: ['<dim>Drawing it as a panel to edit in</dim>', '$ ls design/', 'settings.fig  empty-states.fig  panel-edit.fig'], reply: 'A panel it is. The sketch is on the card.' },
+    'arch-2': { process: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>Screenshotting every page, sorting by whether there is a next step</dim>', 'Writing the survey note'], reply: 'Survey done: 23 empty states in three kinds. The note is on the card.' },
+    'rel-1': { process: [['think', 'Collect what went into this version.'], ['tool', 'list_merged', 'since: 2.3.0\n31 changes']], reply: 'The 2.4.0 release notes are on the card. They go out once you have read them.' },
+    'rel-2': { process: [['think', 'Check the installers for all three platforms.'], ['tool', 'check_builds', 'macOS, Windows, Linux: ready']], reply: 'Installers for all three platforms are built. Say the word and I release.' },
+    'docs-1': { process: [['think', 'See which section is missing.'], ['tool', 'update_doc', 'page: Import guide']], reply: 'Added the missing section with three screenshots. It is on the card.' },
+    'docs-2': { process: [['tool', 'find_outdated', 'screenshots: 2']], reply: 'Replaced the two outdated screenshots.' },
+    'infra-1': { process: [['think', 'Check last night\'s backup.'], ['tool', 'check_backup', 'last: 03:00, ok']], reply: 'Last night\'s backup is complete. I test-restored it, all good.' },
+    'infra-2': { process: [['tool', 'disk_usage', 'used: 38%']], reply: 'The disk is 38% full, no need to grow it this month.' },
+    'blog-1': { process: [['think', 'Outline the topic, then write.'], ['tool', 'add_note', 'outline: 5 sections']], reply: 'First draft is done, 1,800 words, on the card.' },
+    'blog-2': { process: [['think', 'Think of some titles.']], reply: 'Three title options are on the card. I recommend the second.' },
+    'quote-1': { process: [['think', 'Recalculate with the new volumes.'], ['tool', 'recalc_quote', 'tiers: 3']], reply: 'Recalculated with the new volumes: the total is another 2% lower. It is on the card.' },
+    'quote-2': { process: [['tool', 'compare_versions', 'v3 vs v4']], reply: 'The differences between versions three and four are in a table on the card.' },
+    'export-flag': { process: ['$ git commit -m "export: behind the export-narrow flag"', '<ok>pushed</ok>'], reply: 'OK, behind a flag first. The flag is called export-narrow.' },
+    'export-all': { process: ['$ git merge fix/export-narrow', '<ok>merged</ok>'], reply: 'OK, straight to everyone. It is merged into main.' },
+    'settings-own': { process: ['<dim>Notifications as a group of its own, four groups</dim>'], reply: 'Four groups then, with Notifications on its own. The proposal on the card is updated.' },
+    'settings-merge': { process: ['<dim>Notifications under Account, three groups</dim>'], reply: 'Three groups then, with Notifications under Account. The proposal on the card is updated.' },
+    'new-hello': { process: [['think', 'Just created, no job yet.']], reply: 'I am {name}, just created. You have not told me what I am responsible for yet. Tell me?' }
+  }
+};
+
+/* now: the moment the page opened; H: date helpers from ui.js; R: the row constructor */
+function data(now, H, R) {
+  var dayT = function (back, rest) { return (back === 1 ? T.yesterday : T.date(H.inDays(-back))) + (rest ? ' · ' + rest : ''); };
+  var lastMonth = MONTHS_LONG[H.monthsBack(1).getMonth()];
+  var week = Math.ceil(now.getDate() / 7);
+  var REL = '2.4.0';
+  var MEMBERS = {
+    me:     { name: 'You', kind: 'user', hue: 215 },
+    alfred: { name: 'Alfred', kind: 'agent', owner: 'me', hue: 0 },
+    dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220 },
+    tester: { name: 'tester', kind: 'agent', owner: 'me', hue: 150 },
+    arch:   { name: 'designer', kind: 'agent', owner: 'me', hue: 265 },
+    rel:    { name: 'release', kind: 'agent', owner: 'me', hue: 28 },
+    docs:   { name: 'docs', kind: 'agent', owner: 'me', hue: 190 },
+    infra:  { name: 'ops', kind: 'agent', owner: 'me', hue: 345 },
+    blog:   { name: 'writer', kind: 'agent', owner: 'me', hue: 60 },
+    quote:  { name: 'Quote helper', kind: 'agent', owner: 'leo', hue: 300 },
+    mia:    { name: 'Mia Chen', kind: 'user', hue: 340 },
+    leo:    { name: 'Leo Park', kind: 'user', hue: 195 },
+    lan:    { name: '周岚', kind: 'user', hue: 95 },
+    aditi:  { name: 'Aditi Rao', kind: 'user', hue: 20 }
+  };
+  var EXPORT = 'Export button hidden on small screens';
+  var ROWS = [
+    R('a-today', T.today, null, 'me', ['me','alfred'], 2, ['me','Give the export card to dev, then have tester run the regression'], { day: true, source: 'In app and Telegram', answering: 'alfred',
+      msgs: [['me','Give the export card to dev, and once it is fixed have tester run the regression.'],['alfred','Handed to dev; it has started on your Mac. The tester regression is queued after it; I will tell you here when it is done.']] }),
+    R('a-yday', dayT(1, 'Expense receipts'), null, 'me', ['me','alfred'], H.agoAt(1, 18, 40), ['alfred','All seven receipts are filed under the ' + lastMonth + ' expense report'], { day: true, source: 'In app' }),
+    R('a-d2', dayT(2, 'Weekly update draft'), null, 'me', ['me','alfred'], H.agoAt(2, 17, 20), ['me','Make the second paragraph shorter'], { day: true, source: 'Telegram' }),
+    R('a-d3', dayT(3), null, 'me', ['me','alfred'], H.agoAt(3, 9, 5), ['alfred','Reminder set for Friday, 10 am'], { day: true, source: 'Telegram' }),
+    R('a-d4', dayT(4, 'Flight prices'), null, 'me', ['me','alfred'], H.agoAt(4, 15, 30), ['alfred','The price gap between the three flights is on the card'], { day: true, source: 'In app' }),
+    R('export', EXPORT, EXPORT, 'me', ['me','dev','tester'], 9, ['dev','Ready to ship. Behind a flag first, or straight to everyone?'], { needBy: 'dev',
+      sessions: [{ actor: 'dev', where: 'Your Mac', run: true, sec: 372 }, { actor: 'tester', where: 'Server', run: false, sec: 161 }],
+      msgs: [['me','@dev On narrow screens the bottom bar covers the export button. Please fix it, then have @tester run the regression.'],['dev','The bottom bar is position: fixed and sits on top of the button. The button now follows the content; the change is in PR 412.'],
+        ['me','Leave the desktop layout alone, narrow screens only.'],['dev','Got it. It only applies below 480px, desktop styles are untouched.'],['me','Does the bottom bar still show up while scrolling?'],['dev','Only once you reach the bottom of the page, so it never covers the button on the way.'],['me','Check a 320px phone too.'],['dev','At 320 the label wrapped, so "Export as spreadsheet" becomes "Export"; the icon stays.'],['me','Fine. Keep the button border subtle in dark mode.'],['dev','Done, the border now uses the divider color.'],['me','Do not merge yet, wait for the regression.'],['dev','OK, PR 412 is labelled "waiting for regression".'],['tester','Starting the export regression. First confirming case 7 fails on the unfixed build.'],['me','Add 320px while you are at it.'],['tester','Added. Case 7 now covers 360 and 320.'],
+        ['tester','Regression done: all 38 cases in [[card:Export regression cases]] pass. Case 7 failed before the fix and passes after it.'],['dev','Ready to ship. @You behind a flag first, or straight to everyone?']],
+      choices: [['Behind a flag first', true], ['Straight to everyone', false]] }),
+    R('export2', 'Should export file names include the date?', EXPORT, 'me', ['me','mia','dev'], 400, ['mia','A date makes them easier to find when you file them by day']),
+    R('drag', 'Cards sometimes vanish when dragged on the board', 'Cards vanish on board drag', 'me', ['me','dev'], 31, ['dev','Reproduced, 2 runs out of 10. Narrowing it down'], { answering: 'dev', sessions: [{ actor: 'dev', where: 'Your Mac', run: true, sec: 1085 }] }),
+    R('dev-old', 'Login bounces back to the home page', 'Login bounces to home', 'me', ['me','dev'], 4000, ['dev','Merged'], { status: 'resolved' }),
+    R('settings', 'Settings page structure', 'Settings page regroup', 'me', ['me','arch'], 14, ['arch','Should "Notifications" be its own group, or go under "Account"?'], { needBy: 'arch',
+      msgs: [['me','@designer The settings page lists fourteen entries flat. Please regroup them.'],['arch','The proposal is in a note on this card: fourteen entries in four groups. @You should "Notifications" be its own group, or go under "Account"?']],
+      choices: [['Its own group', true], ['Under Account', false]] }),
+    R('empty', 'Direction for empty-state illustrations', 'Unify empty states', 'me', ['me','arch','mia'], 62, ['mia','I lean towards the line-art version'], { answering: 'arch', sessions: [{ actor: 'arch', where: 'Your Mac', run: true, sec: 2490 }] }),
+    R('login-reg', 'Login page regression', 'Login page redesign', 'me', ['me','tester'], 300, ['tester','Two labels do not match the mockup, listed on the card']),
+    R('rel', REL + ' release notes', 'Release ' + REL, 'me', ['me','rel'], 1400, ['rel','Release notes are written. They go out once you have read them']),
+    R('docs-imp', 'One more section for the import guide', 'Import guide', 'me', ['me','docs'], 1700, ['docs','Added "Importing from a spreadsheet" with three screenshots']),
+    R('infra-bk', 'How long to keep backups', 'Backup policy', 'me', ['me','infra'], 3100, ['infra','We keep 14 days now. 30 days needs another 6 GB']),
+    R('blog-m', MONTHS_LONG[now.getMonth()] + ' blog topics', 'Blog schedule', 'me', ['me','blog'], 4400, ['blog','Three topics listed, I recommend the second']),
+    R('demo', 'Who does what in the Friday demo', 'Friday demo', 'mia', ['me','mia'], 180, ['mia','Could you prepare the numbers for the first half?'], { needBy: 'mia',
+      msgs: [['mia','@You I will present the second half of the Friday demo. Could you prepare the numbers for the first half?']] }),
+    R('expense', 'A step is missing from the expense flow', 'Expense flow', 'me', ['me','mia'], 2800, ['me','Added it, have another look']),
+    R('quote3', 'Quote, third version', 'Customer quote', 'leo', ['me','leo','quote','mia'], 1300, ['quote','Version three uses tiered pricing; the total is 4% lower'], {
+      msgs: [['leo','@You I had the quote helper redo the tiered pricing for version three. Does the discount column look right to you?'],['quote','Version three uses tiered pricing; the total is 4% lower.'],['mia','The discount column looks fine to me.']] }),
+    R('contract', 'Payment terms in the contract template', 'Contract template', 'leo', ['me','leo'], 5000, ['leo','Changed to 30 days as you said'], { status: 'resolved' }),
+    R('onboard', 'Onboarding checklist for new hires', 'Onboarding checklist', 'lan', ['me','lan'], 240, ['lan','I will flesh out the week-two items']),
+    R('okr', 'Next quarter goals, first draft', 'Next quarter goals', 'aditi', ['me','aditi','lan'], 2000, ['aditi',"Let's agree on Monday how we measure growth"]),
+    R('memo', 'Notes for the weekly update', 'Weekly update notes', 'me', ['me'], 95, ['me','Export fix, settings regroup, ' + REL]),
+    R('wait', 'Someone should look at the import error', 'Import error', 'me', ['me'], 7, ['me','Spreadsheet import fails from row 200, nobody on it yet'])
+  ];
+  /* commands and their output are the same as in the Chinese file; only the <dim> commentary lines differ */
+  var STREAMS = {
+    'export:dev': { kind: 'term', lines: ['$ git status --short', ' M src/components/export/ExportBar.tsx', ' M src/components/export/export-bar.css', '<dim>Reading ExportBar.tsx: the bottom bar is position: fixed, the button sits under it</dim>', 'The button now flows with the content; the bottom bar only appears at the end of the page', '$ npm run test -- export', ' PASS  src/components/export/__tests__/export-bar.test.tsx (7 tests)', '<ok>7 passed</ok>', '$ git commit -m "export: button follows content on narrow screens"', '[fix/export-narrow 3f2a91c] export: button follows content on narrow screens', 'Opened PR 412, waiting for the tester regression', '<dim>Regression passed. Asked on the card whether to ship behind a flag, waiting</dim>'], start: 12 },
+    'export:tester': { kind: 'log', items: [['think', 'Run case 7 on the unfixed build first to make sure it really fails, then run the fixed one.'], ['tool', 'run_tests', 'suite: export-regression\nbase: main@a41c0de\n38 cases, 37 passed, 1 failed (case 7: button hidden under bottom bar at 360px)'], ['tool', 'run_tests', 'suite: export-regression\nhead: fix/export-narrow@3f2a91c\n38 cases, 38 passed'], ['text', 'Regression done: all 38 cases pass. Case 7 failed before the fix and passes after it.'], ['end', 'Finished normally in 2:41']] },
+    'drag:dev': { kind: 'term', lines: ['$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok', ' run 3/10  <err>FAIL</err> card c-118 missing after drop', ' run 4/10  ok', ' run 5/10  ok', ' run 6/10  ok', ' run 7/10  <err>FAIL</err> card c-204 missing after drop', ' run 8/10  ok', '<dim>Both failures happen when the list refreshes mid-drag</dim>', '$ grep -n "refetch" src/pages/kanban/use-board.ts', '41:    refetch();  // on window focus', '<dim>Suspect: the refreshed stale list overwrites a drag that has not been saved yet</dim>', 'Adding logs and running ten more times to confirm', '$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok'], start: 9 },
+    'empty:arch': { kind: 'term', lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 empty states: 9 with an illustration, 14 with just a sentence</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>The 4 illustrations come in two styles: two line art, two flat color</dim>', 'Screenshotting every page, sorting into three kinds by whether there is a next step', 'Writing the survey note'], start: 5 }
+  };
+  var CARDS = {};
+  CARDS[EXPORT] = { status: 'doing', due: H.inDays(1), tags: ['bug', 'export'], desc: 'At phone width (360px) the fixed bar at the bottom of the export page covers the "Export" button, so it cannot be tapped. Desktop is fine. Goal: the button can be reached at any width, desktop unchanged.', notes: [['dev', '9 min ago', 'Cause and fix: the position: fixed bottom bar covered the button; the button now flows with the content. PR 412.'], ['tester', '12 min ago', 'Regression report: 38 cases, case 7 failed before the fix, all pass after it.']] };
+  CARDS['Export regression cases'] = { status: 'todo', due: '', tags: ['testing'], desc: 'The 38 regression cases for export, run after every change to export code. Case 7 checks the button can be tapped on narrow screens.', notes: [['tester', 'Yesterday', 'Case 7 now covers 360 and 320.']] };
+  CARDS['Settings page regroup'] = { status: 'doing', due: H.inDays(5), tags: ['design'], desc: 'The settings page lists fourteen entries flat. Goal: four groups, the common ones first, one line explaining each group.', notes: [['designer', '14 min ago', 'Proposal: Account, Notifications, Appearance, Data; whether Notifications stands alone is open.']] };
+  CARDS['Customer quote'] = { status: 'doing', due: H.inDays(3), tags: ['sales'], desc: 'The yearly quote for a customer. Version three switches to tiered pricing: the more they use, the lower the unit price.', notes: [['Quote helper', 'Yesterday', 'Version three: three price tiers, total 4% below version two.']] };
+  var TREE = [
+    { n: 'Product', open: true, kids: [{ n: 'Export', kids: [{ c: EXPORT }, { c: 'Export regression cases' }] }, { n: 'Board', kids: [{ c: 'Cards vanish on board drag' }] }, { c: 'Settings page regroup' }, { c: 'Unify empty states' }] },
+    { n: 'Releases', kids: [{ c: 'Release ' + REL }, { c: 'Import guide' }] },
+    { n: 'Team', kids: [{ c: 'Onboarding checklist' }, { c: 'Friday demo' }, { c: 'Next quarter goals' }] },
+    { n: 'Ops', kids: [{ c: 'Backup policy' }] }
+  ];
+  var PAGES = [['Workspace', 'grid'], ['Boards', 'kanban'], ['Calendar', 'cal'], ['Accounts', 'bank'], ['Files', 'folder'], ['Agents and machines', 'bot']];
+  var BLOCKS = [
+    { id: 'boards', label: 'My boards', icon: 'kanban', rows: [['Product board'], [REL + ' release'], ['Design backlog'], ['Personal']] },
+    { id: 'cards', label: 'Recently opened', icon: 'doc', rows: [[EXPORT], ['Settings page regroup'], ['Release ' + REL], ['Onboarding checklist'], ['Friday demo']] },
+    { id: 'accounts', label: 'Accounts', icon: 'bank', rows: [['Everyday', 'USD'], ['Savings', 'USD'], ['Travel fund', 'EUR']] },
+    { id: 'budget', label: 'Budget this month', icon: 'pig', action: 'Add expense', rows: [['Dining', '62%'], ['Transport', '35%'], ['Subscriptions', '104%', true]] },
+    { id: 'files', label: 'Recent files', icon: 'file', rows: [['export-regression-report.pdf', 'pdf'], ['settings-wireframe.png', 'png'], ['quote-v3.xlsx', 'xlsx'], ['weekly-update-' + MONTHS[now.getMonth()].toLowerCase() + '-week' + week + '.md', 'md']] },
+    { id: 'all', label: 'More pages', groups: [['Tasks', ['Workspace', 'Projects', 'Saved queries', 'Timeline', 'Tags']], ['Finance', ['Transactions', 'Possessions', 'Recurring expenses', 'Budgets']], ['Resources', ['Photos', 'Trash']], ['Automation', ['Scheduled jobs', 'Queued jobs']]] }
+  ];
+  return {
+    MEMBERS: MEMBERS, ROWS: ROWS, STREAMS: STREAMS, CARDS: CARDS, TREE: TREE, PAGES: PAGES, BLOCKS: BLOCKS,
+    MACHINES: [['Your Mac', 'on', 'daemon'], ['Office Mac mini', 'on', 'daemon'], ['Old laptop', 'off', 'offline']],
+    SEARCH_RESULTS: [EXPORT, 'Settings page regroup', 'quote-v3.xlsx'],
+    TREE_PINS: ['Release ' + REL, 'Settings page regroup'],
+    NEW_TAB_PAGES: ['Folders', 'Calendar', 'Search', 'Accounts'],
+    START_PAGE: T.today, TAB3_PAGE: 'Settings page regroup', PAGE_AGENTS: 'Agents and machines',
+    ALFRED_CARD: 'Alfred · Telegram @you', SUGGEST_CARD: 'Export regression cases'
+  };
+}
+return { lang: 'en', T: T, S: S, data: data };
+})();

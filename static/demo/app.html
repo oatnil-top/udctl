@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- part of the homepage, not a page of its own in search results (design note 4423e209 section 8) -->
+<meta name="robots" content="noindex">
+<title>udctl</title>
+<!-- udctl homepage demo, forked from the conversation-sidebar POC, artifact T7hd3kAx9DW8DmLzj2GjhE
+     version 1796580012-b502. Named app.html, not index.html, so postbuild writes no /demo/index.md.
+     Query: lang=zh|en (default: the browser's language, zh* -> zh, else en), theme=dark|light, embed=1. -->
+<link rel="stylesheet" href="demo.css">
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), lang = q.get('lang'), theme = q.get('theme');
+  if (lang !== 'zh' && lang !== 'en') lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  if (theme === 'dark' || theme === 'light') document.documentElement.setAttribute('data-theme', theme);
+  /* only the language in use is fetched; async=false keeps the three files in order */
+  ['data.' + lang + '.js', 'engine.js', 'ui.js'].forEach(function (src) {
+    var s = document.createElement('script'); s.src = src; s.async = false; document.head.appendChild(s);
+  });
+})();
+</script>
+</head>
+<body>
+<div class="app" id="app"></div>
+</body>
+</html>

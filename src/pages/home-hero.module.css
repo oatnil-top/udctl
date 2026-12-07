@@ -1,27 +1,19 @@
 /**
- * Homepage first screen — the "完全模仿" hero (ud task d9f0567c, master
- * 2026-08-29: 「首屏完全模仿」, then 「开始按照这个做吧」).
+ * Homepage first screen (ud card 053adfb3, design note 4423e209 on 60710dbb,
+ * mockup approved by master 2026-12-07).
  *
- * Layout, grid, whitespace rhythm, size ramp, colour RELATIONSHIPS, button
- * shape and icon placement, and the tile row's arrangement and size are copied
- * from the reference screen. Brand assets are not: the wordmark, the mark and
- * every tile glyph are ours. See the clause table on the task.
+ * Wide (hero >= 1000px): row one is headline + subtitle left, buttons + fine
+ * line right; row two is only the "full window" link; row three is the playable
+ * demo (an iframe of static/demo); the seven tiles sit under it. 700-1000px
+ * stacks row one centred; under 700px is the phone layout at the end.
  *
- * EVERY SIZE IS A SHARE OF THE HERO'S OWN WIDTH (cqw), never a pixel and never
- * a vw. That is the whole point of the measurement: the ratios were read off a
- * screenshot whose device-pixel-ratio was never verified, so ratios are the
- * only part of that reading that survives being wrong — an absolute pixel value
- * would be off by exactly the DPR factor. Copy the ratio column; do not
- * re-derive it, and do not "translate" one of these into px.
- *
- * The container is capped at --shot below rather than being the raw viewport:
- * beyond that width the copied ratios stop being a design and start being a
- * zoom. Under it, everything scales together and the screen keeps the
- * proportions it was drawn with.
+ * This replaces the earlier copy-of-a-reference-screen layout (d9f0567c): do not
+ * restore its measured ratios. Kept from it: the colour variables, the Jost
+ * headline, the button shape and the tiles. Sizes stay shares of the hero's own
+ * width (cqw), capped at --shot.
  *
  * The hero paints its own near-black world and does NOT follow the site theme
- * — it is the same screen in light and dark mode, which is what "copy the
- * colour relationships" means here.
+ * — it is the same screen in light and dark mode, and so is the demo inside it.
  */
 
 .hero {
@@ -171,6 +163,30 @@
   margin: 1.6cqw 0 0;
 }
 
+.demoLink {
+  text-align: right;
+  font-size: 15px;
+  margin: 28px 0 12px;
+}
+.demoLink a {
+  color: var(--d-gray);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.demoLink a:hover {
+  color: var(--d-cream);
+}
+/* No shadow, no fake window chrome: the demo's ground is nearly the hero's, so
+   the hairline is what gives it a shape (same as the tiles). */
+.demoFrame {
+  display: block;
+  width: 100%;
+  height: clamp(540px, 100svh - 330px, 700px);
+  border: 1px solid var(--d-tileline);
+  border-radius: 12px;
+  background: #121418;
+}
+
 /* Seven tiles, not eight. The reference has eight; ours come from the platform
    census on the download page (four surfaces you install onto, three tools that
    reach in) and there is no eighth. Splitting "Chat apps" into Telegram and
@@ -248,6 +264,56 @@
   margin: 0 0 12px;
 }
 
+/* Wide: the numbers are the approved mockup's 1440px values as cqw. */
+@container (min-width: 1000px) {
+  .body {
+    padding-top: 44px;
+  }
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2.8cqw;
+    text-align: left;
+  }
+  .h1 {
+    font-size: 4.6cqw;
+  }
+  .sub {
+    font-size: 1.46cqw;
+    max-width: 46cqw;
+    margin: 12px 0 0;
+  }
+  .ctas {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 0.83cqw;
+    margin: 0;
+  }
+  .cta {
+    white-space: nowrap;
+    padding: 0.9cqw 1.53cqw;
+    font-size: 1.18cqw;
+    gap: 0.63cqw;
+  }
+  .cta svg {
+    width: 1.25cqw;
+    height: 1.25cqw;
+  }
+  .fine {
+    text-align: right;
+    font-size: 0.97cqw;
+    margin-top: 12px;
+  }
+  .waysLabel {
+    font-size: 1.04cqw;
+    margin-top: 34px;
+  }
+  .tiles {
+    padding-bottom: 40px;
+  }
+}
+
 /* Below ~700px the copied ratios stop being readable — a 7.9% headline on a
    phone is 30px. This breakpoint is an ADDITION, not part of the reference
    reading: the draft only ever covered the desktop screen. It keeps the same
@@ -294,6 +360,13 @@
   .fine {
     font-size: 0.78rem;
     margin-top: 14px;
+  }
+  /* 12px side gutters, against .body's 20px. */
+  .demoFrame {
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    height: min(560px, 72svh);
+    border-radius: 10px;
   }
   .waysLabel {
     font-size: 0.8rem;

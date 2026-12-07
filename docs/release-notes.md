@@ -43,6 +43,48 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.201.0 (2026-12-07)
+
+**A redesigned sidebar for conversations, a new conversation page, and machines you can drain before an update.** Conversations now sit in the sidebar as a tree by member or by card, with pins and a "waiting on you" count; the conversation page shows its participants and sessions; and a machine can stop taking new sessions and wind down the running ones. It runs database migrations 00151 to 00154 on first start.
+
+### New Features
+
+- **Sidebar redesign:** the sidebar is one column with three views: chats, folders and pages. Chats is a tree of your conversations, grouped by member or by card, with the threads waiting on you counted and listed first, a filter for open / waiting on you / all, and groups that load more as you scroll. Pin a member or a card to the top by dragging it, from its menu, or with a long press on touch; your Alfred starts pinned. An "Add agent" row at the end of the member list creates an agent and opens a conversation with it. Short one-time hints explain pinning and the by-member / by-card switch.
+- **Folded rail:** the collapsed sidebar shows up to six avatars or card tiles per view, with dots for who is answering and who is waiting on you. Clicking one opens a flyout beside the rail, and a conversation picked there opens in a side column next to the rail while the main area stays where it was. "Chat with X" opens a new conversation with that agent in the same column.
+- **All conversations page:** the same tree as a full page, with the by-member / by-card switch and the open / waiting on you / all filter.
+- **Conversation page:** a two-row header with the participants and the card the thread belongs to, a full-width message column, choices shown as one row of buttons, and "Send to" toggles for the agents in the thread. The Sessions pane lists every session the thread ever had, including ended ones and colleagues' sessions, with its machine, clock and state, a terminal with input and Stop, and the server's turns.
+- **Drain a machine before an update:** `ud cordon daemon <id>` stops a machine taking new sessions, `ud uncordon daemon <id>` undoes it, and `ud drain daemon <id> [--grace-period]` ends pending sessions now and stops running ones at the deadline. A cordoned machine reads "Not taking new sessions" (with the deadline while draining) in the agents hub and the sidebar, and is greyed out with the reason in the "where it can run" picker. Agent sessions on a draining machine are asked once to save their work as a note and end. The desktop app drains its machine before installing an update: it counts down, asks on quit whether to drain, quit now or cancel, and lists the sessions that were ended after the restart.
+
+### Improvements
+
+- **Background tabs on the desktop:** Cmd/Ctrl-click or middle-click on a sidebar row, a rail flyout row, a row of the all-conversations page or the side chat's session line opens it in a background tab named after the conversation. A conversation that is already open is not opened twice.
+- **Agents by their display name:** a colleague's agent shows its display name in the conversation page, its participants, the "Send to" line and in the @ mentions of sent messages.
+- **"Running" means working now:** a session that answered and is waiting for you is no longer shown as running, timed or hung; a server session answering in another thread reads "waiting for input" in this one.
+- **Session briefings arrive whole:** the daemon types a session's briefing only as fast as the agent CLI draws it, so the final Enter is no longer lost behind unread typing.
+- **Subscribe button:** the subscribe / unsubscribe toggle on a thread follows your permission on the card.
+- **Login:** the server address under server settings can be selected and copied again.
+
+### Bug Fixes
+
+- **Thread sessions:** listing a conversation's sessions no longer fails with a server error on every request.
+- **Desktop ghost sessions:** a session the backend no longer lists disappears from the desktop instead of staying "pending".
+- **Onboarding:** skipping onboarding, pressing Esc or choosing to just chat no longer turns off consents you had already given.
+- **Orphaned data cleanup (admins):** the purge refuses `system` and other non-user owner values with 400 instead of deleting the instance AI provider.
+
+### Known Issues
+
+- After clicking "N waiting on you" in the sidebar, the groups stay folded.
+- On the conversation page, a very long agent name can push the session bar past the edge of the screen.
+
+### Upgrade Notes
+
+- **This release runs four database migrations on first start; back up your database before upgrading.** `00151` adds three columns to `daemons` (cordon and drain), `00152` adds one column to `workspace_sessions`, `00153` creates the `thread_participants` and `thread_mentions` tables and fills participants from existing comments, and `00154` fills mentions from unread mention notifications. **The first start takes about ten to twenty seconds longer than usual on a large database, and the server does not answer requests during that time.**
+- **API changes:** new `GET /api/v1/conversations/tree/groups`, `GET /api/v1/conversations/tree/conversations`, `GET /api/v1/conversations/{root}/sessions`, `POST /api/v1/daemon/{id}/cordon`, `POST /api/v1/daemon/{id}/uncordon` and `POST /api/v1/daemon/{id}/drain`; `GET /api/v1/conversation-feed` accepts `tree=member|card`; new sessions skip a cordoned machine, and a session that has nowhere else to go fails with the reason `DAEMON_CORDONED`; group member rows carry an agent's `display_name`. The web app of this version calls the new conversation routes, so upgrade the server together with or before the web app. Existing endpoints keep their responses.
+- **Upgrade the server first, then the desktop app and the CLI.**
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.201.0`.
+
+---
+
 ## v0.200.0 (2026-12-06)
 
 **Budgets in the recycle bin, faster conversations, and budget dates on your own calendar.** Deleted budgets can now be restored, the conversation list and comments refresh with far fewer requests, and budget dates follow your local day. It runs database migrations 00148 to 00150 on first start.

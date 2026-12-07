@@ -49,7 +49,7 @@ function R(id, title, card, owner, parts, ago, last, extra) {
   return r;
 }
 function initialState() {
-  return { gpage: {}, ldg: {}, note: 'closed', noteMax: false, noteText: '', hints: { pin: true, card: true, rail: true }, rowMenu: null, newAgent: false, pins: { member: ['alfred'], card: [] }, drag: null, mute: { 'export:tester': true }, tabs: [], tabId: 1, tabSeq: 3, flash: null, chat: null, sv: 'conv', page: D.START_PAGE, blk: { boards: true }, fold: {}, explorer: false, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, pinned: {}, dismissed: {}, mode: 'member', more: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
+  return { gpage: {}, ldg: {}, note: 'closed', noteMax: false, noteText: '', hints: { pin: true, card: true, rail: true }, sideUsed: false, rowMenu: null, newAgent: false, pins: { member: ['alfred'], card: [] }, drag: null, mute: { 'export:tester': true }, tabs: [], tabId: 1, tabSeq: 3, flash: null, chat: null, sv: 'conv', page: D.START_PAGE, blk: { boards: true }, fold: {}, explorer: false, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, pinned: {}, dismissed: {}, mode: 'member', more: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
     /* starting screen (note 4.4): sidebar on conversations by member, main area on Alfred's "today";
        Alfred's row starts open so the open conversation is marked in the list */
     open: { 'side:alfred': true }, got: { 'side:alfred': true },
@@ -118,7 +118,7 @@ function orderOf(groups) {
 var G_PAGE = 8; /* groups per screen here; the real page size is the API's */
 var SKEL_M = '<div class="skel"><span class="sk a"></span><span class="skl"><span class="sk" style="width:46%"></span><span class="sk" style="width:78%"></span></span></div>';
 var SKEL_C = '<div class="skel c"><span class="skl"><span class="sk" style="width:70%"></span><span class="sk" style="width:44%"></span></span></div>';
-var SIDE_CAP = 1e9, CONV_CAP = 3; /* ruled 2026-12-06: no member cap in the sidebar, the list scrolls */
+var SIDE_CAP = 1e9, CONV_CAP = 2; /* ruled 2026-12-06: no member cap in the sidebar, the list scrolls */
 function refreshOrder() { S.order = orderOf(groupByMember(ROWS, 'all', S.read, S.mode).groups); }
 
 /* ---------- drawing ---------- */
@@ -674,6 +674,7 @@ document.addEventListener('click', onClick);
 document.addEventListener('auxclick', onClick);
 function onClick(e) {
   if (longPressed && Date.now() - longPressed < 700) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.target.closest('#side')) S.sideUsed = true; /* lets hintStrip() show from this click's redraw on */
   var el = e.target.closest('[data-act]');
   if (S.rowMenu && !(el && /^row/.test(el.getAttribute('data-act')))) { S.rowMenu = null; draw('side'); if (!el) return; }
   if (!el) { var ppx = e.target.closest('.hd .pp'); if (ppx) { ppx.classList.toggle('demo'); return; } if (S.peek && !e.target.closest('.peek')) { S.peek = false; draw('side'); } if (S.menu) { S.menu = false; draw('main'); } if (S.float && !e.target.closest('.fl')) { S.float = null; draw('side'); } return; }
@@ -934,7 +935,8 @@ document.addEventListener('submit', function (e) {
 /* ---------- finding things: one hint at a time, at the place it is about, gone once used or dismissed ---------- */
 /* note 7.3: at 760 and below there is no drag (touch) and no rail (single column), so those two hints never show */
 function hintStrip() {
-  if (S.sv !== 'conv') return '';
+  /* not on the starting screen: the strip would push the rows waiting on you out of the first screen (card 053adfb3) */
+  if (!S.sideUsed || S.sv !== 'conv') return '';
   var hnt = T.hints.filter(function (x) { return S.hints[x[0]] && !(isWeb() && (x[0] === 'pin' || x[0] === 'rail')); })[0]; if (!hnt) return '';
   return '<div class="hint"><span style="flex:1">' + esc(hnt[1]) + '</span><button class="lnk" data-act="hintOk" data-h="' + hnt[0] + '">' + esc(T.gotIt) + '</button></div>';
 }

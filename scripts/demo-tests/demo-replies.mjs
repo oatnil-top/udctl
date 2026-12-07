@@ -234,12 +234,12 @@ async function fiveInARow(browser, lang) {
   await ctx.close();
 }
 
-// 9: the list follows. Sizes are the homepage iframe at 1440x900 and on a 390 wide phone (home-hero.module.css .demoFrame)
+// 9: the list follows. Sizes are the homepage iframe on a 1440x900 screen and on a 390 wide phone (home-hero.module.css .demoFrame)
 async function followsLast(browser, lang) {
   const five = lang === 'zh'
     ? ['导入第 200 行开始报错，找人看看', '提醒我周五前把报价单发出去', '现在进度怎么样了', '午饭花了 45 元', '你好']
     : ['Import fails from row 200, get someone on it', 'Remind me to send the quote by Friday', 'Any progress on the export button?', 'I spent $45 on lunch', 'hello'];
-  for (const size of [{ width: 1440, height: 570 }, { width: 390, height: 560 }]) {
+  for (const size of [{ width: 1122, height: 684 }, { width: 366, height: 600 }]) {
     const where = `${lang} 9 ${size.width}`;
     const { ctx, page } = await open(browser, lang);
     await page.setViewportSize(size);

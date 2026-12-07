@@ -10,7 +10,9 @@
  * This replaces the earlier copy-of-a-reference-screen layout (d9f0567c): do not
  * restore its measured ratios. Kept from it: the colour variables, the Jost
  * headline, the button shape and the tiles. Sizes stay shares of the hero's own
- * width (cqw), capped at --shot.
+ * width (cqw), capped at --shot — except the wide rows above the tiles (ud card
+ * 3bfcd50e): the "stage" width there is derived from the demo height, and their
+ * type is px.
  *
  * The hero paints its own near-black world and does NOT follow the site theme
  * — it is the same screen in light and dark mode, and so is the demo inside it.
@@ -269,46 +271,73 @@
   margin: 0 0 12px;
 }
 
-/* Wide: the numbers are the approved mockup's 1440px values as cqw. */
+/* Wide: the demo reads as an app window (about 1.64:1; at 900 tall that is just
+   above the demo's own 1100px breakpoint, static/demo/demo.css). Row one, the
+   link and the demo share --stage. 216px = navbar + rows above the demo + the
+   gap under it: anything that makes those rows taller pushes the demo below the
+   first screen. The 1000px floor is what the English row one needs. */
 @container (min-width: 1000px) {
   .body {
-    padding-top: 44px;
+    --demo-h: clamp(540px, 100svh - 216px, 800px);
+    --stage: min(100%, max(1000px, var(--demo-h) * 1.64));
+    padding-top: 28px;
+  }
+  .top,
+  .demoLink,
+  .demoFrame {
+    width: var(--stage);
+    margin-left: auto;
+    margin-right: auto;
   }
   .top {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
-    gap: 2.8cqw;
+    gap: 24px;
     text-align: left;
   }
+  .top > :first-child {
+    min-width: 0;
+  }
+  .top > :last-child {
+    flex: none;
+  }
   .h1 {
-    font-size: 4.6cqw;
+    font-size: 44px;
   }
   .sub {
-    font-size: 1.46cqw;
-    max-width: 46cqw;
-    margin: 12px 0 0;
+    font-size: 17px;
+    max-width: none;
+    margin: 6px 0 0;
   }
   .ctas {
     flex-wrap: nowrap;
     justify-content: flex-end;
-    gap: 0.83cqw;
+    gap: 10px;
     margin: 0;
   }
   .cta {
     white-space: nowrap;
-    padding: 0.9cqw 1.53cqw;
-    font-size: 1.18cqw;
-    gap: 0.63cqw;
+    padding: 10px 18px;
+    font-size: 15px;
+    gap: 8px;
   }
   .cta svg {
-    width: 1.25cqw;
-    height: 1.25cqw;
+    width: 16px;
+    height: 16px;
   }
   .fine {
     text-align: right;
-    font-size: 0.97cqw;
-    margin-top: 12px;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  .demoLink {
+    font-size: 13px;
+    margin-top: 10px;
+    margin-bottom: 6px;
+  }
+  .demoFrame {
+    height: var(--demo-h);
   }
   .waysLabel {
     font-size: 1.04cqw;
@@ -325,19 +354,19 @@
    elements and the same order, and only stops shrinking them. */
 @container (max-width: 700px) {
   .body {
-    padding: 48px 20px 0;
+    padding: 24px 20px 0;
   }
   .h1 {
-    font-size: 3rem;
+    font-size: 2.4rem;
   }
   .sub {
-    font-size: 1rem;
+    font-size: 0.95rem;
     max-width: 40ch;
-    margin-top: 16px;
+    margin-top: 10px;
   }
   .ctas {
-    margin-top: 26px;
-    gap: 10px;
+    margin-top: 18px;
+    gap: 8px;
     /* Three buttons do not fit one 390px row; left to wrap, Self-host sat alone
        on row two (ud card 20efddc7). Download takes row one, the two secondaries
        split row two evenly. */
@@ -354,7 +383,7 @@
   .cta {
     justify-content: center;
     font-size: 0.9rem;
-    padding: 11px 18px;
+    padding: 9px 16px;
     border-radius: 6px;
     gap: 8px;
   }
@@ -364,7 +393,7 @@
   }
   .fine {
     font-size: 0.78rem;
-    margin-top: 14px;
+    margin-top: 10px;
   }
   /* English wraps here anyway: give "since" the whole second line and drop the
      dot. Chinese fits on one line and keeps it. */
@@ -374,11 +403,15 @@
   :global(html[lang|='en']) .fineSince {
     display: block;
   }
+  .demoLink {
+    font-size: 13px;
+    margin: 14px 0 8px;
+  }
   /* 12px side gutters, against .body's 20px. */
   .demoFrame {
     width: calc(100% + 16px);
     margin: 0 -8px;
-    height: min(560px, 72svh);
+    height: min(600px, 76svh);
     border-radius: 10px;
   }
   .waysLabel {

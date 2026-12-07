@@ -11,6 +11,7 @@
 //   7 Mia's conversation answering, or no line under the bubble
 //   8 a notice bar after five messages, an outside link, or wording saying the replies are prepared
 //   9 the newest message outside the list after a send or a reply, or a visitor who scrolled up being pulled down (1c630b3d)
+//   10 a card title or conversation name cut inside an English word or cut without an ellipsis; Chinese cut as before (c10ff898)
 // Usage: [DEMO_ONLY=<check>,...] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
 // Not part of npm run test:demo (needs a browser and about two minutes); outside static/, never published.
 import http from 'node:http';
@@ -277,6 +278,25 @@ async function followsLast(browser, lang) {
   }
 }
 
+// 10: card titles and conversation names made from what the visitor typed
+async function titles(browser, lang) {
+  const zh = lang === 'zh';
+  const { ctx, page } = await open(browser, lang);
+  const expect = (what, got, want) => { if (got !== want) fail(`${lang} 10`, `${what} ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); else ok(`${lang} 10`, `${what} ${JSON.stringify(got)}`); };
+  await sendAndWait(page, zh ? '提醒我周五前把报价单发出去，别忘了 Leo 那份' : 'Remind me to send the quote by Friday', `${lang} 10`);
+  const reply = await page.locator('#main .msgs [data-script] .body').last().textContent();
+  const title = zh ? '提醒我周五前把报价单发出去，别忘了 Le' : 'Remind me to send…';
+  if (!reply.includes(title) || (zh && reply.includes('…'))) fail(`${lang} 10`, `card title in reply ${JSON.stringify(reply)}, want ${JSON.stringify(title)}`); else ok(`${lang} 10`, `card title ${title}`);
+  await sendAndWait(page, zh ? '导入第 200 行开始报错，找人看看是怎么回事儿' : 'Import fails from row 200, get someone on it', `${lang} 10`);
+  await page.click('.side [data-gid="dev"] .m-btn');
+  expect('spawned conversation', await page.locator('.side .c-row[data-id^="spawn-"] .c-title').first().textContent(), zh ? '导入第 200 行开始报错，找人看看是怎' : 'Import fails from…');
+  await page.click('[data-act="compose"][data-to=""] >> nth=0');
+  await page.fill('#compose-input', zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一下' : 'Summarise what is still open for next week');
+  await page.press('#compose-input', 'Enter');
+  expect('new conversation', await page.locator('.side .c-row[data-id^="new-"] .c-title').first().textContent(), zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一...' : 'Summarise what is still…');
+  await ctx.close();
+}
+
 const only = process.env.DEMO_ONLY ? process.env.DEMO_ONLY.split(',') : null; // e.g. DEMO_ONLY=machineSession,stopIt
 const browser = await chromium.launch();
 try {
@@ -293,6 +313,7 @@ try {
     await run(teammates);
     await run(fiveInARow);
     await run(followsLast);
+    await run(titles);
   }
 } finally {
   await browser.close();

@@ -38,7 +38,7 @@ var F_ROTA = ['F1', 'F2', 'F3'];
          'log'  = a session on a server, its turn log grows an item every 1100 ms (tester);
          'turn' = no session row, the turn log in the session pane grows every 1100 ms (Alfred, release, docs, ops,
                   writer, the quote helper, agents the visitor creates).
-   ms: when the reply lands, 3500..9000 (5.2). card: the reply creates a card named after the first 20 characters.
+   ms: when the reply lands, 3500..9000 (5.2). card: the reply creates a card named after the first 20 characters (clip).
    spawn: another agent gets a new conversation of its own and runs `script` there (B: dev).
    go: one script per option button; a script with options leaves the conversation waiting on the visitor.
    rec: index of the option drawn as recommended. Only where an agent asks with a lean of its own (B-dev, arch-1);
@@ -82,7 +82,18 @@ var TERM_ECHO_MS = 600; /* typed straight into a running terminal: "> text" now,
 
 function last(a) { return a && a.length ? a[a.length - 1] : null; }
 function chars(s) { return Array.from(String(s || '').trim()); }
-function head(s, n) { var c = chars(s); return c.length > n ? c.slice(0, n).join('') : c.join(''); }
+/* A card title, conversation name or quote made from what the visitor typed: at most n characters. Latin text is cut
+   between words and marked with an ellipsis; text with CJK in the kept part is cut at n exactly, followed by cjkTail.
+   Used by vars() below and by ui.js for the name of a new conversation. */
+function clip(s, n, cjkTail) {
+  var c = chars(s);
+  if (c.length <= n) return c.join('');
+  var cut = c.slice(0, n).join('');
+  if (/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(cut)) return cut + (cjkTail || '');
+  /* the next character is part of the same word: drop the half word, unless it is the only one */
+  if (!/\s/.test(c[n])) cut = cut.replace(/\s+\S*$/, '');
+  return cut.replace(/[\s,;:.!?-]+$/, '') + '…';
+}
 
 /* ctx.kind: 'alfred' | 'agent' (ctx.agent = member id) | 'newAgent' | 'people' (no agent here: nobody answers);
    ctx.choice: the script an option button leads to, which wins over everything else.
@@ -118,7 +129,7 @@ function nextF(used) {
 
 /* the values a script's words may use: {text} {q20} {q40} {name} {amount} {cat} {left} */
 function vars(text, ctx) {
-  var S = ctx.S, t = String(text || '').trim(), v = { text: t, q20: head(t, 20), q40: head(t, 40), name: ctx.name || '' };
+  var S = ctx.S, t = String(text || '').trim(), v = { text: t, q20: clip(t, 20), q40: clip(t, 40), name: ctx.name || '' };
   var num = t.match(/\d+(?:\.\d+)?/), amount = num ? parseFloat(num[0]) : 0;
   var sym = /\$/.test(t) ? '$' : /[¥￥元块]/.test(t) ? '¥' : null;
   var cat = 'other';
@@ -188,7 +199,7 @@ function responder(row, members, me) {
   return agent || (others.length ? null : 'alfred');
 }
 
-var DemoEngine = { SCRIPTS: SCRIPTS, ROW_GO: ROW_GO, AGENTS: AGENTS, pickScript: pickScript, expand: expand, termEcho: termEcho, schedule: schedule, responder: responder, vars: vars };
+var DemoEngine = { SCRIPTS: SCRIPTS, ROW_GO: ROW_GO, AGENTS: AGENTS, pickScript: pickScript, expand: expand, termEcho: termEcho, schedule: schedule, responder: responder, vars: vars, clip: clip };
 root.DemoEngine = DemoEngine;
 if (typeof module === 'object' && module.exports) module.exports = DemoEngine;
 })(typeof window !== 'undefined' ? window : globalThis);

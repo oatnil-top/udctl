@@ -927,12 +927,12 @@ document.addEventListener('submit', function (e) {
     var ctx = S.chat.ctx ? S.chat.card : null, body = text + (ctx ? ' [[card:' + ctx + ']]' : '');
     if (S.chat.id) { var cr = curChatRow(); S.chat.ctx = false; send(cr, body); refocus('chat-input'); return; }
     var nid = 'new-' + Date.now(), nto = S.chat.to;
-    var nrow = R(nid, text.length > 24 ? text.slice(0, 24) + '...' : text, null, 'me', ['me', nto], 0, [ME, text], { shell: true, answering: nto, msgs: [[ME, body]], when: T.justNow });
+    var nrow = R(nid, E.clip(text, 24, '...'), null, 'me', ['me', nto], 0, [ME, text], { shell: true, answering: nto, msgs: [[ME, body]], when: T.justNow });
     ROWS.unshift(nrow); S.chat = { id: nid, to: null, ctx: false, card: S.chat.card }; draw(); refocus('chat-input'); startScript(nrow, nto, text); return;
   }
   if (f === 'reply') { send(ROWS.filter(function (r) { return r.id === S.conv; })[0], text); refocus('reply-input'); return; }
   var to = S.to || 'alfred', id = 'new-' + Date.now();
-  var row = R(id, text.length > 24 ? text.slice(0, 24) + '...' : text, null, 'me', S.to ? ['me', to] : ['me'], 0, [ME, text], { shell: true, direct: !S.to, answering: to, msgs: [[ME, (S.to ? '@' + MEMBERS[to].name + ' ' : '') + text]], when: T.justNow });
+  var row = R(id, E.clip(text, 24, '...'), null, 'me', S.to ? ['me', to] : ['me'], 0, [ME, text], { shell: true, direct: !S.to, answering: to, msgs: [[ME, (S.to ? '@' + MEMBERS[to].name + ' ' : '') + text]], when: T.justNow });
   ROWS.unshift(row); S.open['side:' + to] = true; S.open['peek:' + to] = true;
   var gk = S.mode === 'card' ? cardKey(row) : (S.to ? to : SOLO); S.open['side:' + gk] = true; S.open['peek:' + gk] = true;
   if (S.order.indexOf(gk) < 0) S.order.unshift(gk);

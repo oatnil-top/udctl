@@ -43,6 +43,48 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.202.0 (2026-12-08)
+
+**Sessions get a view of their own: a Sessions tab in the sidebar and an overview that shows which agent runs where and on which card. The web app gets tabs on wide windows, and desktop windows no longer keep growing in memory.** No database migration; upgrade the server together with or before the web app.
+
+### New Features
+
+- **Sessions in the sidebar:** a fourth sidebar view, Sessions, with the number of running sessions on its tab. Rows are named by their thread and show whether the session is working now or on standby; the folded rail shows the agents that have a session, with a green dot while working.
+- **Sessions page and overview:** the Workspace page is now called Sessions, with Overview / List / History at the top. The overview (768 px and wider) draws three columns: agents on the left, one frame per machine holding the sessions running on it (the server in a dashed frame, offline and idle machines as empty frames), and the cards on the right. Working links are moving green dashes, standby ones still grey dots. Hover a card, an agent or a machine to bring forward what it connects to, click an agent or a machine name to see only it, click a session to open its conversation, click a card to open the card. With the system's reduced-motion setting nothing moves, and working and standby stay apart by colour and line style.
+- **Tabs on the web:** windows 768 px and wider get the same tab strip as the desktop app. The tab list is kept per browser tab; the last tab cannot be closed, and Cmd/Ctrl-click still opens a browser tab.
+- **A new tab is the new-conversation page:** every new tab opens a page with your agent tiles (Alfred first), the message box, a Chat / Quick note switch, links to the overview pages and your recently opened cards. The first message always goes to the selected agent.
+
+### Improvements
+
+- **Memory:** desktop session windows no longer keep growing in memory while the main window saves its caches. The large task, board and thread caches moved from localStorage to IndexedDB and are not rewritten when nothing changed, and settings sync between windows without copying the caches into every window.
+- **Desktop tab strip:** back and forward sit at the far left, + follows the last tab, each tab shows an icon for what it holds, and the active tab scrolls into view.
+- **"Open" conversations:** the sidebar's open filter counts a thread that was active in the last 30 days, waits on you, or has a live session, instead of every thread never resolved.
+- **"Send to":** every pressed agent is mentioned on every reply, including one with no live session in the thread; an agent switched off stays off; typing a mention for someone else no longer drops the pressed agents.
+- **Pasted images:** an image pasted into a comment or reply box shows as a tile instead of raw markdown.
+- **Member rows:** clicking a member row opens it and its first conversation; the chevron alone folds and unfolds. A shared agent's tile says whose agent it is.
+- **Fixes for the two known issues of v0.201.0:** under "waiting on you" the groups open by default, and a long agent name no longer pushes a session row off screen.
+
+### Bug Fixes
+
+- **Server turns:** a turn that times out now ends its session and says why in the thread, instead of leaving the session running and the thread silent.
+- **Sessions count:** your own terminal session is no longer counted as an agent at work.
+- **New conversation:** an empty first message is not sent and opens no card.
+- **Conversation list:** after you answer a thread, clicking a member row opens the next waiting thread instead of the one you just answered; a thread resolved elsewhere leaves the list without reordering it.
+- **Session links:** a `?session=` link selects its session every time it is followed, not only on first load.
+
+### Known Issues
+
+- In the sessions overview, an agent that has only standby sessions can be missing its node in the left column when it is mixed with other agents.
+
+### Upgrade Notes
+
+- **No database migration runs in this release.** Back up your database before upgrading anyway, as with every release.
+- **API changes:** new `GET /api/v1/workspace/sessions/view` (your live sessions with their thread, card, agent, machine and whether they are working). The Sessions view and overview of this version's web app call it, so upgrade the server together with or before the web app. Existing endpoints keep their responses.
+- **Upgrade the server first, then the desktop app and the CLI.**
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.202.0`.
+
+---
+
 ## v0.201.0 (2026-12-07)
 
 **A redesigned sidebar for conversations, a new conversation page, and machines you can drain before an update.** Conversations now sit in the sidebar as a tree by member or by card, with pins and a "waiting on you" count; the conversation page shows its participants and sessions; and a machine can stop taking new sessions and wind down the running ones. It runs database migrations 00151 to 00154 on first start.

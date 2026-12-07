@@ -10,6 +10,7 @@
 //     (typing is simulated: keyboard.type, and CDP Input.imeSetComposition for the composition)
 //   7 Mia's conversation answering, or no line under the bubble
 //   8 a notice bar after five messages, an outside link, or wording saying the replies are prepared
+//   9 the newest message outside the list after a send or a reply, or a visitor who scrolled up being pulled down (1c630b3d)
 // Usage: [DEMO_ONLY=<check>,...] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
 // Not part of npm run test:demo (needs a browser and about two minutes); outside static/, never published.
 import http from 'node:http';
@@ -232,6 +233,50 @@ async function fiveInARow(browser, lang) {
   await ctx.close();
 }
 
+// 9: the list follows. Sizes are the homepage iframe at 1440x900 and on a 390 wide phone (home-hero.module.css .demoFrame)
+async function followsLast(browser, lang) {
+  const five = lang === 'zh'
+    ? ['导入第 200 行开始报错，找人看看', '提醒我周五前把报价单发出去', '现在进度怎么样了', '午饭花了 45 元', '你好']
+    : ['Import fails from row 200, get someone on it', 'Remind me to send the quote by Friday', 'Any progress on the export button?', 'I spent $45 on lunch', 'hello'];
+  for (const size of [{ width: 1440, height: 570 }, { width: 390, height: 560 }]) {
+    const where = `${lang} 9 ${size.width}`;
+    const { ctx, page } = await open(browser, lang);
+    await page.setViewportSize(size);
+    // pixels of the newest message outside the list's box, top and bottom
+    const hidden = () => page.evaluate(() => { const ms = document.querySelector('#main .col .msgs'), m = [...ms.querySelectorAll(':scope > .msg')].pop(), a = ms.getBoundingClientRect(), b = m.getBoundingClientRect(); return Math.round(Math.max(0, a.top - b.top) + Math.max(0, b.bottom - a.bottom)); });
+    const bad = [];
+    for (const [i, t] of five.entries()) {
+      const before = await replyCount(page);
+      await page.fill('#reply-input', t);
+      await page.press('#reply-input', 'Enter');
+      await page.waitForTimeout(400);
+      const sent = await hidden();
+      await page.waitForFunction((n) => document.querySelectorAll('#main .msgs [data-script]').length > n, before, { timeout: 12000 });
+      await page.waitForTimeout(500);
+      const got = await hidden();
+      if (sent > 1 || got > 1) bad.push(`#${i + 1} sent ${sent}px, reply ${got}px`);
+    }
+    if (bad.length) fail(where, `newest message outside the list: ${bad.join('; ')}`); else ok(where, 'five sends and replies, the newest message whole each time');
+    // a visitor who scrolled up stays there while the reply arrives; their next send goes to the bottom again
+    const top = () => page.evaluate(() => document.querySelector('#main .col .msgs').scrollTop);
+    const before = await replyCount(page);
+    await page.fill('#reply-input', five[2]);
+    await page.press('#reply-input', 'Enter');
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { document.querySelector('#main .col .msgs').scrollTop = 0; });
+    await page.waitForFunction((n) => document.querySelectorAll('#main .msgs [data-script]').length > n, before, { timeout: 12000 });
+    await page.waitForTimeout(500);
+    const stayed = await top();
+    if (stayed !== 0) fail(where, `scrolled to the top, pulled down to ${stayed} by the reply`); else ok(where, 'scrolled up: the reply did not move the list');
+    await page.fill('#reply-input', five[4]);
+    await page.press('#reply-input', 'Enter');
+    await page.waitForTimeout(400);
+    const again = await hidden();
+    if (again > 1) fail(where, `sent while scrolled up: own bubble ${again}px outside`); else ok(where, 'sending while scrolled up goes back to the bottom');
+    await ctx.close();
+  }
+}
+
 const only = process.env.DEMO_ONLY ? process.env.DEMO_ONLY.split(',') : null; // e.g. DEMO_ONLY=machineSession,stopIt
 const browser = await chromium.launch();
 try {
@@ -247,6 +292,7 @@ try {
     await run(typingThrough);
     await run(teammates);
     await run(fiveInARow);
+    await run(followsLast);
   }
 } finally {
   await browser.close();

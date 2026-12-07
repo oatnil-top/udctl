@@ -777,6 +777,7 @@ function send(row, text, choice) {
   row.last = [ME, text]; row.ago = 0; row.when = T.justNow;
   S.picked[row.id] = true;
   if (agent) row.answering = agent; else row.peopleNote = true;
+  if (shows(row)) S.msgTop = 1e9; /* your own send always goes to the bottom, wherever you had scrolled */
   draw(); /* the visitor's own action: the new bubble and the emptied box; nothing redraws the main area after this */
   if (agent) startScript(row, agent, text, choice);
 }
@@ -793,7 +794,7 @@ function startScript(row, who, text, choice) {
 function stopRow(row) {
   if (RUNS[row.id]) { RUNS[row.id].cancel(); delete RUNS[row.id]; }
   row.answering = null; (row.sessions || []).forEach(function (x) { x.run = false; });
-  patchHeader(row); patchSess(row); patchTail(row); rebuildPane(row); refreshSide();
+  followTail(row, function () { patchHeader(row); patchSess(row); patchTail(row); }); rebuildPane(row); refreshSide();
 }
 function shows(row) { return S.view === 'thread' && S.conv === row.id; }
 function liveStream(key, kind) {
@@ -804,7 +805,15 @@ function liveStream(key, kind) {
   st.script = true; return st;
 }
 /* one step of a running script (engine.js expand() lists the types): change the data, then patch only what shows it */
-function applyStep(row, st) {
+function applyStep(row, st) { followTail(row, function () { patchStep(row, st); }); }
+/* The list follows its end unless the visitor scrolled up. Read once, before any patch of the step: the session
+   block and the header change heights too, and asking after one of them would read as "scrolled up". */
+function followTail(row, patch) {
+  var ms = shows(row) && liveMsgs(), stick = ms && nearBottom(ms);
+  patch();
+  if (stick && ms.isConnected) ms.scrollTop = S.msgTop = ms.scrollHeight;
+}
+function patchStep(row, st) {
   var key = row.id + ':' + st.who, s;
   if (st.type === 'pend') {
     row.answering = st.who;
@@ -855,17 +864,14 @@ function patchSess(row) {
 }
 function patchTail(row) {
   var ms = shows(row) && liveMsgs(); if (!ms) return;
-  var stick = nearBottom(ms);
   [].forEach.call(ms.querySelectorAll(':scope > .pend, :scope > .opts, :scope > .pnote'), function (x) { x.remove(); });
   ms.insertAdjacentHTML('beforeend', tailHtml(row));
-  if (stick) ms.scrollTop = S.msgTop = ms.scrollHeight;
 }
 /* the newest message, inserted before the tail; it fades in unless the visitor asked for less motion (CSS) */
 function appendMsg(row) {
   var ms = shows(row) && liveMsgs(); if (!ms) return;
-  var stick = nearBottom(ms), html = msgHtml(row, threadMsgs(row).all.length - 1, true), tail = ms.querySelector(':scope > .pend, :scope > .opts, :scope > .pnote');
+  var html = msgHtml(row, threadMsgs(row).all.length - 1, true), tail = ms.querySelector(':scope > .pend, :scope > .opts, :scope > .pnote');
   if (tail) tail.insertAdjacentHTML('beforebegin', html); else ms.insertAdjacentHTML('beforeend', html);
-  if (stick) ms.scrollTop = S.msgTop = ms.scrollHeight;
 }
 /* the session pane holds an input only while a terminal runs; it is rebuilt only when nobody is typing in it */
 function rebuildPane(row) {

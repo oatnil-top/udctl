@@ -365,3 +365,10 @@ button.s-row[aria-current="true"]{color:var(--ink)}
   .m-btn .chev{opacity:1}
   .msgs .msg.mine .tm{opacity:1}
 }
+/* W2 replies (5.1, 5.3): a failed run reads red in the terminal; a reply fades in whole, never typed out */
+.term .err{color:#f2777a}
+.msg.arrive{animation:arrive .32s ease-out}
+@keyframes arrive{from{opacity:0;transform:translateY(4px)}}
+/* under the visitor's bubble in a conversation with teammates only: nobody answers there (5.3) */
+.pnote{align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-4px}
+@media (prefers-reduced-motion: reduce){.msg.arrive{animation:none}}

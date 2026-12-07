@@ -437,7 +437,7 @@ var moreTimer = null;
 function watchMore() {
   var e = document.querySelector('[data-moreg]'); if (!e || moreTimer || typeof IntersectionObserver === 'undefined') return;
   var io = new IntersectionObserver(function (en) { if (!en[0].isIntersecting || moreTimer) return; io.disconnect(); var hst = e.getAttribute('data-moreg');
-    moreTimer = setTimeout(function () { moreTimer = null; S.gpage[hst] = (S.gpage[hst] || 1) + 1; keepScroll(function () { draw(); }); }, 700); });
+    moreTimer = setTimeout(function () { moreTimer = null; S.gpage[hst] = (S.gpage[hst] || 1) + 1; keepScroll(function () { draw(S.view === 'all' ? undefined : 'side'); }); }, 700); });
   io.observe(e);
 }
 function draw(what) { drawNow(what); watchMore(); }
@@ -461,20 +461,26 @@ function defaultSess(row) { var ss = row.sessions || []; var run = ss.filter(fun
 function streamOf(key) {
   var st = STREAMS[key]; if (st && st.shown === undefined) st.shown = st.start || (st.lines || []).length; return st || null;
 }
+/* a terminal line in the data may wrap parts in <dim>, <ok>, <err> or <you> (what the visitor typed into it) */
+function lineHtml(l) { return esc(l).replace(/&lt;(dim|ok|err|you)&gt;/g, '<span class="$1">').replace(/&lt;\/(dim|ok|err|you)&gt;/g, '</span>'); }
 function termHtml(st, s) {
-  var h = st.lines.slice(0, st.shown).map(function (l) { return esc(l).replace(/&lt;(dim|ok)&gt;/g, '<span class="$1">').replace(/&lt;\/(dim|ok)&gt;/g, '</span>'); }).join('\n');
-  (s.typed || []).forEach(function (t) { h += '\n<span class="you">&gt; ' + esc(t) + '</span>'; });
+  var h = st.lines.slice(0, st.shown).map(lineHtml).join('\n');
   return h + (s.run ? '\n<span class="cur"></span>' : '');
 }
-/* the running session writes one more line every few seconds; nothing is skipped ahead */
+/* one more line at the end of the open terminal, if it is this session's: appended, never rewritten (5.5) */
+function termAppend(key, html) {
+  if (!(S.view === 'thread' && S.pane === 'stream' && S.sess === key)) return;
+  var el = document.getElementById('term'), s = sessOf(key); if (!el || !s) return;
+  var stick = el.scrollHeight - el.scrollTop - el.clientHeight < 30, cur = el.querySelector('.cur');
+  if (cur) { var pv = cur.previousSibling; if (pv && pv.nodeType === 3 && /\n$/.test(pv.nodeValue)) pv.nodeValue = pv.nodeValue.slice(0, -1); cur.remove(); }
+  el.insertAdjacentHTML('beforeend', (el.textContent ? '\n' : '') + html + (s.run ? '\n<span class="cur"></span>' : ''));
+  if (stick) el.scrollTop = el.scrollHeight;
+}
+/* the POC's idle sessions write one more line every few seconds; a session a script drives (st.script) is written by the script */
 var tickN = 0;
 function tickStream() {
   tickN += 1; if (tickN % 3) return;
-  Object.keys(STREAMS).forEach(function (k) { var st = STREAMS[k], s = sessOf(k); if (st.kind === 'term' && s && s.run) { streamOf(k); if (st.shown < st.lines.length) st.shown += 1; } });
-  var el = document.getElementById('term'); if (!el) return;
-  var st = streamOf(S.sess), s = sessOf(S.sess); if (!st || st.kind !== 'term') return;
-  var stick = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
-  el.innerHTML = termHtml(st, s); if (stick) el.scrollTop = el.scrollHeight;
+  Object.keys(STREAMS).forEach(function (k) { var st = STREAMS[k], s = sessOf(k); if (st.kind === 'term' && !st.script && s && s.run) { streamOf(k); if (st.shown < st.lines.length) { st.shown += 1; termAppend(k, lineHtml(st.lines[st.shown - 1])); } } });
 }
 function cardOf(title) { return CARDS[title] || { status: 'doing', due: '', tags: [], desc: T.defaultCardDesc, notes: [] }; }
 function suggestionFor(row) { return row.id === 'export' && !S.dismissed[row.id] && S.paneCard !== D.SUGGEST_CARD ? D.SUGGEST_CARD : null; }
@@ -488,8 +494,9 @@ function streamPane(row) {
     + '<button class="ic" data-act="paneFull" title="' + esc(S.full ? T.unexpand : T.expand) + '" aria-label="' + esc(S.full ? T.unexpand : T.expand) + '">' + svg(I2.max, 13) + '</button>'
     + '<button class="ic" data-act="paneClose" title="' + esc(T.close) + '" aria-label="' + esc(T.close) + '">' + svg(I2.x, 13) + '</button></div>';
   if (!s) {
-    var who = row.answering ? MEMBERS[row.answering].name : null;
-    return h + '<div class="log"><div><div class="lbl">' + esc(who ? T.thisTurn(who) : T.thisConv) + '</div><div class="think">' + esc(who ? T.turnPending : T.noSession) + '</div></div></div>';
+    /* no session: an agent answering from the server (Alfred and the others in engine.js mode 'turn') shows its turn here */
+    var tn = row.turn, who = tn ? MEMBERS[tn.who].name : row.answering ? MEMBERS[row.answering].name : null;
+    return h + '<div class="log"><div><div class="lbl">' + esc(who ? T.thisTurn(who) : T.thisConv) + '</div><div class="think">' + esc(who ? T.turnPending : T.noSession) + '</div></div>' + (tn ? tn.items.map(logItemHtml).join('') : '') + '</div>';
   }
   if (ss.length > 1) h += '<div class="tabs" role="tablist">' + ss.map(function (x) { var k = row.id + ':' + x.actor; return '<button class="tab" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (k === S.sess) + '"><span class="sdot' + (x.run ? ' run' : '') + '"></span>' + esc(MEMBERS[x.actor].name) + '</button>'; }).join('') + '</div>';
   h += '<div class="meta"><span style="color:var(--ink)">' + esc(MEMBERS[s.actor].name + ' · ' + s.name) + '</span><span>·</span><span>' + esc(s.where) + '</span><span>·</span><span' + (s.run ? ' data-tick="' + S.sess + '"' : '') + '>' + clock(s.sec) + '</span><span>·</span><span>' + esc(s.run ? T.running : T.ended) + '</span></div>';
@@ -498,14 +505,15 @@ function streamPane(row) {
     h += s.run ? '<form class="ctl" data-form="term"><input id="term-input" aria-label="' + esc(T.termAria) + '" autocomplete="off" placeholder="' + esc(T.termPh) + '"><button type="button" class="btn" data-act="stop">' + esc(T.stop) + '</button></form>'
       : '<div class="ctl mu" style="font-size:12px">' + esc(T.sessionEnded) + '</div>';
   } else if (st) {
-    h += '<div class="log">' + st.items.map(function (it) {
-      if (it[0] === 'think') return '<div><div class="lbl">' + esc(T.lblThink) + '</div><div class="think">' + esc(it[1]) + '</div></div>';
-      if (it[0] === 'tool') return '<details class="tool"><summary>' + svg(I.chev, 11) + '<span class="mono" style="color:var(--ink)">' + esc(it[1]) + '</span><span class="mu">' + esc(T.toolCalled) + '</span></summary><pre>' + esc(it[2]).replace(/\\n/g, '\n') + '</pre></details>';
-      if (it[0] === 'text') return '<div><div class="lbl">' + esc(T.lblAnswer) + '</div><div>' + esc(it[1]) + '</div></div>';
-      return '<div class="mu" style="font-size:11px">' + esc(it[1]) + '</div>';
-    }).join('') + '</div>';
+    h += '<div class="log">' + st.items.map(logItemHtml).join('') + '</div>';
   }
   return h;
+}
+function logItemHtml(it) {
+  if (it[0] === 'think') return '<div><div class="lbl">' + esc(T.lblThink) + '</div><div class="think">' + esc(it[1]) + '</div></div>';
+  if (it[0] === 'tool') return '<details class="tool"><summary>' + svg(I.chev, 11) + '<span class="mono" style="color:var(--ink)">' + esc(it[1]) + '</span><span class="mu">' + esc(T.toolCalled) + '</span></summary><pre>' + esc(it[2]).replace(/\\n/g, '\n') + '</pre></details>';
+  if (it[0] === 'text') return '<div><div class="lbl">' + esc(T.lblAnswer) + '</div><div>' + esc(it[1].replace(/\[\[card:(.+?)\]\]/g, '$1')) + '</div></div>';
+  return '<div class="mu" style="font-size:11px">' + esc(it[1]) + '</div>';
 }
 function cardPane(row) {
   var title = S.paneCard, c = cardOf(title), sug = suggestionFor(row);
@@ -517,42 +525,65 @@ function cardPane(row) {
   h += '<div class="cardbody"><h2>' + esc(title) + '</h2>' + cardProps(c) + '<p>' + esc(c.desc) + '</p>' + cardNotes(c);
   return h + '</div><div class="pane-ft"><span style="flex:1">' + esc(T.paneFoot) + '</span><button class="link" data-act="nyi">' + esc(T.fullPage) + '</button></div>';
 }
+/* The conversation page is drawn from these pieces so that a reply arriving can patch them one at a time
+   (patch* below) instead of redrawing the main area: the reply box, with what the visitor is typing, its
+   caret and an open IME candidate window, is never rebuilt while a script runs (design note 5.5). */
+function threadMsgs(row) { var base = row.msgs || [row.last]; return { base: base, all: base.concat(row.sent || []) }; }
+function headerHtml(row) {
+  var others = row.parts.filter(function (p) { return p !== ME; });
+  var cardT = row.day ? '' : row.card, ss = row.sessions || [];
+  var runN = ss.filter(function (x) { return x.run; }).length;
+  var hasAgent = others.some(function (p) { return MEMBERS[p].kind === 'agent'; });
+  return '<div class="hd">' + backBtn() + '<div style="min-width:0;flex:1"><h1 class="t">' + esc(row.title) + (S.pinned[row.id] ? ' <span class="mu" style="font-size:11px;font-weight:400">' + esc(T.pinnedTag) + '</span>' : '') + '</h1><div class="hd-sub">'
+    + participants(others, S.pane ? 3 : 6, 'md', row.id)
+    + (cardT ? '<button class="cardbtn" data-act="card" data-c="' + esc(cardT) + '" aria-pressed="' + (S.pane === 'card' && S.paneCard === cardT) + '" title="' + esc(T.openCardRight) + '">' + svg(I.card, 12) + '<span class="t">' + esc(cardT) + '</span></button>' : '')
+    + '</div></div>'
+    + (row.answering ? '<button class="hbtn" data-act="stop" title="' + esc(T.stopTip(MEMBERS[row.answering].name)) + '">' + esc(T.stop) + '</button>' : '')
+    + (hasAgent ? '<button class="hbtn' + (runN ? ' live-on' : '') + '" data-act="stream" aria-pressed="' + (S.pane === 'stream') + '" title="' + esc(runN ? ss.filter(function (x) { return x.run; }).map(function (x) { return MEMBERS[x.actor].name + ' · ' + x.name; }).join(T.semi) + T.clickToSee : T.seeSession) + '">' + (runN ? '<span class="live"></span>' : svg(I2.term, 14)) + esc(T.session) + (runN ? '<span class="runn">' + esc(T.runN(runN)) + '</span>' : ss.length ? '<span class="runn" style="color:var(--muted)">' + ss.length + '</span>' : '') + '</button>' : '')
+    + '<button class="ic" data-act="resolve" title="' + esc(row.status === 'open' ? T.resolve : T.reopen) + '" aria-label="' + esc(T.resolve) + '" style="' + (row.status !== 'open' ? 'color:var(--ink);background:var(--hover)' : '') + '">' + svg(I.check, 15) + '</button>'
+    + '<span style="position:relative;display:flex"><button class="ic" data-act="menu" aria-expanded="' + S.menu + '" title="' + esc(T.more) + '" aria-label="' + esc(T.more) + '">' + svg(I2.more, 15) + '</button>'
+    /* note 4.6: every menu entry the demo does not carry answers with the one-line notice instead of closing silently */
+    + (S.menu ? '<span class="menu"><button data-act="pin">' + esc(S.pinned[row.id] ? T.unpin : T.pin) + '</button>' + T.menu.map(function (grp) { return grp.map(function (x) { return '<button data-act="nyi">' + esc(x) + '</button>'; }).join(''); }).join('<hr>') + '<hr><button data-act="resolve">' + esc(T.resolveAll) + '</button></span>' : '')
+    + '</span></div>';
+}
+/* message i of the conversation; m = [who, text] or, for a reply a script wrote, [who, text, scriptName] */
+function msgHtml(row, i, arrive) {
+  var M = threadMsgs(row), msgs = M.all, base = M.base, m = msgs[i], mm = MEMBERS[m[0]], ss = row.sessions || [];
+  var today = daysBack(agoDate(row.ago)) === 0, isSent = i >= base.length;
+  /* earlier messages three minutes apart, the last one at the row's own time */
+  var tm = isSent ? T.justNow : (today ? hhmm(agoDate(row.ago + (base.length - 1 - i) * 3)) : '');
+  var cont = i > 0 && msgs[i - 1][0] === m[0] && !(i === 1 && ss.length);
+  var cls = 'msg' + (cont ? ' cont' : '') + (arrive ? ' arrive' : ''), sc = m[2] ? ' data-script="' + esc(m[2]) + '"' : '';
+  if (m[0] === ME) return '<div class="' + cls + ' mine"><span class="tm">' + esc(tm) + '</span><span class="body">' + bodyHtml(m[1]) + '</span></div>';
+  return '<div class="' + cls + '"' + sc + '><span class="gut">' + (cont ? '' : avatar(m[0], false)) + '</span><span class="mc">' + (cont ? '' : '<span class="who">' + esc(mm.name) + '<span class="tm">' + esc(tm) + '</span></span>') + '<span class="body">' + bodyHtml(m[1]) + '</span></span></div>';
+}
+function sessBlockHtml(row) {
+  var ss = row.sessions || [];
+  return ss.length ? '<div class="sess" aria-label="' + esc(T.sessionsHere) + '">' + ss.map(function (x) { var k = row.id + ':' + x.actor;
+    return '<button data-act="sess" data-id="' + row.id + '" data-s="' + x.actor + '"' + (S.pane === 'stream' && S.sess === k ? ' aria-current="true"' : '') + '>' + (x.run ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : svg(I.check, 12)) + '<span class="t">' + esc(T.openedSession(MEMBERS[x.actor].name, x.name)) + '</span><span class="where">' + esc(x.where) + '</span><span class="mono" style="margin-left:auto"' + (x.run ? ' data-tick="' + k + '"' : '') + '>' + clock(x.sec) + '</span><span class="mu" style="font-size:11px;flex-shrink:0">' + esc(T.view) + '</span></button>'; }).join('') + '</div>' : '';
+}
+/* the conversation's own suggestions before the visitor has said anything (5.4): only Alfred's "today" */
+function suggests(row) { return row.id === 'a-today' && !(row.sent || []).length ? L.S.suggest : null; }
+/* everything after the last message: answering line, option buttons, suggestions, the teammates-do-not-reply line */
+function tailHtml(row) {
+  var h = '';
+  if (row.answering) h += '<div class="pend">' + avatarSm(row.answering) + '<span class="live"></span><span>' + esc(T.answering(MEMBERS[row.answering].name)) + '</span><button class="link" data-act="stream">' + esc(T.view) + '</button><button class="link" data-act="stop">' + esc(T.stop) + '</button></div>';
+  if (row.choices && !S.picked[row.id]) h += '<div class="opts">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-i="' + i + '">' + esc(c[0]) + (c[1] ? '<span class="mu" style="font-size:11px">' + esc(T.recommended) + '</span>' : '') + '</button>'; }).join('') + '</div>';
+  var sg = suggests(row);
+  if (sg) h += '<div class="opts sugg">' + sg.map(function (x, i) { return '<button class="opt" data-act="suggest" data-i="' + i + '">' + esc(x) + '</button>'; }).join('') + '</div>';
+  if (row.peopleNote) h += '<div class="pnote">' + esc(L.S.peopleNote) + '</div>';
+  return h;
+}
 function threadView() {
   var row = curRow();
   var others = row.parts.filter(function (p) { return p !== ME; });
-  var base = row.msgs || [row.last], msgs = base.slice().concat(row.sent || []);
-  var asking = !!row.choices && !S.picked[row.id] && !(row.sent || []).length;
-  var cardT = row.day ? '' : row.card;
-  var ss = row.sessions || [];
-  var runN = ss.filter(function (x) { return x.run; }).length;
-  var hasAgent = others.some(function (p) { return MEMBERS[p].kind === 'agent'; });
-  var at = agoDate(row.ago), today = daysBack(at) === 0;
+  var msgs = threadMsgs(row).all;
   var h = '<div class="conv' + (S.pane ? ' has-pane' : '') + '">';
   if (!(S.pane && S.full)) {
-    h += '<div class="col"><div class="hd">' + backBtn() + '<div style="min-width:0;flex:1"><h1 class="t">' + esc(row.title) + (S.pinned[row.id] ? ' <span class="mu" style="font-size:11px;font-weight:400">' + esc(T.pinnedTag) + '</span>' : '') + '</h1><div class="hd-sub">'
-      + participants(others, S.pane ? 3 : 6, 'md', row.id)
-      + (cardT ? '<button class="cardbtn" data-act="card" data-c="' + esc(cardT) + '" aria-pressed="' + (S.pane === 'card' && S.paneCard === cardT) + '" title="' + esc(T.openCardRight) + '">' + svg(I.card, 12) + '<span class="t">' + esc(cardT) + '</span></button>' : '')
-      + '</div></div>'
-      + (row.answering ? '<button class="hbtn" data-act="stop" title="' + esc(T.stopTip(MEMBERS[row.answering].name)) + '">' + esc(T.stop) + '</button>' : '')
-      + (hasAgent ? '<button class="hbtn' + (runN ? ' live-on' : '') + '" data-act="stream" aria-pressed="' + (S.pane === 'stream') + '" title="' + esc(runN ? ss.filter(function (x) { return x.run; }).map(function (x) { return MEMBERS[x.actor].name + ' · ' + x.name; }).join(T.semi) + T.clickToSee : T.seeSession) + '">' + (runN ? '<span class="live"></span>' : svg(I2.term, 14)) + esc(T.session) + (runN ? '<span class="runn">' + esc(T.runN(runN)) + '</span>' : ss.length ? '<span class="runn" style="color:var(--muted)">' + ss.length + '</span>' : '') + '</button>' : '')
-      + '<button class="ic" data-act="resolve" title="' + esc(row.status === 'open' ? T.resolve : T.reopen) + '" aria-label="' + esc(T.resolve) + '" style="' + (row.status !== 'open' ? 'color:var(--ink);background:var(--hover)' : '') + '">' + svg(I.check, 15) + '</button>'
-      + '<span style="position:relative;display:flex"><button class="ic" data-act="menu" aria-expanded="' + S.menu + '" title="' + esc(T.more) + '" aria-label="' + esc(T.more) + '">' + svg(I2.more, 15) + '</button>'
-      /* note 4.6: every menu entry the demo does not carry answers with the one-line notice instead of closing silently */
-      + (S.menu ? '<span class="menu"><button data-act="pin">' + esc(S.pinned[row.id] ? T.unpin : T.pin) + '</button>' + T.menu.map(function (grp) { return grp.map(function (x) { return '<button data-act="nyi">' + esc(x) + '</button>'; }).join(''); }).join('<hr>') + '<hr><button data-act="resolve">' + esc(T.resolveAll) + '</button></span>' : '')
-      + '</span></div><div class="msgs">';
-    h += '<div class="day">' + esc(dayLabel(at)) + '</div>';
-    msgs.forEach(function (m, i) {
-      var mm = MEMBERS[m[0]], isSent = i >= base.length;
-      /* earlier messages three minutes apart, the last one at the row's own time */
-      var tm = isSent ? T.justNow : (today ? hhmm(agoDate(row.ago + (base.length - 1 - i) * 3)) : '');
-      var cont = i > 0 && msgs[i - 1][0] === m[0] && !(i === 1 && ss.length);
-      if (m[0] === ME) h += '<div class="msg mine' + (cont ? ' cont' : '') + '"><span class="tm">' + esc(tm) + '</span><span class="body">' + bodyHtml(m[1]) + '</span></div>';
-      else h += '<div class="msg' + (cont ? ' cont' : '') + '"><span class="gut">' + (cont ? '' : avatar(m[0], false)) + '</span><span class="mc">' + (cont ? '' : '<span class="who">' + esc(mm.name) + '<span class="tm">' + esc(tm) + '</span></span>') + '<span class="body">' + bodyHtml(m[1]) + '</span></span></div>';
-      if (i === 0 && ss.length) h += '<div class="sess" aria-label="' + esc(T.sessionsHere) + '">' + ss.map(function (x) { var k = row.id + ':' + x.actor;
-        return '<button data-act="sess" data-id="' + row.id + '" data-s="' + x.actor + '"' + (S.pane === 'stream' && S.sess === k ? ' aria-current="true"' : '') + '>' + (x.run ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : svg(I.check, 12)) + '<span class="t">' + esc(T.openedSession(MEMBERS[x.actor].name, x.name)) + '</span><span class="where">' + esc(x.where) + '</span><span class="mono" style="margin-left:auto"' + (x.run ? ' data-tick="' + k + '"' : '') + '>' + clock(x.sec) + '</span><span class="mu" style="font-size:11px;flex-shrink:0">' + esc(T.view) + '</span></button>'; }).join('') + '</div>';
-    });
-    if (row.answering) h += '<div class="pend">' + avatarSm(row.answering) + '<span class="live"></span><span>' + esc(T.answering(MEMBERS[row.answering].name)) + '</span><button class="link" data-act="stream">' + esc(T.view) + '</button><button class="link" data-act="stop">' + esc(T.stop) + '</button></div>';
-    if (asking) h += '<div class="opts">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-i="' + i + '">' + esc(c[0]) + (c[1] ? '<span class="mu" style="font-size:11px">' + esc(T.recommended) + '</span>' : '') + '</button>'; }).join('') + '</div>';
+    h += '<div class="col">' + headerHtml(row) + '<div class="msgs">';
+    h += '<div class="day">' + esc(dayLabel(agoDate(row.ago))) + '</div>';
+    msgs.forEach(function (m, i) { h += msgHtml(row, i); if (i === 0) h += sessBlockHtml(row); });
+    h += tailHtml(row);
     var agents = others.filter(function (p) { return MEMBERS[p].kind === 'agent'; });
     h += '</div><form class="reply" data-form="reply"><div class="box"><input id="reply-input" aria-label="' + esc(T.reply) + '" autocomplete="off" placeholder="' + esc(T.reply) + '" style="width:100%;box-sizing:border-box;height:42px;padding:0 12px">'
       + '<div class="box-ft">' + (agents.length ? '<span>' + esc(T.sendTo) + '</span>' + agents.map(function (p) { return '<button type="button" class="rcp" data-act="rcp" data-p="' + p + '" aria-pressed="' + !S.mute[row.id + ':' + p] + '" title="' + esc(T.rcpTip) + '">@' + esc(MEMBERS[p].name) + '</button>'; }).join('') : '<span>' + esc(T.noAgentHere) + '</span>')
@@ -583,8 +614,9 @@ function chatColumn() {
       else h += '<div class="msg' + (cont ? ' cont' : '') + '"><span class="gut">' + (cont ? '' : avatar(m[0], false)) + '</span><span class="mc">' + (cont ? '' : '<span class="who">' + esc(mm.name) + '</span>') + '<span class="body">' + bodyHtml(m[1]) + '</span></span></div>';
     });
     /* a question waiting on you can be answered here: the same option buttons as on the full page */
-    if (row.choices && !S.picked[row.id] && !(row.sent || []).length) h += '<div class="opts" style="padding-left:38px">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-id="' + row.id + '" data-i="' + i + '">' + esc(c[0]) + (c[1] ? '<span class="mu" style="font-size:11px">' + esc(T.recommended) + '</span>' : '') + '</button>'; }).join('') + '</div>';
+    if (row.choices && !S.picked[row.id]) h += '<div class="opts" style="padding-left:38px">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-id="' + row.id + '" data-i="' + i + '">' + esc(c[0]) + (c[1] ? '<span class="mu" style="font-size:11px">' + esc(T.recommended) + '</span>' : '') + '</button>'; }).join('') + '</div>';
     if (row.answering) h += '<div class="pend" style="padding-left:38px"><span class="live"></span><span>' + esc(T.answering(MEMBERS[row.answering].name)) + '</span></div>';
+    if (row.peopleNote) h += '<div class="pnote">' + esc(L.S.peopleNote) + '</div>';
     /* sessions are one line here; the session pane itself only opens in the main area */
     var ss = row.sessions || [];
     if (ss.length) { var rn = ss.filter(function (x) { return x.run; }), fs = rn[0] || ss[0];
@@ -696,7 +728,7 @@ function onClick(e) {
   else if (a === 'menu') { S.menu = !S.menu; draw('main'); }
   else if (a === 'pin') { S.pinned[S.conv] = !S.pinned[S.conv]; S.menu = false; draw('main'); }
   else if (a === 'resolve') { var rr = curRow(); rr.status = rr.status === 'open' ? 'resolved' : 'open'; S.menu = false; draw(); }
-  else if (a === 'stop') { var r2 = curRow(); r2.answering = null; (r2.sessions || []).forEach(function (x) { x.run = false; }); draw(); }
+  else if (a === 'stop') stopRow(curRow());
   else if (a === 'dismiss') { S.dismissed[S.conv] = true; draw('main'); }
   else if (a === 'mute') { var mk = el.getAttribute('data-k'); S.mute[mk] = !S.mute[mk]; e.stopPropagation(); draw('main'); }
   else if (a === 'rcp') { var k3 = S.conv + ':' + el.getAttribute('data-p'); S.mute[k3] = !S.mute[k3]; draw('main'); }
@@ -723,29 +755,162 @@ function onClick(e) {
     /* on the rail, choosing any of the three views also opens it beside the rail; a second click closes it */
     S.peek = S.rail && !(S.sv === nv && S.peek === nv) ? nv : false; S.sv = nv; draw('side'); }
   else if (a === 'pick') {
-    var pid = el.getAttribute('data-id') || S.conv, row = ROWS.filter(function (r) { return r.id === pid; })[0];
-    send(row, row.choices[+el.getAttribute('data-i')][0]);
+    /* an option leads to its own script: [label, recommended, script] from engine.js, or ROW_GO for the two conversations the data starts with */
+    var pid = el.getAttribute('data-id') || S.conv, row = ROWS.filter(function (r) { return r.id === pid; })[0], pi = +el.getAttribute('data-i'), ch = row.choices[pi];
+    send(row, ch[0], ch[2] || (E.ROW_GO[row.id] || [])[pi]);
   }
+  else if (a === 'suggest') { send(curRow(), L.S.suggest[+el.getAttribute('data-i')]); if (HOVER.matches) refocus('reply-input'); }
 }
-/* a sent message: your line appears and the agent engine.js picks is marked as answering.
-   What comes after (the replies) is engine.js's business, not this file's. */
-function send(row, text) {
+/* ---------- replies: engine.js decides what happens, this part puts it on the screen ---------- */
+var E = window.DemoEngine;
+var RUNS = {}, SPAWN = 0; /* RUNS: conversation id -> the script running in it (one at a time per conversation) */
+var HOVER = window.matchMedia('(hover:hover)');
+/* a sent message: your line appears, then whoever answers runs a script. Who answers is read before the
+   message clears "waiting on you", so the agent that asked is the one that answers. */
+function send(row, text, choice) {
+  var agent = E.responder(row, MEMBERS, ME);
   row.sent = (row.sent || []).concat([[ME, text]]); row.needBy = null;
   row.last = [ME, text]; row.ago = 0; row.when = T.justNow;
-  var agent = window.DemoEngine.responder(row, MEMBERS, ME);
-  if (agent) row.answering = agent;
-  S.picked[row.id] = true; draw();
+  S.picked[row.id] = true;
+  if (agent) row.answering = agent; else row.peopleNote = true;
+  draw(); /* the visitor's own action: the new bubble and the emptied box; nothing redraws the main area after this */
+  if (agent) startScript(row, agent, text, choice);
+}
+function startScript(row, who, text, choice) {
+  if (RUNS[row.id]) RUNS[row.id].cancel();
+  var m = MEMBERS[who];
+  var kind = who === 'alfred' ? 'alfred' : m.fresh ? 'newAgent' : 'agent';
+  var name = E.pickScript(L.lang, { kind: kind, agent: who, choice: choice }, text, row.used || []);
+  if (!name) return;
+  row.used = (row.used || []).concat([name]);
+  row.answering = who;
+  var run = RUNS[row.id] = E.schedule(E.expand(name, { S: L.S, text: text, who: who, name: m.name }), function (st) { applyStep(row, st); if (run.done && RUNS[row.id] === run) delete RUNS[row.id]; });
+}
+function stopRow(row) {
+  if (RUNS[row.id]) { RUNS[row.id].cancel(); delete RUNS[row.id]; }
+  row.answering = null; (row.sessions || []).forEach(function (x) { x.run = false; });
+  patchHeader(row); patchSess(row); patchTail(row); rebuildPane(row); refreshSide();
+}
+function shows(row) { return S.view === 'thread' && S.conv === row.id; }
+function liveStream(key, kind) {
+  var st = STREAMS[key];
+  if (!st || st.kind !== kind) st = STREAMS[key] = kind === 'term' ? { kind: 'term', lines: [], shown: 0 } : { kind: 'log', items: [] };
+  /* from here the script writes this terminal: the idle lines not shown yet are dropped, never shown out of order */
+  if (kind === 'term') { streamOf(key); st.lines = st.lines.slice(0, st.shown); }
+  st.script = true; return st;
+}
+/* one step of a running script (engine.js expand() lists the types): change the data, then patch only what shows it */
+function applyStep(row, st) {
+  var key = row.id + ':' + st.who, s;
+  if (st.type === 'pend') {
+    row.answering = st.who;
+    if (st.mode === 'turn') { row.turn = { who: st.who, items: [] }; if (paneOn(row) && !sessOf(S.sess)) rebuildPane(row); }
+    patchHeader(row); patchTail(row);
+  } else if (st.type === 'session.start') {
+    row.sessions = row.sessions || [];
+    s = row.sessions.filter(function (x) { return x.actor === st.who; })[0];
+    if (!s) row.sessions.push(s = { actor: st.who, where: st.where, run: true, sec: 0, name: row.title });
+    else { if (!s.run) s.sec = 0; s.run = true; }
+    liveStream(key, st.kind);
+    if (paneOn(row) && !sessOf(S.sess)) S.sess = key;
+    patchHeader(row); patchSess(row); rebuildPane(row);
+  } else if (st.type === 'term') {
+    var ts = liveStream(key, 'term'); ts.lines.push(st.line); ts.shown = ts.lines.length; termAppend(key, lineHtml(st.line)); return;
+  } else if (st.type === 'log') {
+    s = sessOf(key);
+    var items = s && s.run && STREAMS[key] && STREAMS[key].kind === 'log' ? STREAMS[key].items : (row.turn || (row.turn = { who: st.who, items: [] })).items;
+    items.push(st.item);
+    if (paneOn(row) && (S.sess === key || (!sessOf(S.sess) && items === row.turn.items))) { var lg = document.querySelector('#main .pane .log'); if (lg) { lg.insertAdjacentHTML('beforeend', logItemHtml(st.item)); lg.scrollTop = lg.scrollHeight; } }
+    return;
+  } else if (st.type === 'card.create') {
+    if (!CARDS[st.title]) CARDS[st.title] = { status: 'todo', due: '', tags: [], desc: st.desc, notes: [] }; return;
+  } else if (st.type === 'spawn') {
+    /* B: the agent gets a conversation of its own, under its name in the sidebar, and works there */
+    var nid = 'spawn-' + (++SPAWN);
+    var nrow = R(nid, st.title, st.title, 'me', ['me', st.who, 'alfred'], 0, ['alfred', st.first], { msgs: [['alfred', st.first]], when: T.justNow });
+    ROWS.unshift(nrow); startScript(nrow, st.who, st.text, st.script);
+  } else if (st.type === 'session.end') {
+    s = sessOf(key); if (s) s.run = false;
+    patchHeader(row); patchSess(row); rebuildPane(row);
+  } else if (st.type === 'reply') {
+    row.answering = null;
+    row.sent = (row.sent || []).concat([[st.who, st.text, st.script]]); row.last = [st.who, st.text]; row.ago = 0; row.when = T.justNow;
+    if (st.choices) { row.choices = st.choices.map(function (c) { return [c.label, c.rec, c.go]; }); S.picked[row.id] = false; row.needBy = st.who; }
+    patchHeader(row); patchTail(row); appendMsg(row);
+  }
+  refreshSide();
+}
+function paneOn(row) { return shows(row) && S.pane === 'stream'; }
+function liveMsgs() { return document.querySelector('#main .col .msgs'); }
+function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 60; }
+function patchHeader(row) { var hd = shows(row) && document.querySelector('#main .col > .hd'); if (hd) hd.outerHTML = headerHtml(row); }
+function patchSess(row) {
+  var ms = shows(row) && liveMsgs(); if (!ms) return;
+  var old = ms.querySelector(':scope > .sess'), html = sessBlockHtml(row);
+  if (old) old.outerHTML = html; else { var first = ms.querySelector(':scope > .msg'); if (first && html) first.insertAdjacentHTML('afterend', html); }
+}
+function patchTail(row) {
+  var ms = shows(row) && liveMsgs(); if (!ms) return;
+  var stick = nearBottom(ms);
+  [].forEach.call(ms.querySelectorAll(':scope > .pend, :scope > .opts, :scope > .pnote'), function (x) { x.remove(); });
+  ms.insertAdjacentHTML('beforeend', tailHtml(row));
+  if (stick) ms.scrollTop = S.msgTop = ms.scrollHeight;
+}
+/* the newest message, inserted before the tail; it fades in unless the visitor asked for less motion (CSS) */
+function appendMsg(row) {
+  var ms = shows(row) && liveMsgs(); if (!ms) return;
+  var stick = nearBottom(ms), html = msgHtml(row, threadMsgs(row).all.length - 1, true), tail = ms.querySelector(':scope > .pend, :scope > .opts, :scope > .pnote');
+  if (tail) tail.insertAdjacentHTML('beforebegin', html); else ms.insertAdjacentHTML('beforeend', html);
+  if (stick) ms.scrollTop = S.msgTop = ms.scrollHeight;
+}
+/* the session pane holds an input only while a terminal runs; it is rebuilt only when nobody is typing in it */
+function rebuildPane(row) {
+  var p = paneOn(row) && document.querySelector('#main .pane'); if (!p) return;
+  var a = document.activeElement;
+  if (a && p.contains(a) && a.tagName === 'INPUT') {
+    var meta = p.querySelector('.meta'), tmp = document.createElement('div'); tmp.innerHTML = streamPane(row);
+    var nm = tmp.querySelector('.meta'); if (meta && nm) meta.replaceWith(nm);
+    return;
+  }
+  p.innerHTML = streamPane(row);
+  var te = document.getElementById('term'); if (te) te.scrollTop = te.scrollHeight;
+}
+/* the sidebar is redrawn whole (it has no reply box); if the visitor is typing in one of its inputs
+   (side chat, search, folder filter) only the parts without an input are swapped */
+function refreshSide() {
+  var a = document.activeElement, side = document.getElementById('side');
+  if (!(a && side.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName))) { keepScroll(function () { draw('side'); }); return; }
+  var tmp = document.createElement('div'); tmp.innerHTML = sidebar();
+  ['.scroll', '.chatcol .msgs', '.rscroll'].forEach(function (q) {
+    var now = side.querySelectorAll(q), next = tmp.querySelectorAll(q);
+    if (now.length !== next.length) return;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i].contains(a)) continue;
+      var top = now[i].scrollTop; now[i].replaceWith(next[i]); next[i].scrollTop = q === '.chatcol .msgs' ? next[i].scrollHeight : top;
+    }
+  });
 }
 /* after a message goes out, the cursor goes back to the box it was typed in (note 4.8) */
 function refocus(id) { var el = document.getElementById(id); if (el) el.focus(); }
+/* Chinese and Japanese IMEs confirm a candidate with Enter. Chrome marks that keydown isComposing; Safari ends the
+   composition first and reports keyCode 229. Either way the form's implicit submit that may follow is not a send. */
+var imeEnterAt = 0;
+document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) imeEnterAt = Date.now(); }, true);
 document.addEventListener('submit', function (e) {
   e.preventDefault();
+  if (Date.now() - imeEnterAt < 100) return;
   var f = e.target.getAttribute('data-form'), input = e.target.querySelector('input'), text = input.value.trim();
   if (!text) return;
-  if (f === 'term') { var ss = sessOf(S.sess); if (ss) { ss.typed = (ss.typed || []).concat([text]); } draw('main'); refocus('term-input'); return; }
+  if (f === 'term') {
+    /* typed straight into a running terminal: echoed, then one fixed line (5.3); appended, the pane is not redrawn */
+    var tk = S.sess, ss = sessOf(tk); if (!ss || !ss.run) return;
+    input.value = '';
+    E.schedule(E.termEcho(text, L.S), function (st) { var ts = liveStream(tk, 'term'), ln = st.type === 'term.you' ? '<you>> ' + st.text + '</you>' : st.line; ts.lines.push(ln); ts.shown = ts.lines.length; termAppend(tk, lineHtml(ln)); });
+    return;
+  }
   if (f === 'newAgent') {
     var nm = (document.getElementById('na-name').value || '').trim() || text; if (!nm) return;
-    var nk = 'a' + Date.now(); MEMBERS[nk] = { name: nm, kind: 'agent', owner: ME, hue: 30 + Math.floor(Math.random() * 300) };
+    var nk = 'a' + Date.now(); MEMBERS[nk] = { name: nm, kind: 'agent', owner: ME, fresh: true, hue: 30 + Math.floor(Math.random() * 300) }; /* fresh: engine.js answers it with the new-agent script */
     S.newAgent = false; go('compose', { to: nk }); return;
   }
   if (f === 'chat') {
@@ -753,7 +918,7 @@ document.addEventListener('submit', function (e) {
     if (S.chat.id) { var cr = curChatRow(); S.chat.ctx = false; send(cr, body); refocus('chat-input'); return; }
     var nid = 'new-' + Date.now(), nto = S.chat.to;
     var nrow = R(nid, text.length > 24 ? text.slice(0, 24) + '...' : text, null, 'me', ['me', nto], 0, [ME, text], { shell: true, answering: nto, msgs: [[ME, body]], when: T.justNow });
-    ROWS.unshift(nrow); S.chat = { id: nid, to: null, ctx: false, card: S.chat.card }; draw(); refocus('chat-input'); return;
+    ROWS.unshift(nrow); S.chat = { id: nid, to: null, ctx: false, card: S.chat.card }; draw(); refocus('chat-input'); startScript(nrow, nto, text); return;
   }
   if (f === 'reply') { send(ROWS.filter(function (r) { return r.id === S.conv; })[0], text); refocus('reply-input'); return; }
   var to = S.to || 'alfred', id = 'new-' + Date.now();
@@ -761,7 +926,7 @@ document.addEventListener('submit', function (e) {
   ROWS.unshift(row); S.open['side:' + to] = true; S.open['peek:' + to] = true;
   var gk = S.mode === 'card' ? cardKey(row) : (S.to ? to : SOLO); S.open['side:' + gk] = true; S.open['peek:' + gk] = true;
   if (S.order.indexOf(gk) < 0) S.order.unshift(gk);
-  go('thread', { conv: id }); refocus('reply-input');
+  go('thread', { conv: id }); refocus('reply-input'); startScript(row, to, text);
 });
 /* ---------- finding things: one hint at a time, at the place it is about, gone once used or dismissed ---------- */
 /* note 7.3: at 760 and below there is no drag (touch) and no rail (single column), so those two hints never show */

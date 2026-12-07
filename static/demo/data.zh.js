@@ -96,6 +96,72 @@ var T = {
   shellCard: '没挂在卡上的对话', noCard: '没挂在卡上'
 };
 
+
+/* Words of the replies (design note 5.3, 5.4; engine.js holds the timing and what each script leaves behind).
+   process: terminal lines for a machine session, or turn-log items [think|tool|text, ...] for a server one.
+   {text} {q20} {q40} {name} {amount} {cat} {left} are filled in by engine.js. Every capability a line names
+   exists in the product: cards, handing work to an agent, a session on a machine, questions with options,
+   expenses and budgets, reminders. Never a word saying the replies are prepared (4.9). */
+var S = {
+  where: { mac: '你的 Mac', server: '服务器' },
+  suggest: ['提醒我周五前把报价单发出去', '导入第 200 行开始报错，找人看看', '现在都有谁在干活？'],
+  peopleNote: '演示里同事不会回，试试 @ 一位 agent',
+  termAck: '收到，接着做',
+  money: {
+    fmt: function (n, sym) { return (sym === '$' ? '$' : '¥') + n; },
+    cats: { dining: '餐饮', transport: '交通', subs: '订阅', other: '日常' },
+    left: function (n, sym) { return '这一项本月还剩 ' + S.money.fmt(n, sym); },
+    over: function (n, sym) { return '这一项本月已经超出 ' + S.money.fmt(n, sym); }
+  },
+  scripts: {
+    /* Alfred, A to F */
+    A: { process: [['think', '是一件要记住的事：建一张卡，把提醒挂在上面。'], ['tool', 'create_task', 'title: {q20}\nstatus: todo']], reply: '记下了，建了一张卡：[[card:{q20}]]。到时间我在这里提醒你。' },
+    B: { process: [['think', '是个报错，交给 dev 去查。'], ['tool', 'create_task', 'title: {q20}'], ['tool', 'assign_agent', 'agent: dev\nmachine: 你的 Mac']],
+      reply: '交给 dev 了，它在你的 Mac 上开工。有结果它会在自己那段对话里问你。', handoff: '@dev {text}' },
+    C: { process: [['think', '看一下此刻在跑的会话。'], ['tool', 'list_sessions', 'running: 3']],
+      reply: '现在有三件事在跑：dev 在修 [[card:导出按钮在窄屏上被遮住]]，dev 还在查 [[card:看板拖拽偶发丢卡]]，designer 在做 [[card:空状态统一]] 的勘察。' },
+    D: { process: [['think', '一笔支出：记到账上，归进本月预算。'], ['tool', 'create_expense', 'amount: {amount}\nbudget: {cat}']], reply: '记了一笔 {amount}，归在本月预算「{cat}」下，{left}。' },
+    E: { process: [['think', '打个招呼，说说能帮上什么。']], reply: '你好，我是 Alfred。我可以帮你记事、把活交给合适的 agent、看看大家都在忙什么。从下面挑一个试试？',
+      choices: ['提醒我明天交周报', '登录页报错了，找人看看', '现在谁在干活？'] },
+    F1: { process: [['think', '先记下来。']], reply: '记到今天的卡上了：「{q40}」' },
+    F2: { process: [['think', '不确定要不要派出去，问一句。']], reply: '好。要我把它交给哪位 agent，还是先放着？', choices: ['交给 dev', '先放着'] },
+    F3: { process: [['think', '找一张卡放进去。'], ['tool', 'create_task', 'title: {q20}']], reply: '收到。相关的东西我放在这张卡上了：[[card:{q20}]]' },
+    'F2-dev': { process: [['tool', 'assign_agent', 'agent: dev']], reply: '交给 dev 了，排在它手上那件事后面。' },
+    'F2-keep': { process: [['think', '先不派。']], reply: '好，先放着，在今天的卡上，想起来再说。' },
+    /* dev, in the conversation B opens for it */
+    'B-dev': { process: ['$ git pull --ff-only', 'Already up to date.', '<dim>读卡：{q40}</dim>', '先写一条能复现的测试', '$ npm run test -- repro', '<err> FAIL </err> repro.test.ts  1 failed', '<dim>能复现。同一个函数里旁边还有一处同样的写法</dim>'],
+      reply: '能复现了，要先修这一处还是连同旁边那个一起？', choices: ['先修这一处', '连同旁边那个一起'] },
+    'B-dev-one': { process: ['$ git switch -c fix/repro', '只改报出来的这一处', '$ npm run test -- repro', '<ok>1 passed</ok>', '$ git commit -m "fix: the reported case"'], reply: '这一处修好了，测试通过，改动在合并请求 415。旁边那处我记在卡上了。' },
+    'B-dev-both': { process: ['$ git switch -c fix/repro', '两处一起改', '$ npm run test', '<ok>214 passed</ok>', '$ git commit -m "fix: the reported case and its twin"', '已开合并请求 415'], reply: '两处都改了，214 条测试通过，改动在合并请求 415。' },
+    /* the agents, two scripts each */
+    'dev-1': { process: ['$ git pull --ff-only', 'Already up to date.', '<dim>按你说的改</dim>', '$ npm run test', '<ok>7 passed</ok>', '$ git commit -m "apply review notes"'], reply: '改好了，7 条测试通过，改动在合并请求 413。' },
+    'dev-2': { process: ['$ git log --oneline -3', 'b81c2d0 board: keep order on refresh', '4e09a7f export: button follows content', '<dim>最近三次提交都没碰这一块</dim>', '$ npm run lint', '<ok>no problems</ok>'], reply: '看过了，最近三次提交都没碰这一块。下一步查哪里我写在卡上了。' },
+    'tester-1': { process: [['think', '先在主干上跑一遍回归，再跑改过的分支。'], ['tool', 'run_tests', 'suite: regression\nbase: main\n38 cases, 38 passed'], ['tool', 'run_tests', 'suite: regression\nhead: fix branch\n38 cases, 38 passed'], ['tool', 'add_note', 'card: report attached']], reply: '回归跑完，38 条全过，报告挂在卡上了。' },
+    'tester-2': { process: [['think', '跑一遍冒烟测试，截图存档。'], ['tool', 'run_tests', 'suite: smoke\n12 cases, 12 passed']], reply: '冒烟测试 12 条全过，截图放在卡上了。' },
+    'arch-1': { process: ['$ ls design/', 'settings.fig  empty-states.fig', '<dim>读现有的两版草图</dim>', '两种做法：在列表里直接改，或者点开一个面板再改'], reply: '有两种做法：在列表里直接改，或者点开一个面板再改。你倾向哪个？', choices: ['在列表里直接改', '点开面板再改'] },
+    'arch-1-a': { process: ['<dim>按「在列表里直接改」出稿</dim>', '$ ls design/', 'settings.fig  empty-states.fig  inline-edit.fig'], reply: '好，按在列表里直接改出稿，草图放在卡上了。' },
+    'arch-1-b': { process: ['<dim>按「点开面板再改」出稿</dim>', '$ ls design/', 'settings.fig  empty-states.fig  panel-edit.fig'], reply: '好，按点开面板再改出稿，草图放在卡上了。' },
+    'arch-2': { process: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>逐页截图，按有没有下一步动作分三类</dim>', '写勘察 note'], reply: '勘察写完了：23 处空状态分三类，note 在卡上。' },
+    'rel-1': { process: [['think', '整理这一版合进来的改动。'], ['tool', 'list_merged', 'since: 2.3.0\n31 changes']], reply: '2.4.0 的发布说明写好了，在卡上，等你看过就发。' },
+    'rel-2': { process: [['think', '看三个平台的安装包。'], ['tool', 'check_builds', 'macOS, Windows, Linux: ready']], reply: '三个平台的安装包都打好了，你点头就发布。' },
+    'docs-1': { process: [['think', '看看哪一节缺了。'], ['tool', 'update_doc', 'page: 导入指南']], reply: '补好了一节，附三张截图，在卡上。' },
+    'docs-2': { process: [['tool', 'find_outdated', 'screenshots: 2']], reply: '两张过时的截图换掉了。' },
+    'infra-1': { process: [['think', '看一下昨晚的备份。'], ['tool', 'check_backup', 'last: 03:00, ok']], reply: '昨晚那份备份是完整的，试着恢复了一次，没问题。' },
+    'infra-2': { process: [['tool', 'disk_usage', 'used: 38%']], reply: '磁盘用了 38%，这个月不用扩。' },
+    'blog-1': { process: [['think', '按选题列个提纲再写。'], ['tool', 'add_note', 'outline: 5 sections']], reply: '初稿写好了，1800 字，在卡上。' },
+    'blog-2': { process: [['think', '想几个标题。']], reply: '列了三个标题备选，推荐第二个，在卡上。' },
+    'quote-1': { process: [['think', '按新的用量重算。'], ['tool', 'recalc_quote', 'tiers: 3']], reply: '按新的用量重算了一版，总价又低了 2%，在卡上。' },
+    'quote-2': { process: [['tool', 'compare_versions', 'v3 vs v4']], reply: '第三版和第四版的差别列成了一张表，在卡上。' },
+    /* what the options in the two conversations that start waiting lead to */
+    'export-flag': { process: ['$ git commit -m "export: behind the export-narrow flag"', '<ok>pushed</ok>'], reply: '好，先放在开关后面，开关名 export-narrow。' },
+    'export-all': { process: ['$ git merge fix/export-narrow', '<ok>merged</ok>'], reply: '好，直接给所有人，已经合进 main。' },
+    'settings-own': { process: ['<dim>通知单独一组，方案改成四组</dim>'], reply: '那就四组，通知单独一组，方案更新在卡上。' },
+    'settings-merge': { process: ['<dim>通知并进账户，方案改成三组</dim>'], reply: '那就三组，通知并进账户，方案更新在卡上。' },
+    /* an agent the visitor just created */
+    'new-hello': { process: [['think', '刚被建出来，还没有分工。']], reply: '我是刚建的 {name}。你还没告诉我负责什么，先说说看。' }
+  }
+};
+
 /* now: the moment the page opened; H: date helpers from ui.js; R: the row constructor */
 function data(now, H, R) {
   var dayT = function (back, rest) { return (back === 1 ? T.yesterday : T.date(H.inDays(-back))) + (rest ? ' · ' + rest : ''); };
@@ -159,7 +225,7 @@ function data(now, H, R) {
   var STREAMS = {
     'export:dev': { kind: 'term', lines: ['$ git status --short', ' M src/components/export/ExportBar.tsx', ' M src/components/export/export-bar.css', '<dim>读 ExportBar.tsx：底部栏是 position: fixed，按钮在它下面</dim>', '改成按钮随内容流动，底部栏只在滚动到底时出现', '$ npm run test -- export', ' PASS  src/components/export/__tests__/export-bar.test.tsx (7 tests)', '<ok>7 passed</ok>', '$ git commit -m "export: button follows content on narrow screens"', '[fix/export-narrow 3f2a91c] export: button follows content on narrow screens', '已开合并请求 412，等 tester 回归', '<dim>回归通过。在卡上问了要不要放在开关后面，等回复</dim>'], start: 12 },
     'export:tester': { kind: 'log', items: [['think', '先在没修的版本上跑第 7 条，确认它确实会挂，再跑修过的。'], ['tool', 'run_tests', 'suite: export-regression\nbase: main@a41c0de\n38 cases, 37 passed, 1 failed (case 7: button hidden under bottom bar at 360px)'], ['tool', 'run_tests', 'suite: export-regression\nhead: fix/export-narrow@3f2a91c\n38 cases, 38 passed'], ['text', '回归跑完，38 条用例全过；没修之前第 7 条必挂，修后通过。'], ['end', '正常结束，用时 2:41']] },
-    'drag:dev': { kind: 'term', lines: ['$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok', ' run 3/10  <ok>FAIL</ok> card c-118 missing after drop', ' run 4/10  ok', ' run 5/10  ok', ' run 6/10  ok', ' run 7/10  FAIL card c-204 missing after drop', ' run 8/10  ok', '<dim>两次都发生在拖动中途列表刷新的时候</dim>', '$ grep -n "refetch" src/pages/kanban/use-board.ts', '41:    refetch();  // on window focus', '<dim>怀疑：刷新回来的旧列表盖掉了还没落库的拖动</dim>', '加日志再跑十次确认', '$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok'], start: 9 },
+    'drag:dev': { kind: 'term', lines: ['$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok', ' run 3/10  <err>FAIL</err> card c-118 missing after drop', ' run 4/10  ok', ' run 5/10  ok', ' run 6/10  ok', ' run 7/10  <err>FAIL</err> card c-204 missing after drop', ' run 8/10  ok', '<dim>两次都发生在拖动中途列表刷新的时候</dim>', '$ grep -n "refetch" src/pages/kanban/use-board.ts', '41:    refetch();  // on window focus', '<dim>怀疑：刷新回来的旧列表盖掉了还没落库的拖动</dim>', '加日志再跑十次确认', '$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok'], start: 9 },
     'empty:arch': { kind: 'term', lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 处空状态，其中 9 处有插画，14 处只有一句话</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>4 张插画是两种画风：两张线稿，两张色块</dim>', '逐页截图，按「有没有下一步动作」分三类', '写勘察 note 中'], start: 5 }
   };
   var CARDS = {
@@ -194,5 +260,5 @@ function data(now, H, R) {
     ALFRED_CARD: 'Alfred · Telegram @you', SUGGEST_CARD: '导出回归用例'
   };
 }
-return { lang: 'zh', T: T, data: data };
+return { lang: 'zh', T: T, S: S, data: data };
 })();

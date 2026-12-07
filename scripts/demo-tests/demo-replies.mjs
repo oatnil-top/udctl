@@ -10,7 +10,7 @@
 //     (typing is simulated: keyboard.type, and CDP Input.imeSetComposition for the composition)
 //   7 Mia's conversation answering, or no line under the bubble
 //   8 a notice bar after five messages, an outside link, or wording saying the replies are prepared
-// Usage: node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
+// Usage: [DEMO_ONLY=<check>,...] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
 // Not part of npm run test:demo (needs a browser and about two minutes); outside static/, never published.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -94,15 +94,19 @@ async function alfredSix(browser, lang, sentences) {
 
 async function devHandoff(browser, lang, sentence) {
   const { ctx, page } = await open(browser, lang);
+  // dev starts with one conversation waiting on you (export, W1 data), so "about 9 s later" reads as the count going up by one
+  const waitN = () => page.evaluate(() => { const m = document.querySelector('.side [data-gid="dev"] .m-line').textContent.match(/(\d+) (条等你回|waiting on you)/); return m ? +m[1] : 0; });
+  const n0 = await waitN();
   const t0 = Date.now();
   await page.fill('#reply-input', sentence);
   await page.press('#reply-input', 'Enter');
   await page.waitForSelector('.side [data-gid="dev"]');
   await page.waitForFunction(() => /个在跑|running/.test(document.querySelector('.side [data-gid="dev"] .m-line').textContent), null, { timeout: 4000 });
   ok(`${lang} 2`, `dev row running ${Date.now() - t0} ms after the send`);
-  await page.waitForFunction(() => /等你回|waiting on you/.test(document.querySelector('.side [data-gid="dev"] .m-line').textContent), null, { timeout: 12000 });
+  await page.waitForFunction((n) => { const m = document.querySelector('.side [data-gid="dev"] .m-line').textContent.match(/(\d+) (条等你回|waiting on you)/); return m && +m[1] > n; }, n0, { timeout: 12000 });
   const at = Date.now() - t0;
-  if (at < 8000 || at > 10500) fail(`${lang} 2`, `"waiting on you" on dev after ${at} ms, want about 9000`); else ok(`${lang} 2`, `dev waiting on you after ${at} ms`);
+  const n1 = await waitN();
+  if (at < 8000 || at > 10500) fail(`${lang} 2`, `dev waiting count ${n0} -> ${n1} after ${at} ms, want about 9000`); else ok(`${lang} 2`, `dev waiting on you ${n0} -> ${n1} after ${at} ms`);
   if (shotDir) await page.screenshot({ path: path.join(shotDir, `w2-${lang}-dev-waiting.png`) });
   await page.click('.side [data-gid="dev"] .m-btn');
   await page.waitForSelector('.side .c-row[data-id^="spawn-"]', { timeout: 3000 });
@@ -123,9 +127,16 @@ async function machineSession(browser, lang) {
   await page.waitForSelector('.side .c-row[data-id="drag"]');
   await page.click('.side .c-row[data-id="drag"]');
   await page.click('#main .hbtn[data-act="stream"]');
-  await page.fill('#reply-input', lang === 'zh' ? '再跑一遍看看' : 'run it again please');
+  const said = lang === 'zh' ? '再跑一遍看看' : 'run it again please';
+  const firstMsg = () => page.evaluate(() => document.querySelector('#main .msgs > .msg .body').textContent);
+  const first0 = await firstMsg();
+  await page.fill('#reply-input', said);
   await page.press('#reply-input', 'Enter');
   await page.waitForTimeout(1500);
+  // a row whose data has no msgs list: sending must add one bubble and leave the thread's first message alone
+  const mine = await page.$$eval('#main .msgs > .msg.mine .body', (els, t) => els.filter((e) => e.textContent === t).length, said);
+  const first1 = await firstMsg();
+  if (mine !== 1 || first1 !== first0) fail(`${lang} 3`, `after one send: ${mine} bubbles of it, first message ${JSON.stringify(first0.slice(0, 30))} -> ${JSON.stringify(first1.slice(0, 30))}`); else ok(`${lang} 3`, 'one bubble per send, the first message kept');
   const a = await page.evaluate(() => ({ lines: document.getElementById('term').textContent.split('\n').length, tick: document.querySelector('#main .msgs > .sess [data-tick]').textContent }));
   await page.waitForTimeout(2500);
   const b = await page.evaluate(() => ({ lines: document.getElementById('term').textContent.split('\n').length, tick: document.querySelector('#main .msgs > .sess [data-tick]').textContent }));
@@ -221,19 +232,21 @@ async function fiveInARow(browser, lang) {
   await ctx.close();
 }
 
+const only = process.env.DEMO_ONLY ? process.env.DEMO_ONLY.split(',') : null; // e.g. DEMO_ONLY=machineSession,stopIt
 const browser = await chromium.launch();
 try {
   for (const [lang, six, bug] of [
     ['zh', ['提醒我周五前把报价单发出去', '导入第 200 行开始报错', '现在进度怎么样了', '午饭花了 45 元', '你好', '今天天气不错啊'], '导入第 200 行开始报错，找人看看'],
-    ['en', ['Remind me to send the quote by Friday', 'The import throws an error from row 200', 'Any progress on the export fix?', 'I spent $45 on lunch', 'hello', 'The weather is nice today'], 'Import fails from row 200, get someone on it'],
+    ['en', ['Remind me to send the quote by Friday', 'The import throws an error from row 200', 'Any progress on the export button?', 'I spent $45 on lunch', 'hello', 'The weather is nice today'], 'Import fails from row 200, get someone on it'],
   ]) {
-    await alfredSix(browser, lang, six);
-    await devHandoff(browser, lang, bug);
-    await machineSession(browser, lang);
-    await stopIt(browser, lang);
-    await typingThrough(browser, lang);
-    await teammates(browser, lang);
-    await fiveInARow(browser, lang);
+    const run = (f, ...a) => (!only || only.includes(f.name) ? f(browser, lang, ...a) : null);
+    await run(alfredSix, six);
+    await run(devHandoff, bug);
+    await run(machineSession);
+    await run(stopIt);
+    await run(typingThrough);
+    await run(teammates);
+    await run(fiveInARow);
   }
 } finally {
   await browser.close();

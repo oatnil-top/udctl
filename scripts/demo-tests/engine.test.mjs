@@ -153,6 +153,15 @@ test('E offers three options that lead to A, B and C', () => {
   expand('E', { S: LANGS.zh.S, text: 'hi', who: 'alfred' }).at(-1).choices.forEach((c) => assert.equal(pick(c.label), c.go, c.label));
 });
 
+test('"recommended" only where an agent asks with a lean (B-dev, arch-1); never on E or F2 (ruling 656da911 item 5)', () => {
+  const S = LANGS.zh.S;
+  const recs = (name) => expand(name, { S, text: 'x', who: 'dev', name: 'dev' }).filter((s) => s.type === 'reply')[0].choices.map((c) => c.rec);
+  assert.deepEqual(recs('B-dev'), [true, false]);
+  assert.deepEqual(recs('arch-1'), [true, false]);
+  assert.deepEqual(recs('E'), [false, false, false]);
+  assert.deepEqual(recs('F2'), [false, false]);
+});
+
 test('the three suggestions lead to A, B and C (5.4)', () => {
   for (const L of Object.values(LANGS)) assert.deepEqual(L.S.suggest.map((t) => pick(t)), ['A', 'B', 'C']);
 });

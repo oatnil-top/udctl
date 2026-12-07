@@ -40,8 +40,9 @@ var F_ROTA = ['F1', 'F2', 'F3'];
                   writer, the quote helper, agents the visitor creates).
    ms: when the reply lands, 3500..9000 (5.2). card: the reply creates a card named after the first 20 characters.
    spawn: another agent gets a new conversation of its own and runs `script` there (B: dev).
-   go: one script per option button, the option marked rec is the recommended one. A script with options
-   leaves the conversation waiting on the visitor. */
+   go: one script per option button; a script with options leaves the conversation waiting on the visitor.
+   rec: index of the option drawn as recommended. Only where an agent asks with a lean of its own (B-dev, arch-1);
+   E's three paths and F2's open question recommend nothing (design ruling 656da911 item 5). */
 var SCRIPTS = {
   A: { mode: 'turn', ms: 3600, card: true },
   B: { mode: 'turn', ms: 4200, card: true, spawn: { at: 1500, who: 'dev', script: 'B-dev' } },
@@ -53,14 +54,14 @@ var SCRIPTS = {
   F3: { mode: 'turn', ms: 3800, card: true },
   'F2-dev': { mode: 'turn', ms: 3500 },
   'F2-keep': { mode: 'turn', ms: 3500 },
-  'B-dev': { mode: 'term', ms: 7500, go: ['B-dev-one', 'B-dev-both'] },
+  'B-dev': { mode: 'term', ms: 7500, go: ['B-dev-one', 'B-dev-both'], rec: 0 },
   'B-dev-one': { mode: 'term', ms: 5200 },
   'B-dev-both': { mode: 'term', ms: 6000 },
   'dev-1': { mode: 'term', ms: 6400 },
   'dev-2': { mode: 'term', ms: 5600 },
   'tester-1': { mode: 'log', ms: 5800 },
   'tester-2': { mode: 'log', ms: 4800 },
-  'arch-1': { mode: 'term', ms: 5200, go: ['arch-1-a', 'arch-1-b'] },
+  'arch-1': { mode: 'term', ms: 5200, go: ['arch-1-a', 'arch-1-b'], rec: 0 },
   'arch-1-a': { mode: 'term', ms: 4200 },
   'arch-1-b': { mode: 'term', ms: 4200 },
   'arch-2': { mode: 'term', ms: 6000 },
@@ -155,7 +156,7 @@ function expand(name, ctx) {
   var reply = fill(words.reply, v);
   if (def.mode !== 'term') add(def.ms, { type: 'log', who: who, item: ['text', reply] });
   if (def.mode !== 'turn') add(def.ms, { type: 'session.end', who: who });
-  var choices = def.go ? (words.choices || []).map(function (c, i) { return { label: fill(c, v), go: def.go[i], rec: i === 0 }; }) : null;
+  var choices = def.go ? (words.choices || []).map(function (c, i) { return { label: fill(c, v), go: def.go[i], rec: i === def.rec }; }) : null;
   add(def.ms, { type: 'reply', who: who, text: reply, choices: choices, script: name });
   /* stable: steps at the same moment keep the order they were added in */
   return steps.map(function (s, i) { return [s, i]; }).sort(function (a, b) { return (a[0].at - b[0].at) || (a[1] - b[1]); }).map(function (x) { return x[0]; });

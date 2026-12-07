@@ -43,6 +43,9 @@ var D, ME = 'me', MEMBERS, ROWS, STREAMS, CARDS, TREE, PAGES, BLOCKS, S;
 function R(id, title, card, owner, parts, ago, last, extra) {
   var r = { id: id, title: title, card: card, cardOwner: owner, parts: parts, ago: ago, when: whenOf(ago), last: last, status: 'open' };
   for (var k in (extra || {})) r[k] = extra[k];
+  /* msgs is the thread as the data starts it; last is only the sidebar preview and changes on every send, so the
+     thread never derives from it (it used to: sending into such a row replaced its first message with yours) */
+  if (!r.msgs) r.msgs = [last];
   return r;
 }
 function initialState() {
@@ -528,7 +531,7 @@ function cardPane(row) {
 /* The conversation page is drawn from these pieces so that a reply arriving can patch them one at a time
    (patch* below) instead of redrawing the main area: the reply box, with what the visitor is typing, its
    caret and an open IME candidate window, is never rebuilt while a script runs (design note 5.5). */
-function threadMsgs(row) { var base = row.msgs || [row.last]; return { base: base, all: base.concat(row.sent || []) }; }
+function threadMsgs(row) { var base = row.msgs; return { base: base, all: base.concat(row.sent || []) }; }
 function headerHtml(row) {
   var others = row.parts.filter(function (p) { return p !== ME; });
   var cardT = row.day ? '' : row.card, ss = row.sessions || [];
@@ -607,7 +610,7 @@ function chatColumn() {
     + '<button class="ic" data-act="chatExpand" title="' + esc(T.openInMain) + '" aria-label="' + esc(T.openInMain) + '">' + svg(I2.max, 13) + '</button>'
     + '<button class="ic" data-act="chatClose" title="' + esc(T.collapseEsc) + '" aria-label="' + esc(T.collapse) + '">' + svg(I2.x, 13) + '</button></div><div class="msgs" style="padding:14px 14px">';
   if (row) {
-    var msgs = (row.msgs || [row.last]).slice().concat(row.sent || []);
+    var msgs = row.msgs.slice().concat(row.sent || []);
     msgs.forEach(function (m, i) {
       var mm = MEMBERS[m[0]], cont = i > 0 && msgs[i - 1][0] === m[0];
       if (m[0] === ME) h += '<div class="msg mine' + (cont ? ' cont' : '') + '" style="max-width:88%"><span class="body">' + bodyHtml(m[1]) + '</span></div>';

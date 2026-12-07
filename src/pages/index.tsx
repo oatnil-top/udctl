@@ -300,9 +300,15 @@ function FirstScreen() {
                   pushed the old hero below the fold; master 2026-09-28 wanted it
                   back on the first screen, so it rides this fine line (verbatim
                   from home4.hero.fine, which still carries it in ShowcaseSection).
-                  The date is verifiable — first ud-next-web commit is 2024-09-22. */}
+                  The date is verifiable — first ud-next-web commit is 2024-09-22.
+                  It was still here but read as gone (faint, tail of the platform
+                  list), so since 5b4c4abb it is its own brighter span. */}
               <p className={hero.fine}>
-                <Translate id="home5.hero.fine">Available for macOS, Windows, and Linux · Built since September 2024</Translate>
+                <Translate id="home5.hero.finePlatforms">Available for macOS, Windows, and Linux</Translate>
+                <span className={hero.fineSep}> · </span>
+                <span className={hero.fineSince}>
+                  <Translate id="home5.hero.fineSince">Built since September 2024</Translate>
+                </span>
               </p>
             </div>
           </div>

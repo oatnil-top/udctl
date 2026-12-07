@@ -163,6 +163,11 @@
   margin: 1.6cqw 0 0;
 }
 
+.fineSince {
+  color: var(--d-tilelabel);
+  white-space: nowrap;
+}
+
 .demoLink {
   text-align: right;
   font-size: 15px;
@@ -360,6 +365,14 @@
   .fine {
     font-size: 0.78rem;
     margin-top: 14px;
+  }
+  /* English wraps here anyway: give "since" the whole second line and drop the
+     dot. Chinese fits on one line and keeps it. */
+  :global(html[lang|='en']) .fineSep {
+    display: none;
+  }
+  :global(html[lang|='en']) .fineSince {
+    display: block;
   }
   /* 12px side gutters, against .body's 20px. */
   .demoFrame {

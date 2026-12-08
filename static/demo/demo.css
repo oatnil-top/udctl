@@ -462,3 +462,14 @@ button.ov-fh:hover{background:var(--hover)}
 .nt-dest{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;height:32px;padding:0 8px;border-radius:6px;color:var(--ink)}
 .nt-dest svg{color:var(--muted);flex-shrink:0}
 @media (max-width:760px){.nt-page{padding-top:18px}.nt-tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.nt-note textarea{font-size:16px}}
+/* the auto tour's fake pointer (card 4d34dcff, note 8dc0db37 6): fixed, never catches a click, above the tooltip */
+#tour-cur{position:fixed;left:0;top:0;z-index:70;pointer-events:none;transition-property:transform;transition-timing-function:cubic-bezier(.4,0,.2,1)}
+.tc-arrow{position:absolute;left:-1px;top:-1px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.tc-lbl{position:absolute;left:16px;top:22px;white-space:nowrap;padding:3px 8px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:11px;box-shadow:var(--shadow)}
+#tour-cur.flip .tc-lbl{left:auto;right:6px}
+.touch .tc-dot{position:absolute;left:-14px;top:-14px;width:28px;height:28px;box-sizing:border-box;border-radius:50%;background:rgba(128,128,128,.35);border:2px solid rgba(255,255,255,.75)}
+.touch .tc-lbl{left:-24px;top:20px}#tour-cur.touch.flip .tc-lbl{left:auto;right:-14px}
+.tc-rip{position:absolute;left:-16px;top:-16px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;border:2px solid var(--live);animation:tcrip .3s ease-out forwards}
+@keyframes tcrip{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
+/* reduced motion: the three animations the earlier rules missed (terminal caret, loading lines, tab flash), and no glide */
+@media (prefers-reduced-motion: reduce){.cur,.sk,.wtab.flash{animation:none}#tour-cur{transition:none}}

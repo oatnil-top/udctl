@@ -98,6 +98,8 @@ var T = {
   shellCard: 'Conversations not on a card', noCard: 'Not on a card',
   /* sessions (card 4bc39a0c): copied from the product v0.202.0, same sources as data.zh.js */
   vSess: 'Sessions', idle: 'standby', sessIdle: function (n) { return 'Sessions · ' + n + ' on standby'; },
+  /* the auto tour (card 4d34dcff, note 8dc0db37 6): the label beside the fake pointer, and the footer's text key */
+  tour: { label: 'Auto tour · click to take over', labelTouch: 'Auto tour · tap to take over', replay: 'Replay the tour', play: 'Play the tour' },
   sv: { overview: 'Overview', agentsWorking: function (n) { return pl(n, 'agent', 'agents') + ' at work'; }, running: 'Working', idle: 'Standby', ended: 'Ended sessions' },
   ov: {
     title: 'Sessions', views: ['Overview', 'List', 'History'],

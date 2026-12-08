@@ -97,6 +97,8 @@ var T = {
   /* sessions (card 4bc39a0c). Words copied from the product v0.202.0, never written here:
      sv = pages.json sessionsView, ov = common.json workspaceViewer.overview, nt = common.json conversations.newTab */
   vSess: '会话', idle: '待命', sessIdle: function (n) { return '会话 · ' + n + ' 个待命'; },
+  /* the auto tour (card 4d34dcff, note 8dc0db37 6): the label beside the fake pointer, and the footer's text key */
+  tour: { label: '自动演示 · 点一下自己试', labelTouch: '自动演示 · 点一下自己试', replay: '重播演示', play: '播放演示' },
   sv: { overview: '全景图', agentsWorking: function (n) { return n + ' 个 agent 在干活'; }, running: '在跑', idle: '待命', ended: '结束了的会话' },
   ov: {
     title: '会话', views: ['全景', '列表', '历史'],

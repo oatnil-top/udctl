@@ -8,9 +8,12 @@
 //   - a request for anything outside /demo/ (8), a console error or page error
 //   - a clickable button that does nothing: no data-act, not a submit, not disabled (4.6)
 //   - text saying the data is invented or the replies prepared (criterion 9, note 4.9)
-//   - 390 wide: not starting on Alfred's conversation, back button not returning to the list,
+//   - 390 wide: not starting on the sidebar's session list, back button not returning to the list,
 //     input font under 16px, expand arrow / plus hidden, long press not opening the pin menu (7.3)
-//   - "reset" not returning to the starting screen
+//   - "reset" not returning to the starting screen (the sessions overview in tab 2, card 4d34dcff)
+//   - the auto tour (embed=1, card 4d34dcff note 8dc0db37 9): not moving by itself within 12 s at 1440 and 390, moving
+//     focus off <body>, going on after a real click, no "replay" after it; with reduced motion moving by itself, no
+//     "play", or the play key not giving exactly one loop
 // Usage: node scripts/demo-tests/demo-check.mjs [demo-dir]   (default: static/demo; build/demo works too)
 // Outside static/, so it is never published. Screens it walks are listed in WALK below.
 import http from 'node:http';
@@ -62,10 +65,13 @@ async function openAll(page, sel, wait = 120) {
     await page.waitForTimeout(wait);
   }
 }
+// a click that finds nothing, or fails, does not stop the walk (later screens are still read) but is counted: the ok
+// line reports how many, and DEMO_CHECK_VERBOSE lists them, so "all screens ok" cannot hide skipped steps (card 4d34dcff)
+const missed = [];
 async function click(page, sel, opts = {}) {
   const el = page.locator(sel).first();
-  if (!(await el.count())) return false;
-  await el.click(opts).catch(() => {});
+  if (!(await el.count())) { missed.push(sel); return false; }
+  if (await el.click(opts).then(() => false, () => true)) missed.push(sel);
   await page.waitForTimeout(opts.wait ?? 120);
   return true;
 }
@@ -96,7 +102,7 @@ const WALK = [
   ['rail pages flyout', (p) => click(p, '.rviews [data-v="pages"]')],
   ['rail back to sidebar', async (p) => { await click(p, 'body', { position: { x: 1400, y: 880 } }); await click(p, '.rviews [data-v="conv"]'); await click(p, '[data-act="rail"]'); await click(p, '.vtab[data-v="conv"]'); }],
   ['side chat beside a page', async (p) => { await click(p, '.vsw [data-m="member"]'); await click(p, '.c-row[data-id="export"]'); }],
-  ['conversation: export', async (p) => { await click(p, '[data-act="chatClose"]'); await click(p, '.wtab-b[data-id="2"]'); }],
+  ['conversation: export', async (p) => { await click(p, '[data-act="chatClose"]'); await click(p, '.wtab-b[data-id="3"]'); }],
   ['session pane', (p) => click(p, '.hbtn[data-act="stream"]')],
   ['session pane: second tab', (p) => click(p, '.tab[data-act="tab"]:nth-child(2)')],
   ['session pane full', (p) => click(p, '[data-act="paneFull"]')],
@@ -146,9 +152,9 @@ async function walk(browser, lang, { clockAt } = {}) {
     for (const d of await deadButtons(page)) if (!seenDead.has(d)) { seenDead.add(d); fail(`${lang} ${name}`, `button with no action: ${d}`); }
   }
   if (page.isClosed()) { await ctx.close(); return; }
-  // reset returns to the starting screen: Alfred's "today" conversation open in the main area
+  // reset returns to the starting screen: the sessions overview, in tab 2, the sidebar on sessions
   await click(page, '[data-act="reset"]');
-  const atStart = await page.evaluate(() => !!document.querySelector('.c-row[data-id="a-today"][aria-current="page"]') && !!document.getElementById('reply-input'));
+  const atStart = await page.evaluate(() => !!document.querySelector('#main .ov-in') && !!document.querySelector('.wtab-b[data-id="2"][aria-selected="true"]') && !!document.querySelector('.vtab[data-v="sess"][aria-selected="true"]'));
   if (!atStart) fail(lang, 'reset did not return to the starting screen');
   await ctx.close();
 }
@@ -159,18 +165,29 @@ async function narrow(browser, lang) {
   page.on('pageerror', (e) => fail(`${lang} 390`, `page error: ${e.message}`));
   await page.goto(`${base}?lang=${lang}&theme=dark&embed=1`);
   await page.waitForSelector('#app > *', { state: 'attached' });
+  // starts on the sidebar's session list (card 4d34dcff note 8dc0db37 2: below 760 the product has no overview)
+  const s0 = await page.evaluate(() => ({
+    list: getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none' && !!document.querySelector('.vtab[data-v="sess"][aria-selected="true"]') && !!document.querySelector('.sv-row'),
+    tabs: !!document.querySelector('.wtab'),
+    focused: document.activeElement && document.activeElement.tagName,
+  }));
+  if (!s0.list) fail(`${lang} 390`, 'does not start on the session list');
+  if (s0.tabs) fail(`${lang} 390`, 'window tabs shown below 760');
+  if (s0.focused === 'INPUT' || s0.focused === 'TEXTAREA') fail(`${lang} 390`, 'embed=1 focused an input on load');
+  // into a conversation the way a visitor gets there: the chats view, a row (side chat column), its expand key.
+  // The first tap is a real one, so the auto tour (embed=1) stops here and cannot move the page under this check.
+  await page.tap('.vtab[data-v="conv"]');
+  await page.tap('.c-row[data-id="a-today"]');
+  await page.tap('[data-act="chatExpand"]');
+  await page.waitForTimeout(150);
   const s = await page.evaluate(() => ({
     reply: !!document.getElementById('reply-input') && getComputedStyle(document.querySelector('.main')).display !== 'none',
     back: getComputedStyle(document.querySelector('.back')).display !== 'none',
     font: parseFloat(getComputedStyle(document.getElementById('reply-input')).fontSize),
-    tabs: !!document.querySelector('.wtab'),
-    focused: document.activeElement && document.activeElement.tagName,
   }));
-  if (!s.reply) fail(`${lang} 390`, 'does not start on the conversation page');
+  if (!s.reply) fail(`${lang} 390`, 'a conversation did not open from the list');
   if (!s.back) fail(`${lang} 390`, 'no back button');
   if (s.font < 16) fail(`${lang} 390`, `reply input font ${s.font}px, needs 16`);
-  if (s.tabs) fail(`${lang} 390`, 'window tabs shown below 760');
-  if (s.focused === 'INPUT' || s.focused === 'TEXTAREA') fail(`${lang} 390`, 'embed=1 focused an input on load');
   await page.tap('.back');
   await page.waitForTimeout(150);
   const list = await page.evaluate(() => getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none');
@@ -195,6 +212,63 @@ async function narrow(browser, lang) {
   await ctx.close();
 }
 
+// the auto tour inside the homepage iframe (embed=1). screen() is a coarse signature of what shows, without clocks.
+const screen = (page) => page.evaluate(() => {
+  const vis = (q) => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; };
+  return [(document.querySelector('.wtab.on .t') || {}).textContent, vis('.main') && vis('.side') ? 'both' : vis('.main') ? 'main' : 'side',
+    (document.querySelector('.vtab-w.on .vl') || {}).textContent, !!document.querySelector('.ov-in'), !!document.querySelector('.pane'),
+    !!document.querySelector('.chatcol'), (document.querySelector('#main .hd .t, #main h1') || {}).textContent].join('|');
+});
+const tourKey = (page) => page.evaluate(() => { const b = document.querySelector('[data-act="tourPlay"]'); return b ? b.textContent : null; });
+async function tour(browser, lang, w, h) {
+  const where = `${lang} tour ${w}`, mobile = w <= 760;
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(mobile ? { hasTouch: true, isMobile: true } : {}) });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => fail(where, `page error: ${e.message}`));
+  await page.goto(`${base}?lang=${lang}&theme=dark&embed=1`);
+  await page.waitForSelector('#app > *', { state: 'attached' });
+  const start = await screen(page);
+  await page.waitForTimeout(12000);
+  const moved = await screen(page);
+  const st = await page.evaluate(() => ({ cur: !!document.getElementById('tour-cur'), active: document.activeElement && document.activeElement.tagName }));
+  if (moved === start) fail(where, `still on the starting screen after 12 s: ${start}`);
+  if (!st.cur) fail(where, 'no tour pointer while it runs');
+  if (st.active !== 'BODY') fail(where, `focus moved to ${st.active}`);
+  // a real click anywhere stops it for good: nothing changes in the next 8 s, the pointer is gone, "replay" is offered
+  if (mobile) await page.touchscreen.tap(w / 2, h - 200); else await page.mouse.click(w / 2, h - 160);
+  await page.waitForTimeout(300);
+  const after = await screen(page);
+  await page.waitForTimeout(8000);
+  if ((await screen(page)) !== after) fail(where, 'the screen still changed after a real click');
+  if (await page.locator('#tour-cur').count()) fail(where, 'the pointer is still there after a real click');
+  if (!/Replay|重播/.test((await tourKey(page)) || '')) fail(where, `no replay key after stopping: ${await tourKey(page)}`);
+  await ctx.close();
+}
+// reduced motion: never moves by itself; "play" gives one loop without a gliding pointer, then stops on the overview
+async function tourReduced(browser, lang) {
+  const where = `${lang} tour reduced`;
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => fail(where, `page error: ${e.message}`));
+  await page.goto(`${base}?lang=${lang}&theme=dark&embed=1`);
+  await page.waitForSelector('#app > *', { state: 'attached' });
+  const start = await screen(page);
+  await page.waitForTimeout(10000);
+  if ((await screen(page)) !== start) fail(where, 'moved by itself');
+  if (await page.locator('#tour-cur').count()) fail(where, 'a pointer without being asked');
+  if (!/Play the tour|播放演示/.test((await tourKey(page)) || '')) fail(where, `no play key: ${await tourKey(page)}`);
+  await page.click('[data-act="tourPlay"]');
+  await page.waitForTimeout(6000);
+  if ((await screen(page)) === start) fail(where, 'play did not start the tour');
+  await page.waitForTimeout(20000); // one loop without glides is 21.1 s from the press
+  const end = await screen(page);
+  await page.waitForTimeout(5000);
+  if ((await screen(page)) !== end) fail(where, 'went on after one loop');
+  if (!end.includes('|true|')) fail(where, `did not stop on the overview: ${end}`);
+  if (!/Replay|重播/.test((await tourKey(page)) || '')) fail(where, `no replay key after the loop: ${await tourKey(page)}`);
+  await ctx.close();
+}
+
 const browser = await chromium.launch();
 try {
   for (const lang of ['en', 'zh']) {
@@ -202,14 +276,19 @@ try {
     // a date far from December: nothing may still read as December
     await walk(browser, lang, { clockAt: new Date(2027, 2, 15, 11, 0) });
     await narrow(browser, lang).catch((e) => fail(`${lang} 390`, `stopped: ${e.message.split('\n')[0]}`));
+    if (!process.env.DEMO_CHECK_NO_TOUR) {
+      for (const [w, h] of [[1440, 900], [390, 844]]) await tour(browser, lang, w, h).catch((e) => fail(`${lang} tour ${w}`, `stopped: ${e.message.split('\n')[0]}`));
+      await tourReduced(browser, lang).catch((e) => fail(`${lang} tour reduced`, `stopped: ${e.message.split('\n')[0]}`));
+    }
   }
 } finally {
   await browser.close();
   server.close();
 }
 if (failures.length) {
-  console.error(`demo-check: ${failures.length} failure(s) in ${dir}`);
+  console.error(`demo-check: ${failures.length} failure(s) in ${dir}; ${missed.length} click(s) found nothing: ${missed.join(' | ')}`);
   for (const f of failures) console.error('  ' + f);
   process.exit(1);
 }
-console.log(`demo-check: ok (${dir}; en+zh, ${WALK.length} screens each, now and 2027-03-15, 390 wide)`);
+if (process.env.DEMO_CHECK_VERBOSE) console.log('missed clicks:', missed.join(' | '));
+console.log(`demo-check: ok (${missed.length} click(s) found nothing; ${dir}; en+zh, ${WALK.length} screens each, now and 2027-03-15, 390 wide${process.env.DEMO_CHECK_NO_TOUR ? '' : ', auto tour 1440/390/reduced'})`);

@@ -7,6 +7,8 @@
      data.zh.js    window.DEMO = { T: interface text, data(now, H): the fabricated workspace }  (Chinese)
      data.en.js    the same shape, the same stories rewritten in English (not a line-by-line translation)
      engine.js     what happens after a message is sent; W2 puts the replies there
+     sessions.js   the sidebar's session rows and the overview board, pure (card 4bc39a0c)
+     tour.js       the auto tour's step tables and state machine, pure (card 4d34dcff); executed near the end of this file
      ui.js         this file: state, drawing, events. Holds no user-facing text of its own: every
                    visible string comes from T, every row/card/member from D, so a stray Chinese line
                    in the English demo is a bug here (scripts/demo-tests/demo-check.mjs looks for it).
@@ -50,11 +52,13 @@ function R(id, title, card, owner, parts, ago, last, extra) {
   return r;
 }
 function initialState() {
-  return { gpage: {}, ldg: {}, note: 'closed', noteMax: false, noteText: '', hints: { pin: true, card: true, rail: true }, sideUsed: false, rowMenu: null, newAgent: false, pins: { member: ['alfred'], card: [] }, drag: null, mute: { 'export:tester': true }, tabs: [], tabId: 1, tabSeq: 4, idleOpen: false, ovOnly: null, ntMode: 'chat', flash: null, chat: null, sv: 'conv', page: D.START_PAGE, blk: { boards: true }, fold: {}, explorer: false, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, pinned: {}, dismissed: {}, mode: 'member', more: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
-    /* starting screen (note 4.4): sidebar on conversations by member, main area on Alfred's "today";
-       Alfred's row starts open so the open conversation is marked in the list */
+  return { gpage: {}, ldg: {}, note: 'closed', noteMax: false, noteText: '', hints: { pin: true, card: true, rail: true }, sideUsed: false, rowMenu: null, newAgent: false, pins: { member: ['alfred'], card: [] }, drag: null, mute: { 'export:tester': true }, tabs: [], tabId: 2, tabSeq: 4, idleOpen: false, ovOnly: null, ntMode: 'chat', flash: null, chat: null, sv: 'sess', page: D.PAGE_SESSIONS, blk: { boards: true }, fold: {}, explorer: false, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, pinned: {}, dismissed: {}, mode: 'member', more: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
+    /* starting screen (card 4d34dcff, note 8dc0db37 2): the sessions overview in tab 2, the sidebar on sessions; at 760
+       and below the same state shows only the sidebar's session list (the product has no overview there).
+       conv stays 'a-today' for "back to a conversation"; Alfred's row starts open so the auto tour's narrow table
+       finds "today" in the conversations view without scrolling */
     open: { 'side:alfred': true }, got: { 'side:alfred': true },
-    view: 'thread', conv: 'a-today', to: null, order: null, picked: {} };
+    view: 'home', conv: 'a-today', to: null, order: null, picked: {} };
 }
 function boot() {
   NOW = new Date();
@@ -369,7 +373,7 @@ function sidebar() {
     + viewBody(S.sv, 'side') + hintStrip() + machines()) + rowMenuHtml()
     + '<button class="acct hov" data-act="nyi">' + '<span class="av user" style="background:var(--hover);color:var(--ink);width:24px;height:24px;font-size:11px">' + esc(T.youShort) + '</span><span class="t" style="flex:1">demo@example.com</span>' + svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.300 21a1.900 1.900 0 0 0 3.400 0"/>', 14) + svg(IS.sliders, 14) + '</button>'
     /* note 4.7: the POC's footer line and its desktop/web toggle are gone; only "reset" stays, at the right end */
-    + '<div class="foot" style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><button class="lnk" style="font-size:11px;flex-shrink:0" data-act="reset">' + esc(T.reset) + '</button></div></div>' + floatPanel();
+    + '<div class="foot" style="display:flex;gap:8px;align-items:center;justify-content:flex-end">' + footHtml() + '</div></div>' + floatPanel();
 }
 /* ---------- the rest of today's sidebar, carried over as it is ---------- */
 var IS = { grid: '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', tree: '<path d="M4 5h6l2 2h8v4H4zM9 15h11v4H9zM6 11v6h3"/>', kanban: '<rect x="4" y="4" width="4" height="14" rx="1"/><rect x="10" y="4" width="4" height="9" rx="1"/><rect x="16" y="4" width="4" height="12" rx="1"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', bank: '<path d="M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>', folder: '<path d="M4 6h6l2 2h8v10H4z"/>', bot: '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/>', doc: '<path d="M6 4h9l4 4v12H6z"/><path d="M14 4v5h5"/>', file: '<path d="M6 4h9l4 4v12H6z"/>', pig: '<circle cx="12" cy="13" r="6"/><path d="M12 10v6M10 12h4"/>' };
@@ -621,8 +625,8 @@ function drawNow(what) {
   var app = document.getElementById('app');
   if (!app.firstChild) app.innerHTML = '<div id="side" style="display:contents"></div><div class="main" id="main"></div>';
   app.className = 'app' + (S.view !== 'home' ? ' show-main' : '');
-  /* starting tabs (note ebe93e71 6): today, the sessions page second, the export conversation, the settings card */
-  if (!S.tabs.length) S.tabs = [{ id: 1, st: snap() }, { id: 2, st: stFor('home', { page: D.PAGE_SESSIONS }) }, { id: 3, st: stFor('thread', { conv: 'export' }) }, { id: 4, st: stFor('home', { page: D.TAB3_PAGE }) }];
+  /* starting tabs (note ebe93e71 6): today, the sessions page second (selected, note 8dc0db37 2), the export conversation, the settings card */
+  if (!S.tabs.length) S.tabs = [{ id: 1, st: stFor('thread', { conv: 'a-today' }) }, { id: 2, st: stFor('home', { page: D.PAGE_SESSIONS }) }, { id: 3, st: stFor('thread', { conv: 'export' }) }, { id: 4, st: stFor('home', { page: D.TAB3_PAGE }) }];
   curTab().st = snap();
   /* one conversation in one place: the tab now shows the conversation the column holds, so the column closes */
   if (S.chat && S.view === 'thread' && S.conv === S.chat.id) { S.chat = null; what = undefined; }
@@ -864,7 +868,8 @@ function onClick(e) {
   }
   if (e.button === 1) return;
   if (a === 'nyi') { var inMenu = el.closest('.menu'); nyi(el); if (inMenu) { S.menu = false; draw('main'); } }
-  else if (a === 'reset') { boot(); document.getElementById('app').innerHTML = ''; draw(); }
+  else if (a === 'reset') resetDemo();
+  else if (a === 'tourPlay') tourPlay();
   else if (a === 'toConv') go('thread', { conv: S.conv || 'a-today', pane: null, full: false });
   else if (a === 'wtab') { S.tabId = +el.getAttribute('data-id'); load(curTab().st); S.peek = false; draw(); }
   else if (a === 'wclose') { var wid = +el.getAttribute('data-id'), wi = S.tabs.map(function (t) { return t.id; }).indexOf(wid); S.tabs.splice(wi, 1); if (wid === S.tabId) { var nx = S.tabs[wi] || S.tabs[wi - 1]; S.tabId = nx.id; load(nx.st); } draw(); }
@@ -950,7 +955,8 @@ function onClick(e) {
     var pid = el.getAttribute('data-id') || S.conv, row = ROWS.filter(function (r) { return r.id === pid; })[0], pi = +el.getAttribute('data-i'), ch = row.choices[pi];
     send(row, ch[0], ch[2] || (E.ROW_GO[row.id] || [])[pi]);
   }
-  else if (a === 'suggest') { send(curRow(), L.S.suggest[+el.getAttribute('data-i')]); if (HOVER.matches) refocus('reply-input'); }
+  /* only a visitor's own click puts the caret in the box: the auto tour clicks this too, and must never pull focus into the iframe */
+  else if (a === 'suggest') { send(curRow(), L.S.suggest[+el.getAttribute('data-i')]); if (HOVER.matches && e.isTrusted) refocus('reply-input'); }
 }
 /* ---------- replies: engine.js decides what happens, this part puts it on the screen ---------- */
 var E = window.DemoEngine;
@@ -1156,7 +1162,7 @@ var lp = null;
 document.addEventListener('pointerdown', function (e) {
   if (e.pointerType === 'mouse' || !(e.target.closest && e.target.closest('.side .m-row'))) return;
   var t = e.target, x = e.clientX, y = e.clientY;
-  lp = { x: x, y: y, timer: setTimeout(function () { lp = null; if (openRowMenu(t, x, y)) longPressed = Date.now(); }, 500) };
+  lp = { x: x, y: y, timer: setTimeout(function () { lp = null; if (openRowMenu(t, x, y)) { longPressed = Date.now(); tourUser(); } }, 500) };
 });
 function cancelLp(e) { if (!lp) return; if (e.type === 'pointermove' && Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) < 10) return; clearTimeout(lp.timer); lp = null; }
 ['pointerup', 'pointercancel', 'pointermove'].forEach(function (ev) { document.addEventListener(ev, cancelLp); });
@@ -1196,8 +1202,8 @@ document.addEventListener('mouseover', function (e) {
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.chat) { S.chat = null; draw('side'); } });
 /* in the new-tab quick note Enter is a new line; Cmd/Ctrl+Enter saves (product NewTabQuickNote) */
 document.addEventListener('keydown', function (e) { if (e.target.id === 'nt-note' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ntSave(); } });
-/* crossing 760 switches between desktop (tabs) and web (no tabs) drawing */
-if (NARROW.addEventListener) NARROW.addEventListener('change', function () { draw(); });
+/* crossing 760 switches between desktop (tabs) and web (no tabs) drawing; a running tour restarts on the other table */
+if (NARROW.addEventListener) NARROW.addEventListener('change', function () { if (tour.st.s === 'run') { resetDemo(); tourGo(); } else draw(); });
 /* the board's width follows the main area; the view tabs re-measure */
 var resizeTimer = null;
 window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { fitVtabs(); refreshOverview(); }, 120); });
@@ -1212,7 +1218,130 @@ setInterval(function () {
   });
   tickStream();
 }, 1000);
+/* ---------- the auto tour (card 4d34dcff, note 8dc0db37 5-8): tour.js decides what state, this part clicks ----------
+   Each step is a real click on the element a visitor would click (el.click(), so it goes through onClick); pointing is
+   a dispatched mouseover, which the overview's lighting delegate reads like a real one. Hard rules, because the demo is
+   a same-origin iframe in the homepage: never scrollIntoView (it scrolls the homepage too) and never focus() (the
+   homepage's keyboard scrolling would stop). A target clipped by its own scroll box is revealed by setting that box's
+   scrollTop/scrollLeft. Starts by itself only with embed=1 and no reduced motion; any real click, key, drag or menu
+   stops it for good (the footer's "replay" restarts it). Mouse moves, wheel and swipes do not count. */
+var TOUR = window.DemoTour;
+var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches; /* read once at load (note 8) */
+var TENV = { embed: EMBED, reduced: REDUCED };
+var tour = { st: TOUR.initial(), timers: [], misses: 0, hidden: false, out: false };
+var BOOTED = 0; /* when the page first booted: a reset adds the seconds since to every running clock, so none jumps back */
+function resetDemo() {
+  /* scripts still in flight (a reply due in two seconds) would land in the rebuilt data: cancel them first */
+  Object.keys(RUNS).forEach(function (k) { RUNS[k].cancel(); delete RUNS[k]; });
+  var age = BOOTED ? Math.round((Date.now() - BOOTED) / 1000) : 0;
+  boot();
+  ROWS.forEach(function (r) { (r.sessions || []).forEach(function (x) { if (x.run) x.sec += age; }); if (r.answering) r.turnSec = (r.turnSec || 0) + age; });
+  document.getElementById('app').innerHTML = ''; draw();
+}
+function footHtml() {
+  var s = tour.st.s, lbl = s === 'stop' ? T.tour.replay : s === 'idle' && REDUCED ? T.tour.play : null;
+  return (lbl ? '<button class="lnk" style="font-size:11px;flex-shrink:0" data-act="tourPlay">' + esc(lbl) + '</button>' : '')
+    + '<button class="lnk" style="font-size:11px;flex-shrink:0" data-act="reset">' + esc(T.reset) + '</button>';
+}
+function tourFoot() { var f = document.querySelector('.side .foot'); if (f) f.innerHTML = footHtml(); }
+function tourLater(ms, fn) { tour.timers.push(setTimeout(fn, ms)); }
+function tourClear() { tour.timers.forEach(clearTimeout); tour.timers = []; }
+function tourSet(ev) { tour.st = TOUR.next(tour.st, ev, TENV); }
+function tourInit() {
+  BOOTED = Date.now();
+  var onUser = function (e) {
+    if (!e.isTrusted || (tour.st.s !== 'run' && tour.st.s !== 'pause')) return;
+    if (e.target.closest && e.target.closest('[data-act="tourPlay"]')) return;
+    tourUser();
+  };
+  ['click', 'auxclick', 'keydown', 'dragstart', 'contextmenu'].forEach(function (t) { document.addEventListener(t, onUser, true); });
+  document.addEventListener('visibilitychange', function () { tour.hidden = document.hidden; tourSeen(); });
+  /* inside an iframe the implicit root is the top-level viewport: under 40% of the demo on screen counts as not seen */
+  if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(function (en) { var x = en[en.length - 1]; tour.out = !(x.isIntersecting && x.intersectionRatio >= 0.4); tourSeen(); }, { threshold: [0, 0.4] }).observe(document.getElementById('app'));
+  tourSet('start'); tourFoot();
+  if (tour.st.s === 'run') tourStep();
+}
+function tourSeen() {
+  var vis = !tour.hidden && !tour.out;
+  if (!vis && tour.st.s === 'run') { tourSet('hide'); tourClear(); tourCursor(null); }
+  else if (vis && tour.st.s === 'pause') { tourSet('show'); tourStep(); } /* again from the start of the step it was on */
+}
+function tourUser() { tourSet('user'); tourClear(); tourCursor(null); tourFoot(); }
+function tourPlay() { tourClear(); tourCursor(null); tourSet('play'); resetDemo(); tourStep(); }
+/* crossing 760 while running: the caller has reset; go round the other table from its first step */
+function tourGo() { tourClear(); tourCursor(null); tour.misses = 0; tour.st = { s: 'run', step: 0, loop: tour.st.loop, once: tour.st.once }; tourStep(); }
+function tourStep() {
+  tourClear();
+  var s = (isWeb() ? TOUR.NARROW : TOUR.WIDE)[tour.st.step];
+  if (!s) { tourLoopEnd(); return; }
+  var lead = tour.st.step ? 0 : REDUCED ? 500 : tour.st.loop ? TOUR.LEAD_NEXT : TOUR.LEAD_FIRST, move = REDUCED ? 0 : s.move;
+  tourLater(lead, function () {
+    var el = tourFind(s.sel);
+    /* not there or not on screen: skip the step; two skips in a row end the loop early (the run went off script) */
+    if (!el) { tour.misses += 1; if (tour.misses >= 2) tourLoopEnd(); else tourNext(); return; }
+    tour.misses = 0;
+    tourCursor(el, move);
+    tourLater(move, function () {
+      if (!el.isConnected) el = tourFind(s.sel) || el;
+      el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, view: window }));
+      if (s.hold == null) { tourLater(s.stay, tourNext); return; }
+      tourLater(s.hold, function () {
+        var t = el.isConnected ? el : tourFind(s.sel);
+        if (t) { tourRipple(); t.click(); }
+        tourLater(s.stay, tourNext);
+      });
+    });
+  });
+}
+function tourNext() { tourSet('next'); tourStep(); }
+function tourLoopEnd() {
+  tourClear(); tour.misses = 0; tourSet('loop');
+  /* the one loop the play button gave under reduced motion: it stays where it ended, no reset */
+  if (tour.st.s !== 'run') { tourCursor(null); tourFoot(); return; }
+  resetDemo(); tourStep();
+}
+/* the first visible match (several .back exist, only one is shown), revealed inside its own scroll boxes, on screen */
+function tourFind(sel) {
+  var el = [].filter.call(document.querySelectorAll(sel), function (x) { return x.getClientRects().length; })[0];
+  if (!el) return null;
+  tourReveal(el);
+  var r = el.getBoundingClientRect();
+  return r.width && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth ? el : null;
+}
+function tourReveal(el) {
+  for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    var cs = getComputedStyle(p), r = el.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    if (/auto|scroll/.test(cs.overflowY) && p.scrollHeight > p.clientHeight) {
+      if (r.top < pr.top) p.scrollTop -= pr.top - r.top + 8; else if (r.bottom > pr.bottom) p.scrollTop += r.bottom - pr.bottom + 8;
+    }
+    if (/auto|scroll/.test(cs.overflowX) && p.scrollWidth > p.clientWidth) {
+      if (r.left < pr.left) p.scrollLeft -= pr.left - r.left + 8; else if (r.right > pr.right) p.scrollLeft += r.right - pr.right + 8;
+    }
+  }
+}
+/* the fake pointer: an arrow above 760, a translucent fingertip below; its label says who is clicking (note 6) */
+function tourCursor(el, move) {
+  var c = document.getElementById('tour-cur');
+  if (!el) { if (c) c.remove(); return; }
+  var r = el.getBoundingClientRect(), x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2), web = isWeb();
+  if (!c) {
+    c = document.createElement('div'); c.id = 'tour-cur'; c.setAttribute('aria-hidden', 'true'); c.className = web ? 'touch' : '';
+    c.innerHTML = (web ? '<span class="tc-dot"></span>' : '<svg class="tc-arrow" width="18" height="22" viewBox="0 0 18 22"><path d="M1 1l15 12h-7l4 8-3 1.5-4-8L1 19z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>')
+      + '<span class="tc-lbl">' + esc(web ? T.tour.labelTouch : T.tour.label) + '</span>';
+    document.body.appendChild(c);
+    /* it appears a little below and right of the first target, then glides in */
+    c.style.transform = 'translate(' + (x + 60) + 'px,' + (y + 70) + 'px)'; void c.offsetWidth;
+  }
+  c.style.transitionDuration = move + 'ms';
+  c.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  c.classList.toggle('flip', x > window.innerWidth - 230);
+}
+function tourRipple() {
+  var c = document.getElementById('tour-cur'); if (!c || REDUCED) return;
+  var rp = document.createElement('span'); rp.className = 'tc-rip'; c.appendChild(rp);
+  setTimeout(function () { rp.remove(); }, 300);
+}
 /* app.html inserts the scripts from <head>, so the body may not be parsed yet */
-function start() { boot(); document.title = T.docTitle; draw(); }
+function start() { boot(); document.title = T.docTitle; draw(); tourInit(); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

@@ -53,6 +53,10 @@ async function open(browser, lang, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error') fail(lang, `console error: ${m.text()}`); });
   page.on('request', (r) => { const u = new URL(r.url()); if (!u.pathname.startsWith('/demo/')) fail(lang, `request outside /demo/: ${r.url()}`); });
   await page.goto(`${base}?lang=${lang}&theme=dark`);
+  // the demo starts on the sessions overview with the sidebar on sessions (card 4d34dcff); these checks start where the
+  // demo used to: the sidebar on chats, tab 1 = Alfred's "today"
+  await page.click('.vtab[data-v="conv"]');
+  await page.click('.wtab-b[data-id="1"]');
   await page.waitForSelector('#reply-input');
   // every reply node: the text it had the first moment it was in the page, to compare with its final text (3: not typed out)
   await page.evaluate(() => {

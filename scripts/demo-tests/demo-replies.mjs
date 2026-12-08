@@ -12,6 +12,8 @@
 //   8 a notice bar after five messages, an outside link, or wording saying the replies are prepared
 //   9 the newest message outside the list after a send or a reply, or a visitor who scrolled up being pulled down (1c630b3d)
 //   10 a card title or conversation name cut inside an English word or cut without an ellipsis; Chinese cut as before (c10ff898)
+//   11 the overview not following a run: dev's spawned session not appearing as a block and leaving again, or the sidebar's
+//      sessions count not equal to the working blocks on the board while it changes (card 4bc39a0c)
 // Usage: [DEMO_ONLY=<check>,...] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
 // Not part of npm run test:demo (needs a browser and about two minutes); outside static/, never published.
 import http from 'node:http';
@@ -290,10 +292,35 @@ async function titles(browser, lang) {
   await sendAndWait(page, zh ? '导入第 200 行开始报错，找人看看是怎么回事儿' : 'Import fails from row 200, get someone on it', `${lang} 10`);
   await page.click('.side [data-gid="dev"] .m-btn');
   expect('spawned conversation', await page.locator('.side .c-row[data-id^="spawn-"] .c-title').first().textContent(), zh ? '导入第 200 行开始报错，找人看看是怎' : 'Import fails from…');
-  await page.click('[data-act="compose"][data-to=""] >> nth=0');
+  await page.click('[data-act="wnew"]'); // card 4bc39a0c: the tab strip's plus is the way to a new conversation
   await page.fill('#compose-input', zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一下' : 'Summarise what is still open for next week');
   await page.press('#compose-input', 'Enter');
   expect('new conversation', await page.locator('.side .c-row[data-id^="new-"] .c-title').first().textContent(), zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一...' : 'Summarise what is still…');
+  await ctx.close();
+}
+
+// 11: send the error sentence in "today", watch the overview tab: dev's new session comes and goes, the tab count follows
+async function overviewFollows(browser, lang, sentence) {
+  const where = `${lang} 11`;
+  const { ctx, page } = await open(browser, lang);
+  await page.fill('#reply-input', sentence);
+  await page.press('#reply-input', 'Enter');
+  await page.click('.wtab-b[data-id="2"]');
+  const read = () => page.evaluate(() => ({
+    spawn: document.querySelectorAll('.ov-block[data-id^="spawn-"]').length,
+    on: document.querySelectorAll('.ov-block.on').length,
+    badge: +((document.querySelector('.vtab[data-v="sess"] .vlive') || {}).textContent || 0),
+  }));
+  await page.waitForSelector('.ov-block[data-id^="spawn-"]', { timeout: 5000 }).catch(() => {});
+  const a = await read();
+  if (!a.spawn) fail(where, "dev's session never appeared on the overview");
+  else if (a.badge !== a.on) fail(where, `with dev working: tab count ${a.badge}, working blocks ${a.on}`);
+  else ok(where, `dev's session on the board; tab count ${a.badge} = working blocks`);
+  await page.waitForFunction(() => !document.querySelector('.ov-block[data-id^="spawn-"].on'), null, { timeout: 12000 }).catch(() => {});
+  const b = await read();
+  if (b.spawn && (await page.locator('.ov-block[data-id^="spawn-"].on').count())) fail(where, "dev's session still working on the board after it asked");
+  else if (b.badge !== b.on) fail(where, `after dev asked: tab count ${b.badge}, working blocks ${b.on}`);
+  else ok(where, `dev stopped: tab count ${b.badge} = working blocks (was ${a.badge})`);
   await ctx.close();
 }
 
@@ -314,6 +341,7 @@ try {
     await run(fiveInARow);
     await run(followsLast);
     await run(titles);
+    await run(overviewFollows, bug);
   }
 } finally {
   await browser.close();

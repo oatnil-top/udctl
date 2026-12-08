@@ -54,8 +54,8 @@ var T = {
   gotIt: 'Got it',
   /* all-conversations page and new conversation */
   fOpen: 'Open', fNeed: 'Waiting on you', fAll: 'All',
-  sendTo: 'To', noRecipient: 'No one picked yet: Alfred will answer, and the conversation is filed under "Only you"', agentsOnly: 'A first message can only go to an agent',
-  firstLine: 'First message', sayEnter: 'Say something, Enter to send', sayToEnter: function (n) { return 'Say something to ' + n + ', Enter to send'; },
+  sendTo: 'To',
+  firstLine: 'First message', sayToEnter: function (n) { return 'Say something to ' + n + ', Enter to send'; },
   /* pages (note 4.3, 4.9) */
   pageEmpty: function (p) { return '"' + p + '" is empty in this demo'; },
   backToConv: 'Back to the conversation',
@@ -95,7 +95,32 @@ var T = {
   swapTo: function (c) { return 'You are looking at "' + c + '". Use that instead'; }, say: 'Say something',
   /* tabs */
   backTab: "Back (this tab's own history)", back: 'Back', forward: 'Forward', closeTab: 'Close tab', newTab: 'New tab',
-  shellCard: 'Conversations not on a card', noCard: 'Not on a card'
+  shellCard: 'Conversations not on a card', noCard: 'Not on a card',
+  /* sessions (card 4bc39a0c): copied from the product v0.202.0, same sources as data.zh.js */
+  vSess: 'Sessions', idle: 'standby', sessIdle: function (n) { return 'Sessions · ' + n + ' on standby'; },
+  sv: { overview: 'Overview', agentsWorking: function (n) { return pl(n, 'agent', 'agents') + ' at work'; }, running: 'Working', idle: 'Standby', ended: 'Ended sessions' },
+  ov: {
+    title: 'Sessions', views: ['Overview', 'List', 'History'],
+    agentsWorking: function (n) { return pl(n, 'agent', 'agents') + ' working'; },
+    counts: function (r, i, o) { return pl(r, 'session', 'sessions') + ' running · ' + i + ' on standby · ' + pl(o, 'machine', 'machines') + ' online'; },
+    only: function (n) { return 'Only ' + n; }, showAll: 'Show all',
+    colAgents: 'AGENTS', colMachines: 'MACHINES', colMachinesNote: 'each frame holds the sessions running on it', colCards: 'CARDS THE SESSIONS ARE ON',
+    online: 'online', offline: 'offline', serverState: 'on no machine', frameEmpty: 'No sessions',
+    frameCounts: function (r, i) { return r + ' running · ' + i + ' standby'; },
+    marks: true, runShort: function (n) { return String(n); }, idleShort: function (n) { return String(n); },
+    agentRunning: function (n) { return n + ' running'; }, agentIdle: function (n) { return n + ' on standby'; },
+    cardSessions: function (n) { return pl(n, 'session', 'sessions'); }, noSession: 'No session now',
+    onlyAgentTip: function (n) { return 'Only ' + n + "'s sessions"; }, onlyMachineTip: function (n) { return 'Only the sessions on ' + n; },
+    legend: ['Frame: one machine (daemon); the dashed frame is the server, on no machine', 'Left lines: an agent to each of its sessions. Right lines: a session to its card', 'Flowing green: working now', 'Grey dots: open, not working (standby)', 'Thin grey: the session still listens to conversations on that card', 'Point at anything to light what it connects to; click an agent or a machine name to see only its part, a session to open its conversation, a card to open the card']
+  },
+  nt: {
+    modeChat: 'Chat', modeNote: 'Quick note', mode: 'New tab', agents: 'Agents', addAgent: 'New agent',
+    running: function (n) { return pl(n, 'session', 'sessions') + ' running'; },
+    hintTab: 'Once you send the first message, this tab becomes that conversation. It gets a conversation card of its own, not one of your cards.',
+    hintPage: 'Once you send the first message, this page becomes that conversation. It gets a conversation card of its own, not one of your cards.',
+    goTo: 'Go to', recentCards: 'Recently opened cards', alreadyOpen: 'Open in a tab',
+    notePh: 'Write a note. The first line is its title.', noteKeyHint: function (mod) { return 'Enter for a new line, ' + mod + '+Enter to save'; }, saveNote: 'Save as card'
+  }
 };
 
 
@@ -179,7 +204,7 @@ function data(now, H, R) {
   };
   var EXPORT = 'Export button hidden on small screens';
   var ROWS = [
-    R('a-today', T.today, null, 'me', ['me','alfred'], 2, ['me','Give the export card to dev, then have tester run the regression'], { day: true, source: 'In app and Telegram', answering: 'alfred',
+    R('a-today', T.today, null, 'me', ['me','alfred'], 2, ['me','Give the export card to dev, then have tester run the regression'], { day: true, source: 'In app and Telegram', answering: 'alfred', turnSec: 48,
       msgs: [['me','Give the export card to dev, and once it is fixed have tester run the regression.'],['alfred','Handed to dev; it has started on your Mac. The tester regression is queued after it; I will tell you here when it is done.']] }),
     R('a-yday', dayT(1, 'Expense receipts'), null, 'me', ['me','alfred'], H.agoAt(1, 18, 40), ['alfred','All seven receipts are filed under the ' + lastMonth + ' expense report'], { day: true, source: 'In app' }),
     R('a-d2', dayT(2, 'Weekly update draft'), null, 'me', ['me','alfred'], H.agoAt(2, 17, 20), ['me','Make the second paragraph shorter'], { day: true, source: 'Telegram' }),
@@ -192,14 +217,14 @@ function data(now, H, R) {
         ['tester','Regression done: all 38 cases in [[card:Export regression cases]] pass. Case 7 failed before the fix and passes after it.'],['dev','Ready to ship. @You behind a flag first, or straight to everyone?']],
       choices: [['Behind a flag first', true], ['Straight to everyone', false]] }),
     R('export2', 'Should export file names include the date?', EXPORT, 'me', ['me','mia','dev'], 400, ['mia','A date makes them easier to find when you file them by day']),
-    R('drag', 'Cards sometimes vanish when dragged on the board', 'Cards vanish on board drag', 'me', ['me','dev'], 31, ['dev','Reproduced, 2 runs out of 10. Narrowing it down'], { answering: 'dev', sessions: [{ actor: 'dev', where: 'Your Mac', run: true, sec: 1085 }] }),
+    R('drag', 'Cards sometimes vanish when dragged on the board', 'Cards vanish on board drag', 'me', ['me','dev'], 31, ['dev','Reproduced, 2 runs out of 10. Narrowing it down'], { answering: 'dev', sessions: [{ actor: 'dev', where: 'Office Mac mini', run: true, sec: 1085 }] }),
     R('dev-old', 'Login bounces back to the home page', 'Login bounces to home', 'me', ['me','dev'], 4000, ['dev','Merged'], { status: 'resolved' }),
-    R('settings', 'Settings page structure', 'Settings page regroup', 'me', ['me','arch'], 14, ['arch','Should "Notifications" be its own group, or go under "Account"?'], { needBy: 'arch',
+    R('settings', 'Settings page structure', 'Settings page regroup', 'me', ['me','arch'], 14, ['arch','Should "Notifications" be its own group, or go under "Account"?'], { needBy: 'arch', sessions: [{ actor: 'arch', where: 'Your Mac', idle: true, sec: 0 }],
       msgs: [['me','@designer The settings page lists fourteen entries flat. Please regroup them.'],['arch','The proposal is in a note on this card: fourteen entries in four groups. @You should "Notifications" be its own group, or go under "Account"?']],
       choices: [['Its own group', true], ['Under Account', false]] }),
     R('empty', 'Direction for empty-state illustrations', 'Unify empty states', 'me', ['me','arch','mia'], 62, ['mia','I lean towards the line-art version'], { answering: 'arch', sessions: [{ actor: 'arch', where: 'Your Mac', run: true, sec: 2490 }] }),
     R('login-reg', 'Login page regression', 'Login page redesign', 'me', ['me','tester'], 300, ['tester','Two labels do not match the mockup, listed on the card']),
-    R('rel', REL + ' release notes', 'Release ' + REL, 'me', ['me','rel'], 1400, ['rel','Release notes are written. They go out once you have read them']),
+    R('rel', REL + ' release notes', 'Release ' + REL, 'me', ['me','rel'], 1400, ['rel','Release notes are written. They go out once you have read them'], { sessions: [{ actor: 'rel', where: 'Office Mac mini', idle: true, sec: 0 }] }),
     R('docs-imp', 'One more section for the import guide', 'Import guide', 'me', ['me','docs'], 1700, ['docs','Added "Importing from a spreadsheet" with three screenshots']),
     R('infra-bk', 'How long to keep backups', 'Backup policy', 'me', ['me','infra'], 3100, ['infra','We keep 14 days now. 30 days needs another 6 GB']),
     R('blog-m', MONTHS_LONG[now.getMonth()] + ' blog topics', 'Blog schedule', 'me', ['me','blog'], 4400, ['blog','Three topics listed, I recommend the second']),
@@ -219,9 +244,12 @@ function data(now, H, R) {
     'export:dev': { kind: 'term', lines: ['$ git status --short', ' M src/components/export/ExportBar.tsx', ' M src/components/export/export-bar.css', '<dim>Reading ExportBar.tsx: the bottom bar is position: fixed, the button sits under it</dim>', 'The button now flows with the content; the bottom bar only appears at the end of the page', '$ npm run test -- export', ' PASS  src/components/export/__tests__/export-bar.test.tsx (7 tests)', '<ok>7 passed</ok>', '$ git commit -m "export: button follows content on narrow screens"', '[fix/export-narrow 3f2a91c] export: button follows content on narrow screens', 'Opened PR 412, waiting for the tester regression', '<dim>Regression passed. Asked on the card whether to ship behind a flag, waiting</dim>'], start: 12 },
     'export:tester': { kind: 'log', items: [['think', 'Run case 7 on the unfixed build first to make sure it really fails, then run the fixed one.'], ['tool', 'run_tests', 'suite: export-regression\nbase: main@a41c0de\n38 cases, 37 passed, 1 failed (case 7: button hidden under bottom bar at 360px)'], ['tool', 'run_tests', 'suite: export-regression\nhead: fix/export-narrow@3f2a91c\n38 cases, 38 passed'], ['text', 'Regression done: all 38 cases pass. Case 7 failed before the fix and passes after it.'], ['end', 'Finished normally in 2:41']] },
     'drag:dev': { kind: 'term', lines: ['$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok', ' run 3/10  <err>FAIL</err> card c-118 missing after drop', ' run 4/10  ok', ' run 5/10  ok', ' run 6/10  ok', ' run 7/10  <err>FAIL</err> card c-204 missing after drop', ' run 8/10  ok', '<dim>Both failures happen when the list refreshes mid-drag</dim>', '$ grep -n "refetch" src/pages/kanban/use-board.ts', '41:    refetch();  // on window focus', '<dim>Suspect: the refreshed stale list overwrites a drag that has not been saved yet</dim>', 'Adding logs and running ten more times to confirm', '$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok'], start: 9 },
-    'empty:arch': { kind: 'term', lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 empty states: 9 with an illustration, 14 with just a sentence</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>The 4 illustrations come in two styles: two line art, two flat color</dim>', 'Screenshotting every page, sorting into three kinds by whether there is a next step', 'Writing the survey note'], start: 5 }
+    'empty:arch': { kind: 'term', lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 empty states: 9 with an illustration, 14 with just a sentence</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>The 4 illustrations come in two styles: two line art, two flat color</dim>', 'Screenshotting every page, sorting into three kinds by whether there is a next step', 'Writing the survey note'], start: 5 },
+    'settings:arch': { kind: 'term', lines: ['$ ls design/settings/', 'groups-v1.fig  groups-v2.fig', '<dim>The four-group proposal is in the note on the card; waiting on where Notifications goes</dim>'] },
+    'rel:rel': { kind: 'term', lines: ['$ git log --oneline v2.3.0..HEAD | wc -l', '      31', '<dim>The release notes draft is on the card, waiting for your read</dim>'] }
   };
   var CARDS = {};
+  CARDS['Alfred · Telegram @you'] = { status: 'doing', due: '', tags: ['Alfred'], desc: 'Your day-by-day conversations with Alfred live on this card: what you say in the app and on Telegram, one conversation a day.', notes: [] };
   CARDS[EXPORT] = { status: 'doing', due: H.inDays(1), tags: ['bug', 'export'], desc: 'At phone width (360px) the fixed bar at the bottom of the export page covers the "Export" button, so it cannot be tapped. Desktop is fine. Goal: the button can be reached at any width, desktop unchanged.', notes: [['dev', '9 min ago', 'Cause and fix: the position: fixed bottom bar covered the button; the button now flows with the content. PR 412.'], ['tester', '12 min ago', 'Regression report: 38 cases, case 7 failed before the fix, all pass after it.']] };
   CARDS['Export regression cases'] = { status: 'todo', due: '', tags: ['testing'], desc: 'The 38 regression cases for export, run after every change to export code. Case 7 checks the button can be tapped on narrow screens.', notes: [['tester', 'Yesterday', 'Case 7 now covers 360 and 320.']] };
   CARDS['Settings page regroup'] = { status: 'doing', due: H.inDays(5), tags: ['design'], desc: 'The settings page lists fourteen entries flat. Goal: four groups, the common ones first, one line explaining each group.', notes: [['designer', '14 min ago', 'Proposal: Account, Notifications, Appearance, Data; whether Notifications stands alone is open.']] };
@@ -232,14 +260,14 @@ function data(now, H, R) {
     { n: 'Team', kids: [{ c: 'Onboarding checklist' }, { c: 'Friday demo' }, { c: 'Next quarter goals' }] },
     { n: 'Ops', kids: [{ c: 'Backup policy' }] }
   ];
-  var PAGES = [['Workspace', 'grid'], ['Boards', 'kanban'], ['Calendar', 'cal'], ['Accounts', 'bank'], ['Files', 'folder'], ['Agents and machines', 'bot']];
+  var PAGES = [['Sessions', 'grid'], ['Boards', 'kanban'], ['Calendar', 'cal'], ['Accounts', 'bank'], ['Files', 'folder'], ['Agents and machines', 'bot']];
   var BLOCKS = [
     { id: 'boards', label: 'My boards', icon: 'kanban', rows: [['Product board'], [REL + ' release'], ['Design backlog'], ['Personal']] },
     { id: 'cards', label: 'Recently opened', icon: 'doc', rows: [[EXPORT], ['Settings page regroup'], ['Release ' + REL], ['Onboarding checklist'], ['Friday demo']] },
     { id: 'accounts', label: 'Accounts', icon: 'bank', rows: [['Everyday', 'USD'], ['Savings', 'USD'], ['Travel fund', 'EUR']] },
     { id: 'budget', label: 'Budget this month', icon: 'pig', action: 'Add expense', rows: [['Dining', '62%'], ['Transport', '35%'], ['Subscriptions', '104%', true]] },
     { id: 'files', label: 'Recent files', icon: 'file', rows: [['export-regression-report.pdf', 'pdf'], ['settings-wireframe.png', 'png'], ['quote-v3.xlsx', 'xlsx'], ['weekly-update-' + MONTHS[now.getMonth()].toLowerCase() + '-week' + week + '.md', 'md']] },
-    { id: 'all', label: 'More pages', groups: [['Tasks', ['Workspace', 'Projects', 'Saved queries', 'Timeline', 'Tags']], ['Finance', ['Transactions', 'Possessions', 'Recurring expenses', 'Budgets']], ['Resources', ['Photos', 'Trash']], ['Automation', ['Scheduled jobs', 'Queued jobs']]] }
+    { id: 'all', label: 'More pages', groups: [['Tasks', ['Sessions', 'Projects', 'Saved queries', 'Timeline', 'Tags']], ['Finance', ['Transactions', 'Possessions', 'Recurring expenses', 'Budgets']], ['Resources', ['Photos', 'Trash']], ['Automation', ['Scheduled jobs', 'Queued jobs']]] }
   ];
   return {
     MEMBERS: MEMBERS, ROWS: ROWS, STREAMS: STREAMS, CARDS: CARDS, TREE: TREE, PAGES: PAGES, BLOCKS: BLOCKS,
@@ -247,7 +275,7 @@ function data(now, H, R) {
     SEARCH_RESULTS: [EXPORT, 'Settings page regroup', 'quote-v3.xlsx'],
     TREE_PINS: ['Release ' + REL, 'Settings page regroup'],
     NEW_TAB_PAGES: ['Folders', 'Calendar', 'Search', 'Accounts'],
-    START_PAGE: T.today, TAB3_PAGE: 'Settings page regroup', PAGE_AGENTS: 'Agents and machines',
+    START_PAGE: T.today, TAB3_PAGE: 'Settings page regroup', PAGE_AGENTS: 'Agents and machines', PAGE_SESSIONS: 'Sessions', SERVER: S.where.server,
     ALFRED_CARD: 'Alfred · Telegram @you', SUGGEST_CARD: 'Export regression cases'
   };
 }

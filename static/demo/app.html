@@ -16,8 +16,8 @@
   if (lang !== 'zh' && lang !== 'en') lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   if (theme === 'dark' || theme === 'light') document.documentElement.setAttribute('data-theme', theme);
-  /* only the language in use is fetched; async=false keeps the three files in order */
-  ['data.' + lang + '.js', 'engine.js', 'ui.js'].forEach(function (src) {
+  /* only the language in use is fetched; async=false keeps the four files in order */
+  ['data.' + lang + '.js', 'engine.js', 'sessions.js', 'ui.js'].forEach(function (src) {
     var s = document.createElement('script'); s.src = src; s.async = false; document.head.appendChild(s);
   });
 })();

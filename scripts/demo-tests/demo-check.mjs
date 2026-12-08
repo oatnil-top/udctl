@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Browser check for the homepage demo (static/demo/, card cdc90dea W1 acceptance 3, 4, 5, 6, 7, 9).
+// Browser check for the homepage demo (static/demo/, card cdc90dea W1 acceptance 3, 4, 5, 6, 7, 9; screens of card 4bc39a0c).
 // Serves the demo directory at /demo/ on a free localhost port, drives it with Playwright's
 // Chromium, and fails (exit 1) on any of:
 //   - lang=en: a CJK character anywhere a visitor can read it (text, title, aria-label,
@@ -78,6 +78,10 @@ const WALK = [
   ['sidebar: pages', (p) => click(p, '.vtab[data-v="pages"]')],
   ['sidebar: pages blocks open', (p) => openAll(p, '.sb-t[aria-expanded="false"]')],
   ['sidebar: machines open', (p) => click(p, '.mach-hd')],
+  // card 4bc39a0c: the sessions view with standby open, and the overview (also with "only dev")
+  ['sidebar: sessions, standby open', async (p) => { await click(p, '.vtab[data-v="sess"]'); await click(p, '[data-act="idleOpen"]'); }],
+  ['sessions overview', (p) => click(p, '.sv-ov')],
+  ['sessions overview: only dev', (p) => click(p, '.ov-agent[data-k="a:dev"]')],
   ['sidebar: conversations', (p) => click(p, '.vtab[data-v="conv"]')],
   ['by member, all rows open', (p) => openAll(p, '.side .m-btn[aria-expanded="false"]', 700)],
   ['more rows', (p) => openAll(p, '.side .more[data-act="more"]')],
@@ -102,7 +106,8 @@ const WALK = [
   ['not-wired notice', (p) => click(p, '.menu [data-act="nyi"]', { wait: 200 })],
   ['conversation with a running session', (p) => click(p, '.c-row[data-id="drag"]')],
   ['server session (log)', async (p) => { await click(p, '.c-row[data-id="export"]'); await click(p, '.sess button:nth-child(2)'); }],
-  ['new conversation', (p) => click(p, '.blk [data-act="compose"]')],
+  ['new conversation', (p) => click(p, '[data-act="wnew"]')],
+  ['new conversation: quick note', (p) => click(p, '[data-act="ntMode"][data-m="note"]')],
   ['new agent', (p) => click(p, '[data-act="addAgent"]')],
   ['all conversations', async (p) => { await click(p, '[data-act="addAgentClose"]'); await click(p, '.side [data-act="all"]'); await click(p, '[data-act="pf"][data-f="need"]'); }],
   ['all conversations: all', (p) => click(p, '[data-act="pf"][data-f="all"]')],

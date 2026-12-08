@@ -52,8 +52,8 @@ var T = {
   gotIt: '知道了',
   /* all-conversations page and new conversation */
   fOpen: '没结束的', fNeed: '等你的', fAll: '全部',
-  sendTo: '发给', noRecipient: '还没选人，Alfred 直接回答，这段对话归在「只有你」', agentsOnly: '这一轮收件人只能是 agent',
-  firstLine: '第一句话', sayEnter: '说点什么，回车发送', sayToEnter: function (n) { return '对 ' + n + ' 说点什么，回车发送'; },
+  sendTo: '发给',
+  firstLine: '第一句话', sayToEnter: function (n) { return '对 ' + n + ' 说点什么，回车发送'; },
   /* pages (note 4.3, 4.9) */
   pageEmpty: function (p) { return '「' + p + '」这一页在演示里是空的'; },
   backToConv: '回到对话',
@@ -93,7 +93,35 @@ var T = {
   swapTo: function (c) { return '现在看的是「' + c + '」，换成它'; }, say: '说点什么',
   /* tabs */
   backTab: '后退(这一个标签页自己的历史)', back: '后退', forward: '前进', closeTab: '关闭标签页', newTab: '新标签页',
-  shellCard: '没挂在卡上的对话', noCard: '没挂在卡上'
+  shellCard: '没挂在卡上的对话', noCard: '没挂在卡上',
+  /* sessions (card 4bc39a0c). Words copied from the product v0.202.0, never written here:
+     sv = pages.json sessionsView, ov = common.json workspaceViewer.overview, nt = common.json conversations.newTab */
+  vSess: '会话', idle: '待命', sessIdle: function (n) { return '会话 · ' + n + ' 个待命'; },
+  sv: { overview: '全景图', agentsWorking: function (n) { return n + ' 个 agent 在干活'; }, running: '在跑', idle: '待命', ended: '结束了的会话' },
+  ov: {
+    title: '会话', views: ['全景', '列表', '历史'],
+    agentsWorking: function (n) { return n + ' 个 agent 在干活'; },
+    counts: function (r, i, o) { return r + ' 个会话在跑 · ' + i + ' 个待命 · ' + o + ' 台机器在线'; },
+    only: function (n) { return '只看 ' + n; }, showAll: '取消只看',
+    colAgents: 'AGENT', colMachines: '机器', colMachinesNote: '框里是在它上面跑的会话', colCards: '会话所在的卡',
+    online: '在线', offline: '离线', serverState: '不在任何机器上', frameEmpty: '没有会话',
+    frameCounts: function (r, i) { return r + ' 在跑 · ' + i + ' 待命'; },
+    /* marks: English draws the short counts as the two marks plus numbers; Chinese keeps words (product frameCountsShort) */
+    marks: false, runShort: function (n) { return n + ' 在跑'; }, idleShort: function (n) { return n + ' 待命'; },
+    agentRunning: function (n) { return n + ' 个在跑'; }, agentIdle: function (n) { return n + ' 个待命'; },
+    cardSessions: function (n) { return n + ' 个会话'; }, noSession: '现在没有会话',
+    onlyAgentTip: function (n) { return '只看 ' + n + ' 的会话'; }, onlyMachineTip: function (n) { return '只看「' + n + '」上的会话'; },
+    legend: ['框：一台机器(daemon)的范围；虚线框是服务器，不在任何机器上', '左边的线：agent 到它的每个会话。右边的线：会话到它所在的卡', '流动的绿线：正在干活', '灰点线：会话开着，没在干活(待命)', '细灰线：这个会话还订阅着那张卡上的对话', '鼠标停在任何一个上面，亮出和它连着的；点 agent 或机器名只看它的，点会话进它所在的对话，点卡打开这张卡']
+  },
+  nt: {
+    modeChat: '对话', modeNote: '快速笔记', mode: '新标签页', agents: 'Agent', addAgent: '新增 agent',
+    running: function (n) { return n + ' 个会话在跑'; },
+    hintTab: '发出第一句后，这个标签页就变成这段对话。它有自己的一张对话卡，不挂在你已有的卡上。',
+    hintPage: '发出第一句后，这个页面就变成这段对话。它有自己的一张对话卡，不挂在你已有的卡上。',
+    goTo: '去别的页面', recentCards: '最近打开的卡', alreadyOpen: '已在标签页里',
+    /* only the first half of the product's placeholder: handing a note to an @agent is not in the demo */
+    notePh: '写点什么，第一行是标题', noteKeyHint: function (mod) { return '回车换行，' + mod + '+回车保存'; }, saveNote: '保存为卡'
+  }
 };
 
 
@@ -185,7 +213,7 @@ function data(now, H, R) {
     aditi:  { name: 'Aditi Rao', kind: 'user', hue: 20 }
   };
   var ROWS = [
-    R('a-today', T.today, null, 'me', ['me','alfred'], 2, ['me','把导出那张卡交给 dev，修完让 tester 回归'], { day: true, source: '应用内与 Telegram', answering: 'alfred',
+    R('a-today', T.today, null, 'me', ['me','alfred'], 2, ['me','把导出那张卡交给 dev，修完让 tester 回归'], { day: true, source: '应用内与 Telegram', answering: 'alfred', turnSec: 48,
       msgs: [['me','把导出那张卡交给 dev，修完让 tester 回归。'],['alfred','已交给 dev，它在你的 Mac 上开工了。tester 的回归排在它后面，跑完我在这里告诉你。']] }),
     R('a-yday', dayT(1, '报销单据整理'), null, 'me', ['me','alfred'], H.agoAt(1, 18, 40), ['alfred','七张单据都归到 ' + lastMonth + ' 月报销里了'], { day: true, source: '应用内' }),
     R('a-d2', dayT(2, '周报草稿'), null, 'me', ['me','alfred'], H.agoAt(2, 17, 20), ['me','第二段再短一点'], { day: true, source: 'Telegram' }),
@@ -198,14 +226,14 @@ function data(now, H, R) {
         ['tester','回归跑完，[[card:导出回归用例]] 里 38 条全过；没修之前第 7 条必挂，修后通过。'],['dev','可以上线了。@你 先放在开关后面，还是直接给所有人？']],
       choices: [['先放在开关后面', true], ['直接给所有人', false]] }),
     R('export2', '导出的文件名要不要带日期', '导出按钮在窄屏上被遮住', 'me', ['me','mia','dev'], 400, ['mia','带日期更好找，按天归档时不用再改名']),
-    R('drag', '看板拖拽偶发丢卡', '看板拖拽偶发丢卡', 'me', ['me','dev'], 31, ['dev','能复现了，十次里两次，正在缩小范围'], { answering: 'dev', sessions: [{ actor: 'dev', where: '你的 Mac', run: true, sec: 1085 }] }),
+    R('drag', '看板拖拽偶发丢卡', '看板拖拽偶发丢卡', 'me', ['me','dev'], 31, ['dev','能复现了，十次里两次，正在缩小范围'], { answering: 'dev', sessions: [{ actor: 'dev', where: '办公室 Mac mini', run: true, sec: 1085 }] }),
     R('dev-old', '登录后跳回首页', '登录后跳回首页', 'me', ['me','dev'], 4000, ['dev','已合并'], { status: 'resolved' }),
-    R('settings', '设置页信息架构', '设置页重排', 'me', ['me','arch'], 14, ['arch','「通知」单独成组，还是并进「账户」？'], { needBy: 'arch',
+    R('settings', '设置页信息架构', '设置页重排', 'me', ['me','arch'], 14, ['arch','「通知」单独成组，还是并进「账户」？'], { needBy: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', idle: true, sec: 0 }],
       msgs: [['me','@designer 设置页现在十四个入口平铺，重排一下。'],['arch','方案写在这张卡的 note 里：十四个入口收成四组。@你 「通知」单独成组，还是并进「账户」？']],
       choices: [['单独成组', true], ['并进账户', false]] }),
     R('empty', '空状态插画方向', '空状态统一', 'me', ['me','arch','mia'], 62, ['mia','我倾向线稿那一版'], { answering: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', run: true, sec: 2490 }] }),
     R('login-reg', '登录页回归', '登录页改版', 'me', ['me','tester'], 300, ['tester','两处文案和设计稿对不上，列在卡上了']),
-    R('rel', REL + ' 发布说明', '发布 ' + REL, 'me', ['me','rel'], 1400, ['rel','发布说明写好了，等你看过就发']),
+    R('rel', REL + ' 发布说明', '发布 ' + REL, 'me', ['me','rel'], 1400, ['rel','发布说明写好了，等你看过就发'], { sessions: [{ actor: 'rel', where: '办公室 Mac mini', idle: true, sec: 0 }] }),
     R('docs-imp', '导入指南补一节', '导入指南', 'me', ['me','docs'], 1700, ['docs','已补「从表格导入」一节，三张截图']),
     R('infra-bk', '备份保留几天', '备份策略', 'me', ['me','infra'], 3100, ['infra','现在保留 14 天，改 30 天要多 6 GB']),
     R('blog-m', CN_MONTH[now.getMonth()] + '月博文选题', '博客排期', 'me', ['me','blog'], 4400, ['blog','三个选题列好了，推荐第二个']),
@@ -226,9 +254,12 @@ function data(now, H, R) {
     'export:dev': { kind: 'term', lines: ['$ git status --short', ' M src/components/export/ExportBar.tsx', ' M src/components/export/export-bar.css', '<dim>读 ExportBar.tsx：底部栏是 position: fixed，按钮在它下面</dim>', '改成按钮随内容流动，底部栏只在滚动到底时出现', '$ npm run test -- export', ' PASS  src/components/export/__tests__/export-bar.test.tsx (7 tests)', '<ok>7 passed</ok>', '$ git commit -m "export: button follows content on narrow screens"', '[fix/export-narrow 3f2a91c] export: button follows content on narrow screens', '已开合并请求 412，等 tester 回归', '<dim>回归通过。在卡上问了要不要放在开关后面，等回复</dim>'], start: 12 },
     'export:tester': { kind: 'log', items: [['think', '先在没修的版本上跑第 7 条，确认它确实会挂，再跑修过的。'], ['tool', 'run_tests', 'suite: export-regression\nbase: main@a41c0de\n38 cases, 37 passed, 1 failed (case 7: button hidden under bottom bar at 360px)'], ['tool', 'run_tests', 'suite: export-regression\nhead: fix/export-narrow@3f2a91c\n38 cases, 38 passed'], ['text', '回归跑完，38 条用例全过；没修之前第 7 条必挂，修后通过。'], ['end', '正常结束，用时 2:41']] },
     'drag:dev': { kind: 'term', lines: ['$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok', ' run 3/10  <err>FAIL</err> card c-118 missing after drop', ' run 4/10  ok', ' run 5/10  ok', ' run 6/10  ok', ' run 7/10  <err>FAIL</err> card c-204 missing after drop', ' run 8/10  ok', '<dim>两次都发生在拖动中途列表刷新的时候</dim>', '$ grep -n "refetch" src/pages/kanban/use-board.ts', '41:    refetch();  // on window focus', '<dim>怀疑：刷新回来的旧列表盖掉了还没落库的拖动</dim>', '加日志再跑十次确认', '$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok'], start: 9 },
-    'empty:arch': { kind: 'term', lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 处空状态，其中 9 处有插画，14 处只有一句话</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>4 张插画是两种画风：两张线稿，两张色块</dim>', '逐页截图，按「有没有下一步动作」分三类', '写勘察 note 中'], start: 5 }
+    'empty:arch': { kind: 'term', lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 处空状态，其中 9 处有插画，14 处只有一句话</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>4 张插画是两种画风：两张线稿，两张色块</dim>', '逐页截图，按「有没有下一步动作」分三类', '写勘察 note 中'], start: 5 },
+    'settings:arch': { kind: 'term', lines: ['$ ls design/settings/', 'groups-v1.fig  groups-v2.fig', '<dim>四组方案写进卡上的 note 了，等你定「通知」放哪</dim>'] },
+    'rel:rel': { kind: 'term', lines: ['$ git log --oneline v2.3.0..HEAD | wc -l', '      31', '<dim>发布说明草稿在卡上，等你看过</dim>'] }
   };
   var CARDS = {
+    'Alfred · Telegram @you': { status: 'doing', due: '', tags: ['Alfred'], desc: '你和 Alfred 按天的对话都挂在这张卡上：应用内和 Telegram 里说的话，一天一段。', notes: [] },
     '导出按钮在窄屏上被遮住': { status: 'doing', due: H.inDays(1), tags: ['bug', '导出'], desc: '手机宽度(360)下，导出页底部的固定栏盖住了「导出」按钮，点不到。桌面宽度正常。要求：按钮在任何宽度都点得到，不改桌面的样子。', notes: [['dev', '9 分钟前', '原因和改法：底部栏 position: fixed 盖住按钮，改为按钮随内容流动。合并请求 412。'], ['tester', '12 分钟前', '回归报告：38 条用例，修前第 7 条挂，修后全过。']] },
     '导出回归用例': { status: 'todo', due: '', tags: ['测试'], desc: '导出功能的 38 条回归用例清单，每次动导出相关代码后跑一遍。第 7 条覆盖窄屏下按钮是否可点。', notes: [['tester', '昨天', '第 7 条补了 360 和 320 两个宽度。']] },
     '设置页重排': { status: 'doing', due: H.inDays(5), tags: ['设计'], desc: '设置页现在十四个入口平铺。目标：收成四组，常用的在前，每组一句话说明。', notes: [['designer', '14 分钟前', '方案：账户、通知、外观、数据四组；「通知」是否单独成组待定。']] },
@@ -241,14 +272,14 @@ function data(now, H, R) {
     { n: '团队', kids: [{ c: '入职清单' }, { c: '周五演示' }, { c: '下季度目标' }] },
     { n: '运维', kids: [{ c: '备份策略' }] }
   ];
-  var PAGES = [['工作区', 'grid'], ['看板', 'kanban'], ['日历', 'cal'], ['账户', 'bank'], ['文件', 'folder'], ['Agent 与机器', 'bot']];
+  var PAGES = [['会话', 'grid'], ['看板', 'kanban'], ['日历', 'cal'], ['账户', 'bank'], ['文件', 'folder'], ['Agent 与机器', 'bot']];
   var BLOCKS = [
     { id: 'boards', label: '我的看板', icon: 'kanban', rows: [['产品看板'], [REL + ' 发布'], ['设计待办'], ['个人']] },
     { id: 'cards', label: '最近打开', icon: 'doc', rows: [['导出按钮在窄屏上被遮住'], ['设置页重排'], ['发布 ' + REL], ['入职清单'], ['周五演示']] },
     { id: 'accounts', label: '账户', icon: 'bank', rows: [['日常账户', 'CNY'], ['储蓄', 'CNY'], ['旅行基金', 'USD']] },
     { id: 'budget', label: '本月预算', icon: 'pig', action: '记一笔', rows: [['餐饮', '62%'], ['交通', '35%'], ['订阅', '104%', true]] },
     { id: 'files', label: '最近文件', icon: 'file', rows: [['导出回归报告.pdf', 'pdf'], ['设置页线框.png', 'png'], ['报价单第三版.xlsx', 'xlsx'], ['周报 ' + (now.getMonth() + 1) + '月第' + week + '周.md', 'md']] },
-    { id: 'all', label: '更多页面', groups: [['任务', ['工作区', '项目', '保存的查询', '时间线', '标签']], ['财务', ['交易', '物品', '周期支出', '预算']], ['资源', ['照片', '回收站']], ['自动化', ['定时任务', '队列任务']]] }
+    { id: 'all', label: '更多页面', groups: [['任务', ['会话', '项目', '保存的查询', '时间线', '标签']], ['财务', ['交易', '物品', '周期支出', '预算']], ['资源', ['照片', '回收站']], ['自动化', ['定时任务', '队列任务']]] }
   ];
   return {
     MEMBERS: MEMBERS, ROWS: ROWS, STREAMS: STREAMS, CARDS: CARDS, TREE: TREE, PAGES: PAGES, BLOCKS: BLOCKS,
@@ -256,7 +287,7 @@ function data(now, H, R) {
     SEARCH_RESULTS: ['导出按钮在窄屏上被遮住', '设置页重排', '报价单第三版.xlsx'],
     TREE_PINS: ['发布 ' + REL, '设置页重排'],
     NEW_TAB_PAGES: ['文件夹', '日历', '搜索', '账户'],
-    START_PAGE: T.today, TAB3_PAGE: '设置页重排', PAGE_AGENTS: 'Agent 与机器',
+    START_PAGE: T.today, TAB3_PAGE: '设置页重排', PAGE_AGENTS: 'Agent 与机器', PAGE_SESSIONS: '会话', SERVER: S.where.server,
     ALFRED_CARD: 'Alfred · Telegram @you', SUGGEST_CARD: '导出回归用例'
   };
 }

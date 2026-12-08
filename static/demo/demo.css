@@ -372,3 +372,93 @@ button.s-row[aria-current="true"]{color:var(--ink)}
 /* under the visitor's bubble in a conversation with teammates only: nobody answers there (5.3) */
 .pnote{align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-4px}
 @media (prefers-reduced-motion: reduce){.msg.arrive{animation:none}}
+
+/* ---------- sessions (card 4bc39a0c, design note ebe93e71; product v0.202.0 SidebarSessionsView, SessionsOverview, new-tab) ---------- */
+.idlem{color:var(--muted)}
+.sdot.idle{background:none;border:1px solid #d97706;box-sizing:border-box}
+/* four view tabs: when the words do not fit (measured, fitVtabs), the unselected ones keep only their icon */
+.vtab{padding:0 6px;box-sizing:border-box}
+.vtabs.tight .vtab-w{flex:0 0 auto}.vtabs.tight .vtab-w.on{flex:1}.vtabs.tight .vtab{padding:0 8px}
+.vtabs.tight .vtab[aria-selected="false"] .vl{display:none}
+.vlive{display:inline-flex;align-items:center;gap:4px;color:var(--live);font-weight:600;font-variant-numeric:tabular-nums}
+/* the sidebar's sessions view */
+.sv-ov{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:9px 12px 9px 14px;border-bottom:1px solid var(--line);color:var(--ink)}
+.sv-ov svg{color:var(--muted);flex-shrink:0}.sv-ov.cur{background:var(--hover)}
+.sv-g{display:flex;align-items:center;gap:4px;width:100%;box-sizing:border-box;padding:12px 12px 4px 14px;font-size:11px;color:var(--muted)}
+button.sv-g:hover{color:var(--ink)}.sv-g.open .chev{transform:rotate(90deg)}
+.sv-row{display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;padding:6px 12px 6px 14px}
+.sv-row[aria-current="true"]{background:var(--hover)}
+.sv-l1{display:flex;align-items:center;gap:7px;min-width:0;color:var(--ink)}
+.sv-l2{display:flex;align-items:center;gap:6px;min-width:0;padding-left:19px;font-size:11px;color:var(--muted)}
+.sv-l2 .pp .av{width:14px;height:14px;font-size:8px}
+.sv-end{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin-top:8px;padding:9px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.sv-end:hover{color:var(--ink)}
+.rcell.faded{opacity:.5}
+/* the overview: nodes are plain positioned elements, one SVG layer draws only the lines (no foreignObject: Safari) */
+.ov-page{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 24px}
+.ov-sum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding-top:16px;font-size:13px}
+.ov-big{font-size:15px;font-weight:500}
+.ov-scroll{margin-top:8px;overflow-x:auto}
+.ov-box{position:relative}
+.ov-in{position:absolute;left:0;top:0;transform-origin:0 0}
+.ov-col{position:absolute;display:flex;height:16px;font-size:11px;line-height:16px;letter-spacing:.04em;color:var(--muted)}
+/* "shows whole or not at all": the item wraps onto a second line that the 16px box clips; the 0-wide spacer gives it somewhere to wrap to */
+.ov-wrap{display:flex;flex:1 1 0;min-width:0;height:16px;flex-wrap:wrap;align-content:flex-start;overflow:hidden}
+.ov-sp{width:0;height:16px}
+.ov-nw{flex-shrink:0;white-space:pre;font-size:11px;line-height:16px}
+.ov-frame{position:absolute;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);transition:opacity .15s}
+.ov-frame.srv{border-style:dashed;background:none}.ov-frame.off{opacity:.55}
+.ov-fh{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;height:34px;padding:0 10px;font-size:12px;border-radius:11px 11px 0 0}
+button.ov-fh:hover{background:var(--hover)}
+.ov-cnt{flex-shrink:0;white-space:nowrap;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mk-run,.mk-idle{display:inline-block;width:6px;height:6px;border-radius:50%;vertical-align:1px;flex-shrink:0;box-sizing:border-box}
+.mk-run{background:var(--live)}.mk-idle{border:1px solid #d97706}
+.ov-svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.ov-e{fill:none;stroke-width:1.5;transition:opacity .15s}
+.ov-e.on{stroke:var(--live);stroke-dasharray:5 7;animation:ovflow 1s linear infinite}
+.ov-e.idle{stroke:var(--muted);stroke-dasharray:2 6;opacity:.6}
+@keyframes ovflow{to{stroke-dashoffset:-12}}
+.ov-agent{position:absolute;display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:0 8px;border-radius:10px;font-size:12px;transition:opacity .15s}
+.ov-agent:hover{background:var(--hover)}
+.ov-agent .av{width:32px;height:32px;font-size:13px;border-radius:9px}
+.ov-agent.on .av{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--live);animation:ovhalo 1.6s ease-in-out infinite}
+.ov-agent.wait .av{box-shadow:0 0 0 3px var(--bg),0 0 0 4.5px #d97706}
+@keyframes ovhalo{50%{box-shadow:0 0 0 3px var(--bg),0 0 0 9px rgba(16,185,129,.22)}}
+.ov-an{display:flex;flex-direction:column;min-width:0;flex:1}
+.ov-ac{font-size:10px;color:var(--muted)}
+.ov-rest{position:absolute;display:flex;flex-direction:column;padding:0 8px;box-sizing:border-box;font-size:11px;color:var(--muted);opacity:.6}
+.ov-rest.dim{opacity:.15}
+.ov-rr{display:flex;align-items:center;gap:4px;min-width:0}
+.ov-rr .av{width:22px;height:22px;font-size:10px;border-radius:6px}
+.ov-block{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:1px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px;transition:opacity .15s}
+.ov-block.on{border-color:var(--live)}
+.ov-block:hover{border-color:var(--ink);background:var(--hover)}
+.ov-bl{display:flex;align-items:center;gap:6px;min-width:0;font-size:10px;color:var(--muted)}
+.ov-card{position:absolute;display:flex;align-items:center;gap:6px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12px;box-shadow:2px 2px 0 var(--line);transition:opacity .15s}
+.ov-card svg{color:var(--muted);flex-shrink:0}.ov-card:hover{border-color:var(--ink)}
+.ov-in .dim{opacity:.15!important}
+.ov-legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 0 16px;font-size:11px;color:var(--muted)}
+.lg{display:inline-block;width:22px;margin-right:6px;vertical-align:middle;border-top:2px dashed var(--live)}
+.lg.idle{border-top:2px dotted var(--muted)}.lg.sub{border-top:1px solid var(--muted)}
+@media (prefers-reduced-motion: reduce){.ov-e.on,.ov-agent.on .av{animation:none}}
+/* the new-tab page: one centred column, at most 680 wide */
+.nt-page{padding-top:28px}
+.nt-col{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.nt-seg{align-self:flex-start}.nt-seg button{height:28px;padding:0 14px;font-size:13px}
+.nt-tiles{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.nt-tile{display:flex;align-items:center;gap:10px;height:48px;min-width:0;box-sizing:border-box;padding:0 12px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-weight:500}
+.nt-tile:hover{background:var(--hover);color:var(--ink)}
+.nt-tile[aria-checked="true"]{border-color:var(--ink);color:var(--ink);background:var(--hover)}
+.nt-tile.add{border-style:dashed;font-weight:400}
+.nt-tile .av{width:24px;height:24px;font-size:11px}
+.nt-tn{display:flex;flex-direction:column;min-width:0;flex:1}
+.nt-run{display:inline-flex;align-items:center;gap:4px;font-size:11px;flex-shrink:0;font-variant-numeric:tabular-nums}
+.nt-box input{width:100%;box-sizing:border-box;height:48px;padding:0 14px}
+.nt-hint{font-size:12px;color:var(--muted);margin-top:-6px}
+.nt-note textarea{display:block;width:100%;box-sizing:border-box;min-height:160px;border:0;outline:none;resize:vertical;background:transparent;color:var(--ink);padding:12px 14px;font:inherit;font-size:14px;line-height:1.6}
+.nt-dests{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:560px){.nt-dests{grid-template-columns:1fr}}
+.nt-h{font-size:11px;color:var(--muted);padding:4px 8px}
+.nt-dest{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;height:32px;padding:0 8px;border-radius:6px;color:var(--ink)}
+.nt-dest svg{color:var(--muted);flex-shrink:0}
+@media (max-width:760px){.nt-page{padding-top:18px}.nt-tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.nt-note textarea{font-size:16px}}

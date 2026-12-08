@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 // DEMO_DIR may point elsewhere (e.g. an older copy, to see the tests fail first)
 export const DEMO_DIR = path.resolve(process.env.DEMO_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../static/demo'));
 export const engine = createRequire(import.meta.url)(path.join(DEMO_DIR, 'engine.js'));
+export const sessions = createRequire(import.meta.url)(path.join(DEMO_DIR, 'sessions.js'));
 export function loadLang(lang) {
   const win = {};
   new Function('window', fs.readFileSync(path.join(DEMO_DIR, `data.${lang}.js`), 'utf8'))(win);

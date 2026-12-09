@@ -88,6 +88,31 @@ Set relative deadlines for auto-created tasks:
 - `end_of_week` - Due at the end of the current week
 - `end_of_month` - Due at the end of the current month
 
+## Agent Sessions on Scheduled Cards
+
+When a task creation job's card mentions an agent, the agent starts a session on that card. By default udctl ends that session for you once the work is finished: when the card is **done** or **archived** and has not been edited for **10 minutes**, every agent-started session on the card is stopped. Editing the card again restarts the 10 minutes. Sessions you started yourself, and always-on agents that follow you across cards, are never stopped this way.
+
+What this means once the session has ended:
+- A reply on the card **without** an @mention has no session to receive it.
+- A reply **with** an @mention of the agent starts a new session. The new session does not have the earlier conversation in memory; it only has what is written on the card.
+
+To keep the sessions running after the card is done, add `keep_sessions: true` to the job's payload:
+
+```yaml
+apiVersion: ud/v1
+kind: ScheduledJob
+spec:
+  name: daily-review
+  job_type: task_creation
+  cron_expression: "0 8 * * *"
+  timezone: UTC
+  payload:
+    title: "Daily review {{date}}"
+    keep_sessions: true
+```
+
+Apply it with `ud apply -f <file>`. Jobs created before this setting existed follow the default from their next run on.
+
 ## Managing Jobs
 
 ### Enable and Disable

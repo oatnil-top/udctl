@@ -43,6 +43,54 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.203.0 (2026-12-10)
+
+**Plain text directory sync (first phase) for `ud pull` / `ud push`, a sessions overview you can zoom and pan, with threads and git branch on it, and session status read from the screen for command line agents without hooks.** This release runs five database migrations (00155 to 00159); back up your database and upgrade the server first.
+
+### New Features
+
+- **Text directory sync, first phase:** a directory of cards and notes can be kept in git and carried between two servers or accounts' copies. New cards and notes with an id are created under that id; boards are kept by id in `_ud/boards/`; parent/child links are written as `parent` in the card file; member mentions are written as plain `@Name` and never notify anyone. A directory is bound to the server and account that first synced it, `.ud/` is added to `.gitignore`, and push refuses to run while git has unmerged files.
+- **Sessions overview canvas:** the overview is centred and can be zoomed and panned. Threads are drawn under their cards with sessions linked to them, hovering a thread, agent, session or card lights up what belongs together, the agents column shows who dispatches to whom, and sessions on your machines carry a pill with their command line and model.
+- **Git on a session:** a session block shows the repository and branch of the directory it started in. Sessions started by the desktop app itself do not show this.
+- **Session status without hooks:** the daemon reads the terminal screen to tell whether a command line agent is working or waiting for you. The screen rules come from herdr (Apache-2.0); see `THIRD_PARTY_NOTICES`.
+- **Narrow screens:** the session list has an agent strip to filter by agent, and a session's detail lists its exchanges.
+
+### Improvements
+
+- **"Send to":** collapsed to one line, "Send to all" by default. It now decides only who receives this one message and never changes subscriptions; only subscribed members are listed.
+- **Thread to conversation:** opening a thread from the overview puts the cursor in the reply box.
+- The divider between the conversation and the card pane can be dragged; a double click restores the default.
+- Copied tables paste as bordered tables in Gmail; images copied from the editor paste as pictures in other apps.
+- A long list of agents folds after seven on the new-conversation page and in the overview.
+- Agent sessions started by a scheduled card now end about 10 minutes after the card is done. Set `keep_sessions: true` in the job's payload to keep them running.
+- The server does less work for the sessions view, the conversation tree and terminal output, and uses less memory.
+
+### Bug Fixes
+
+- Saving a card description or note over someone else's newer version no longer overwrites it silently: the web editor shows a conflict bar, and `ud apply` refuses a body that changed since it was exported (`--force` overwrites).
+- Setting a parent that would make a loop is refused, and an existing loop no longer hangs the hierarchy view.
+- A large card tree no longer makes the explorer very slow.
+- Dark mode chosen inside the app now applies everywhere, not only when the system is dark.
+- Tabbing to an off-screen element on the canvas brings it into view.
+
+### Known Issues
+
+- Pulling into an empty directory does not bring boards; save the boards you need into `_ud/boards/` yourself.
+- After a round trip through files, a card body may differ by one trailing newline.
+- Two pushes of the same new id at the same moment: the later one reports the id as used by a card you cannot open. Run push again.
+- A card permanently deleted elsewhere stays in the directory until `ud pull --full`.
+- If someone force-commits `.ud/tracking.json`, a later `git pull` can overwrite or delete your local sync state.
+
+### Upgrade Notes
+
+- **Database migrations 00155 to 00159 run on first start** (new columns and indexes). Back up your database before upgrading.
+- **API changes:** new `PUT /api/v1/boards/:id/upsert`, `PUT /api/v1/todolist/:id`, `PUT /api/v1/todolist/:id/notes/:noteId` and `POST /api/v1/workspace/sessions/git`. The new CLI and the web app need this server version for these features.
+- **Behaviour change for scripts:** `ud apply` of an exported file is refused if the body changed on the server since the export.
+- **Upgrade the server first, then the desktop app and the CLI.** Update the CLI on each machine that runs a daemon to get git and screen status.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.203.0`.
+
+---
+
 ## v0.202.0 (2026-12-08)
 
 **Sessions get a view of their own: a Sessions tab in the sidebar and an overview that shows which agent runs where and on which card. The web app gets tabs on wide windows, and desktop windows no longer keep growing in memory.** No database migration; upgrade the server together with or before the web app.

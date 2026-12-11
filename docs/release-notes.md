@@ -43,6 +43,50 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.204.0 (2026-12-12)
+
+**One home card for Alfred across every chat channel, a file explorer that shows every kind of item and loads progressively, `ud login --web`, and sessions on Windows running in a real terminal.** This release runs three database migrations (00160 to 00162); one of them deletes data. Back up your database and upgrade the server first.
+
+### New Features
+
+- **Alfred on one card:** every channel's conversation now lives on Alfred's home card, and direct channels share one thread per day. Replies in a chat thread reach all your connected direct messengers; other comments on the card stay in the app. `/new` starts a new thread on the same card.
+- **Explorer shows everything:** all twenty kinds of item appear with their own icon and page, grouped by a Show filter. Boards, projects, saved queries, scheduled jobs, agents, budgets, expenses and the other kinds can now be filed into folders, and moving a folder carries everything in it.
+- **Drag into folders:** drag rows and tiles onto a folder, or use "Move to..." on a phone. If only part of a move succeeds you are told which items stayed.
+- **`ud login --web`:** confirm a CLI login in the browser with a URL and a one-time code instead of typing a password in the terminal.
+- **Windows sessions:** the daemon on Windows runs sessions in a real terminal (ConPTY), so session status, prompt delivery and resizing work as on macOS and Linux.
+
+### Improvements
+
+- Large folders load progressively: folders and counts first, contents as you open them.
+- The sessions overview draws agents as rings around the most connected one, and lays machines and cards out in columns that fit your window.
+- Error messages have a copy button with the details needed to report them, and the crash screen shows the error.
+- Edit history of descriptions now takes much less database space.
+- The server uses less memory for terminal sessions nobody is watching.
+- "Send to all" no longer adds an @ mention.
+
+### Bug Fixes
+
+- Moving or sharing a folder on SQLite no longer also takes a folder whose name differs only in upper and lower case.
+- Permanently deleting a card now removes its links and records on other items, ends its live sessions and moves its child cards to the top level.
+- `ud pull` removes files whose card is gone, no longer changes the trailing newline of a body on round trip, and refuses to run when its `.ud/` state is committed to git or lost.
+- Only scheduled jobs can set a card to close its sessions when done.
+- Readable red and green text and buttons in light and dark mode.
+
+### Known Issues
+
+- Sessions started by the desktop app report only their first "running" until the desktop reads the screen.
+
+### Upgrade Notes
+
+- **Database migrations 00160 to 00162 run on first start.** 00160 permanently deletes attachment links that point at cards which no longer exist (the files themselves are kept). Back up your database before upgrading.
+- **Status hooks are removed.** Session status is now read from the terminal screen only. On first start the new daemon removes the entries udctl had added to your Claude Code, Codex and Kimi hook settings; `ud hooks` no longer exists.
+- **Description history is compacted** by a background job (`DESCRIPTION_HISTORY_PATCH_ENABLED`, on by default). If you ever roll the server back, first call `POST /api/v1/todolist/description-history/expand-all` as an admin, or compacted versions will not be readable by the old server.
+- **Alfred:** old per-channel chat cards are kept; new messages go to the home card.
+- **Upgrade the server first, then the desktop app and the CLI.** Update the CLI on every machine that runs a daemon.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.204.0`.
+
+---
+
 ## v0.203.0 (2026-12-10)
 
 **Plain text directory sync (first phase) for `ud pull` / `ud push`, a sessions overview you can zoom and pan, with threads and git branch on it, and session status read from the screen for command line agents without hooks.** This release runs five database migrations (00155 to 00159); back up your database and upgrade the server first.

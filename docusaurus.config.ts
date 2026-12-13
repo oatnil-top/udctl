@@ -295,6 +295,10 @@ const config: Config = {
           title: 'More',
           items: [
             {
+              label: 'History',
+              to: '/history',
+            },
+            {
               label: 'Contact',
               to: '/contact',
             },

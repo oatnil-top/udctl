@@ -71,6 +71,10 @@
     "message": "GitHub 讨论区",
     "description": "The label of footer link with label=GitHub Discussions"
   },
+  "link.item.label.History": {
+    "message": "历史",
+    "description": "The label of footer link with label=History linking to /history"
+  },
   "link.item.label.Contact": {
     "message": "联系我们",
     "description": "The label of footer link with label=Contact linking to /contact"

@@ -98,6 +98,10 @@ input{font:inherit;color:inherit}
 .box-ft{display:flex;align-items:center;gap:6px;padding:0 8px 8px 10px;font-size:11px;color:var(--muted)}
 .rcp{height:20px;padding:0 7px;border-radius:10px;border:1px solid var(--line);font-size:11px;display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
 .rcp[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
+/* the "Send to" row: collapsed to one line, opened to one pill per agent (product ThreadReplyComposer.tsx) */
+.sendto{display:flex;align-items:center;gap:4px;min-width:0;flex:1;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.st-sum{display:inline-flex;align-items:center;gap:2px;flex-shrink:0;color:var(--muted)}.st-sum:hover{color:var(--ink)}
+.st-down{display:inline-flex;transform:rotate(90deg)}.sendto .rcp{flex-shrink:0}
 .sendb{width:26px;height:26px;border-radius:13px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;margin-left:4px}
 .pane{width:46%;min-width:360px;max-width:640px;flex-shrink:0;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .pane.full{width:auto;max-width:none;flex:1;border-left:0}
@@ -123,8 +127,18 @@ input{font:inherit;color:inherit}
 .notice{flex-shrink:0;display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
 .cardbody{flex:1;min-height:0;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 .cardbody h2{margin:0;font-size:18px;font-weight:600;text-wrap:balance}
-.props{display:flex;flex-wrap:wrap;gap:6px 8px;font-size:12px}
-.prop{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:11px}
+/* the card head (product CardHeadRow.tsx): status button and menu, tag pills with a remove cross, "+ Tag" */
+.chead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;min-width:0}
+.cpill{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:100%;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+button.cpill:hover,button.cpill[aria-expanded="true"]{background:var(--hover)}
+.st-ic{display:inline-flex}
+.stmenu{left:0;right:auto;top:28px;min-width:170px}.stmenu button{display:flex;align-items:center;gap:8px;text-align:left}
+.ctag{gap:2px;padding-right:4px}.ctag-x{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:8px;color:var(--muted);opacity:0}
+.ctag:hover .ctag-x,.ctag-x:focus-visible{opacity:1}.ctag-x:hover{background:var(--hover);color:var(--ink)}
+@media (hover:none){.ctag-x{opacity:1}}
+.ctag-add{display:inline-flex;align-items:center;gap:2px;height:24px;padding:0 6px;border-radius:12px;color:var(--muted)}.ctag-add:hover{color:var(--ink);background:var(--hover)}
+.ctag-in input{height:24px;width:120px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:12px}
+.cdue{font-size:12px;color:var(--muted);margin-top:-6px}
 .cardbody p{margin:0;line-height:1.7;max-width:60ch}
 .nt{border-top:1px solid var(--line);padding:9px 0;display:flex;flex-direction:column;gap:2px}
 .nt:last-child{border-bottom:1px solid var(--line)}
@@ -154,7 +168,8 @@ button.s-row[aria-current="true"]{color:var(--ink)}
 .acct{flex-shrink:0;display:flex;align-items:center;gap:10px;padding:7px 12px 7px 22px;border-top:1px solid var(--line);width:100%;box-sizing:border-box;color:var(--muted)}
 .xp{width:260px;flex-shrink:0;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .tr{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;height:28px;padding-right:10px;font-size:13px}
-.tr svg{color:var(--muted);flex-shrink:0}.tr.open>.chev{transform:rotate(90deg)}.tr.cur{background:var(--hover);font-weight:500}
+.tr svg{color:var(--muted);flex-shrink:0}
+.unf-sep{border-top:1px solid var(--line);margin:6px 12px 4px}.tr.unf{color:var(--muted)}.tr.unf:hover{color:var(--ink)}.tr.unf .trail{font-size:11px;font-variant-numeric:tabular-nums}.tr.open>.chev{transform:rotate(90deg)}.tr.cur{background:var(--hover);font-weight:500}
 .fl{position:absolute;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
 @media (max-width:760px){.xp{display:none}.fl{left:8px!important;right:8px;width:auto!important}}
 .mach-hd{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:8px 12px 8px 22px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
@@ -449,7 +464,7 @@ button.ov-fh:hover{background:var(--hover)}
 .nt-tile{display:flex;align-items:center;gap:10px;height:48px;min-width:0;box-sizing:border-box;padding:0 12px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-weight:500}
 .nt-tile:hover{background:var(--hover);color:var(--ink)}
 .nt-tile[aria-checked="true"]{border-color:var(--ink);color:var(--ink);background:var(--hover)}
-.nt-tile.add{border-style:dashed;font-weight:400}
+.nt-tile.add{border-style:dashed;font-weight:400}.nt-tile.more{font-weight:400}
 .nt-tile .av{width:24px;height:24px;font-size:11px}
 .nt-tn{display:flex;flex-direction:column;min-width:0;flex:1}
 .nt-run{display:inline-flex;align-items:center;gap:4px;font-size:11px;flex-shrink:0;font-variant-numeric:tabular-nums}

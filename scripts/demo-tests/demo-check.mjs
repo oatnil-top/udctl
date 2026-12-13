@@ -103,10 +103,18 @@ const WALK = [
   ['rail back to sidebar', async (p) => { await click(p, 'body', { position: { x: 1400, y: 880 } }); await click(p, '.rviews [data-v="conv"]'); await click(p, '[data-act="rail"]'); await click(p, '.vtab[data-v="conv"]'); }],
   ['side chat beside a page', async (p) => { await click(p, '.vsw [data-m="member"]'); await click(p, '.c-row[data-id="export"]'); }],
   ['conversation: export', async (p) => { await click(p, '[data-act="chatClose"]'); await click(p, '.wtab-b[data-id="3"]'); }],
+  // card 85aef998: "Send to" opened (tester is unsubscribed, so only dev is offered), then dev switched off and on again
+  ['send to: opened', async (p) => { await click(p, '.reply .st-sum'); await expect(p, () => [...document.querySelectorAll('.reply .sendto .rcp')].map((b) => b.dataset.p).join() === 'dev', 'only dev offered'); }],
+  ['send to: dev off', async (p) => { await click(p, '.reply .rcp[data-p="dev"]'); await expect(p, () => document.querySelector('.reply .rcp[data-p="dev"]').getAttribute('aria-pressed') === 'false', 'dev switched off'); await click(p, '.reply .rcp[data-p="dev"]'); }],
   ['session pane', (p) => click(p, '.hbtn[data-act="stream"]')],
   ['session pane: second tab', (p) => click(p, '.tab[data-act="tab"]:nth-child(2)')],
   ['session pane full', (p) => click(p, '[data-act="paneFull"]')],
   ['card pane', async (p) => { await click(p, '[data-act="paneClose"]'); await click(p, '.cardbtn'); }],
+  // card 85aef998: the card head changed in place (product CardHeadRow.tsx): status menu of seven, a tag added and removed
+  ['card pane: status menu', async (p) => { await click(p, '.pane [data-act="stMenu"]'); await expect(p, () => document.querySelectorAll('.stmenu [data-act="stSet"]').length === 7, 'seven statuses'); }],
+  ['card pane: status changed', async (p) => { await click(p, '.stmenu [data-v="pending"]'); await expect(p, () => !document.querySelector('.stmenu') && /等待中|Pending/.test(document.querySelector('.pane [data-act="stMenu"]').textContent), 'status now pending'); }],
+  ['card pane: tag added', async (p) => { await click(p, '.pane [data-act="tagAdd"]'); await p.fill('#tag-input', 'qa'); await p.press('#tag-input', 'Enter'); await expect(p, () => !!document.querySelector('.pane .ctag-x[data-t="qa"]') && !document.getElementById('tag-input'), 'tag qa on the card'); }],
+  ['card pane: tag removed', async (p) => { await click(p, '.pane .ctag-x[data-t="qa"]'); await expect(p, () => !document.querySelector('.pane .ctag-x[data-t="qa"]'), 'tag qa gone'); }],
   ['participants popover', (p) => p.hover('.hd .pp').catch(() => {})],
   ['more menu', (p) => click(p, '[data-act="menu"]')],
   ['not-wired notice', (p) => click(p, '.menu [data-act="nyi"]', { wait: 200 })],
@@ -122,7 +130,17 @@ const WALK = [
   ['empty page', async (p) => { await click(p, '[data-act="noteClose"]'); await click(p, '.vtab[data-v="pages"]'); await click(p, '.nv[data-act="page"] >> nth=2'); }],
   ['card page', async (p) => { await click(p, '.vtab[data-v="tree"]'); await click(p, '.tr[data-act="page"]'); }],
   ['agents page', async (p) => { await click(p, '.vtab[data-v="pages"]'); await click(p, '.pages .nv >> nth=5'); }],
+  // card 85aef998: a ninth agent folds the new-conversation tiles (product AgentTiles.tsx): 7 shown, the new one picked among them
+  ['new conversation: nine agents folded', async (p) => {
+    await click(p, '[data-act="addAgent"]'); await p.fill('#na-name', 'qa-agent'); await p.press('#na-name', 'Enter');
+    await expect(p, () => document.querySelectorAll('.nt-tile[data-to]').length === 7 && /9/.test(document.querySelector('[data-act="ntMore"]').textContent) && document.querySelector('.nt-tile[aria-checked="true"]').textContent.includes('qa-agent'), '7 tiles, show all 9, qa-agent picked');
+  }],
+  ['new conversation: all nine', async (p) => { await click(p, '[data-act="ntMore"]'); await expect(p, () => document.querySelectorAll('.nt-tile[data-to]').length === 9, 'nine tiles'); }],
 ];
+// a step's own assertion: fails the step (and so the check) when the page does not show what it should
+async function expect(page, fn, what) {
+  if (!(await page.evaluate(fn))) throw new Error(`expected: ${what}`);
+}
 
 async function walk(browser, lang, { clockAt } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });

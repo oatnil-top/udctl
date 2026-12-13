@@ -48,6 +48,7 @@ var T = {
   machines: 'Machines', machinesOn: function (n) { return n + ' online'; }, online: 'online', offline: 'offline',
   locate: 'Reveal current card', graph: 'Graph', refresh: 'Refresh', openFull: 'Open full page', searchTree: 'Search folders and cards',
   pinned: 'Pinned', folders: 'Folders', unfiled: 'Unfiled',
+  unfiledTip: 'Everything with no path is here, whatever its type. Drag it into a folder and it leaves here; this is not a folder, so it cannot be deleted or renamed.',
   minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', startWriting: 'Start writing...', clear: 'Clear', save: 'Save',
   searchPh: 'Search cards, conversations, files', backToList: 'Back to the list',
   hints: [['pin', 'Drag a row to the top to pin it, or right-click the row'], ['card', 'The two small icons at the top right: by member, or by card'], ['rail', 'Collapse the sidebar and these people stay in a rail on the left']],
@@ -63,7 +64,9 @@ var T = {
   naName: 'Name', naNamePh: 'e.g. release-notes', naPrinciples: 'How it should work (principles)', naPrinciplesPh: 'A sentence or two on what it is responsible for',
   naOmitted: 'No machine, CLI or skills to pick in the demo.', naCreate: 'Create and send it a first message',
   cardLabel: 'Card', notes: 'Notes',
-  status: { doing: 'In progress', todo: 'To do' },
+  status: { 'todo': 'Todo', 'in-progress': 'In Progress', 'pending': 'Pending', 'stale': 'Stale', 'done': 'Completed', 'archived': 'Archived', '': 'Document' },
+  addTag: 'Tag', addTagPh: 'Add a tag', removeTag: function (t) { return 'Remove tag ' + t; },
+  changeStatus: function (s) { return 'Change task status. Current status: ' + s; },
   defaultCardDesc: 'This card has no description in the demo.',
   cardPageTip: 'Collapse the sidebar, click an agent in the rail on the left, then "Say something to": the conversation opens in a column beside the rail and this card stays put.',
   /* conversation page */
@@ -82,7 +85,10 @@ var T = {
   sessionsHere: 'Sessions in this conversation',
   openedSession: function (n, t) { return n + ' started a session: ' + t; }, view: 'View',
   answering: function (n) { return n + ' is answering'; }, recommended: 'Recommended',
-  reply: 'Reply', replyEnter: 'Reply, Enter to send', rcpTip: 'Click to choose whether this message goes to it', noAgentHere: 'No agent in this conversation',
+  reply: 'Reply', replyEnter: 'Reply, Enter to send', noAgentHere: 'No agent in this conversation',
+  st: { lead: 'Send to', some: 'This one only to', none: 'This one goes to no agent', all: 'Send to all', allMuted: 'Every agent in this conversation has unsubscribed',
+    names: function (n) { return 'Send to ' + n; }, sep: ', ', more: function (n, count) { return n + ' and ' + (count - 2) + ' more'; },
+    toggle: 'This message only: click to decide whether it goes to this agent. Resets after sending; does not change the subscription', summaryTip: 'Open to pick people for this message only. To keep someone from hearing at all, unsubscribe them in the header' },
   attach: 'Attach a file', enterToSend: 'Enter to send', send: 'Send',
   nyi: "This isn't wired up in the demo",
   /* side chat column */
@@ -118,6 +124,7 @@ var T = {
   nt: {
     modeChat: 'Chat', modeNote: 'Quick note', mode: 'New tab', agents: 'Agents', addAgent: 'New agent',
     running: function (n) { return pl(n, 'session', 'sessions') + ' running'; },
+    showAll: function (n) { return 'Show all ' + n; }, showFewer: 'Show fewer',
     hintTab: 'Once you send the first message, this tab becomes that conversation. It gets a conversation card of its own, not one of your cards.',
     hintPage: 'Once you send the first message, this page becomes that conversation. It gets a conversation card of its own, not one of your cards.',
     goTo: 'Go to', recentCards: 'Recently opened cards', alreadyOpen: 'Open in a tab',
@@ -251,11 +258,11 @@ function data(now, H, R) {
     'rel:rel': { kind: 'term', lines: ['$ git log --oneline v2.3.0..HEAD | wc -l', '      31', '<dim>The release notes draft is on the card, waiting for your read</dim>'] }
   };
   var CARDS = {};
-  CARDS['Alfred · Telegram @you'] = { status: 'doing', due: '', tags: ['Alfred'], desc: 'Your day-by-day conversations with Alfred live on this card: what you say in the app and on Telegram, one conversation a day.', notes: [] };
-  CARDS[EXPORT] = { status: 'doing', due: H.inDays(1), tags: ['bug', 'export'], desc: 'At phone width (360px) the fixed bar at the bottom of the export page covers the "Export" button, so it cannot be tapped. Desktop is fine. Goal: the button can be reached at any width, desktop unchanged.', notes: [['dev', '9 min ago', 'Cause and fix: the position: fixed bottom bar covered the button; the button now flows with the content. PR 412.'], ['tester', '12 min ago', 'Regression report: 38 cases, case 7 failed before the fix, all pass after it.']] };
+  CARDS['Alfred · Ledger'] = { status: 'in-progress', due: '', tags: ['alfred'], desc: "Alfred's memory ledger. Your chats with Alfred, from every channel, are the threads under this card: one a day.", notes: [] };
+  CARDS[EXPORT] = { status: 'in-progress', due: H.inDays(1), tags: ['bug', 'export'], desc: 'At phone width (360px) the fixed bar at the bottom of the export page covers the "Export" button, so it cannot be tapped. Desktop is fine. Goal: the button can be reached at any width, desktop unchanged.', notes: [['dev', '9 min ago', 'Cause and fix: the position: fixed bottom bar covered the button; the button now flows with the content. PR 412.'], ['tester', '12 min ago', 'Regression report: 38 cases, case 7 failed before the fix, all pass after it.']] };
   CARDS['Export regression cases'] = { status: 'todo', due: '', tags: ['testing'], desc: 'The 38 regression cases for export, run after every change to export code. Case 7 checks the button can be tapped on narrow screens.', notes: [['tester', 'Yesterday', 'Case 7 now covers 360 and 320.']] };
-  CARDS['Settings page regroup'] = { status: 'doing', due: H.inDays(5), tags: ['design'], desc: 'The settings page lists fourteen entries flat. Goal: four groups, the common ones first, one line explaining each group.', notes: [['designer', '14 min ago', 'Proposal: Account, Notifications, Appearance, Data; whether Notifications stands alone is open.']] };
-  CARDS['Customer quote'] = { status: 'doing', due: H.inDays(3), tags: ['sales'], desc: 'The yearly quote for a customer. Version three switches to tiered pricing: the more they use, the lower the unit price.', notes: [['Quote helper', 'Yesterday', 'Version three: three price tiers, total 4% below version two.']] };
+  CARDS['Settings page regroup'] = { status: 'in-progress', due: H.inDays(5), tags: ['design'], desc: 'The settings page lists fourteen entries flat. Goal: four groups, the common ones first, one line explaining each group.', notes: [['designer', '14 min ago', 'Proposal: Account, Notifications, Appearance, Data; whether Notifications stands alone is open.']] };
+  CARDS['Customer quote'] = { status: 'in-progress', due: H.inDays(3), tags: ['sales'], desc: 'The yearly quote for a customer. Version three switches to tiered pricing: the more they use, the lower the unit price.', notes: [['Quote helper', 'Yesterday', 'Version three: three price tiers, total 4% below version two.']] };
   var TREE = [
     { n: 'Product', open: true, kids: [{ n: 'Export', kids: [{ c: EXPORT }, { c: 'Export regression cases' }] }, { n: 'Board', kids: [{ c: 'Cards vanish on board drag' }] }, { c: 'Settings page regroup' }, { c: 'Unify empty states' }] },
     { n: 'Releases', kids: [{ c: 'Release ' + REL }, { c: 'Import guide' }] },
@@ -278,7 +285,7 @@ function data(now, H, R) {
     TREE_PINS: ['Release ' + REL, 'Settings page regroup'],
     NEW_TAB_PAGES: ['Folders', 'Calendar', 'Search', 'Accounts'],
     START_PAGE: T.today, TAB3_PAGE: 'Settings page regroup', PAGE_AGENTS: 'Agents and machines', PAGE_SESSIONS: 'Sessions', SERVER: S.where.server,
-    ALFRED_CARD: 'Alfred · Telegram @you', SUGGEST_CARD: 'Export regression cases'
+    ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: 'Export regression cases'
   };
 }
 return { lang: 'en', T: T, S: S, data: data };

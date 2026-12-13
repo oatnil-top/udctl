@@ -127,7 +127,24 @@ function edgePath(e) {
   return 'M' + r(e.from.x) + ' ' + r(e.from.y) + 'C' + mx + ' ' + r(e.from.y) + ' ' + mx + ' ' + r(e.to.y) + ' ' + r(e.to.x) + ' ' + r(e.to.y);
 }
 
-var DemoSessions = { state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy, geometry: geometry, scaleFor: scaleFor, layout: layout, edgePath: edgePath,
+/* One folding rule for long agent lists (product lib/fold-list.ts, card 549b1ec0): the new-conversation tiles and the
+   overview's agent lists show the first `limit` (7) and fold the rest behind a "show all N" toggle; one item over the
+   limit is shown rather than folded. foldable: whether the toggle is drawn, also while expanded. */
+var FOLD_LIMIT = 7;
+function foldList(items, expanded, limit) {
+  limit = limit || FOLD_LIMIT;
+  var foldable = items.length > limit + 1;
+  if (expanded || !foldable) return { shown: items.slice(), hidden: 0, foldable: foldable };
+  return { shown: items.slice(0, limit), hidden: items.length - limit, foldable: foldable };
+}
+/* the new-conversation tiles (product new-tab/new-conversation.ts visibleTiles): the picked one always stays in view */
+function visibleTiles(ids, picked, expanded) {
+  var f = foldList(ids, expanded);
+  if (f.hidden && ids.indexOf(picked) >= 0 && f.shown.indexOf(picked) < 0) f.shown[FOLD_LIMIT - 1] = picked;
+  return f;
+}
+
+var DemoSessions = { foldList: foldList, visibleTiles: visibleTiles, state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy, geometry: geometry, scaleFor: scaleFor, layout: layout, edgePath: edgePath,
   SIZES: { AGENT_H: AGENT_H, FRAME_HEAD: FRAME_HEAD, BLOCK_H: BLOCK_H, CARD_H: CARD_H, REST_LABEL_H: REST_LABEL_H, REST_ROW_H: REST_ROW_H, MIN_W: MIN_W, MAX_W: MAX_W, MIN_SCALE: MIN_SCALE }, SERVER: SERVER };
 root.DemoSessions = DemoSessions;
 if (typeof module === 'object' && module.exports) module.exports = DemoSessions;

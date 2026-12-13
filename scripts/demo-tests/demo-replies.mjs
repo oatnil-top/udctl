@@ -14,6 +14,8 @@
 //   10 a card title or conversation name cut inside an English word or cut without an ellipsis; Chinese cut as before (c10ff898)
 //   11 the overview not following a run: dev's spawned session not appearing as a block and leaving again, or the sidebar's
 //      sessions count not equal to the working blocks on the board while it changes (card 4bc39a0c)
+//   12 "Send to" not deciding for one message only: with tester switched off, the message not naming dev, or the row not
+//      back to "send to all", folded, after the send; with every agent off, someone answering (card 85aef998)
 // Usage: [DEMO_ONLY=<check>,...] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
 // Not part of npm run test:demo (needs a browser and about two minutes); outside static/, never published.
 import http from 'node:http';
@@ -328,6 +330,47 @@ async function overviewFollows(browser, lang, sentence) {
   await ctx.close();
 }
 
+// 12: the "Send to" row (product ThreadReplyComposer.tsx): this message only, then back to all, folded
+async function sendToOnce(browser, lang) {
+  const where = `${lang} 12`, zh = lang === 'zh';
+  const { ctx, page } = await open(browser, lang);
+  await page.click('.wtab-b[data-id="3"]'); // export: dev and tester, tester unsubscribed in the header
+  await page.waitForSelector('#reply-input');
+  const row = () => page.evaluate(() => { const s = document.querySelector('.reply .st-sum'); return { text: s.textContent, open: s.getAttribute('aria-expanded'), pills: [...document.querySelectorAll('.reply .sendto .rcp')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')) }; });
+  const a = await row();
+  if (a.text !== (zh ? '发给全部' : 'Send to all') || a.open !== 'false') fail(where, `starts as ${JSON.stringify(a)}`);
+  // subscribe tester again from the header, then open the row: both offered
+  await page.evaluate(() => document.querySelector('[data-act="mute"][data-k="export:tester"]').click());
+  await page.click('.reply .st-sum');
+  const b = await row();
+  if (b.pills.join() !== '@dev=true,@tester=true') fail(where, `opened: ${b.pills.join()}`);
+  await page.fill('#reply-input', zh ? '先跑一遍再说' : 'run it once first');
+  await page.click('.reply .rcp[data-p="tester"]');
+  const typed = await page.inputValue('#reply-input');
+  if (typed !== (zh ? '先跑一遍再说' : 'run it once first')) fail(where, `switching tester off changed the reply box: ${typed}`);
+  const c = await row();
+  if (c.text !== (zh ? '这一条只发给' : 'This one only to')) fail(where, `with tester off the lead reads ${c.text}`);
+  await page.press('#reply-input', 'Enter');
+  await page.waitForTimeout(200);
+  const sent = await page.evaluate(() => [...document.querySelectorAll('#main .msgs .msg.mine .body')].pop().textContent);
+  const d = await row();
+  if (!sent.startsWith('@dev ')) fail(where, `the message does not name dev: ${sent}`);
+  else if (d.text !== (zh ? '发给全部' : 'Send to all') || d.open !== 'false') fail(where, `after the send the row is ${JSON.stringify(d)}`);
+  else ok(where, `tester off: sent "${sent}", row back to "${d.text}", folded`);
+  await page.waitForFunction(() => !document.querySelector('#main .msgs > .pend'), null, { timeout: 12000 }).catch(() => {});
+  // every agent off: the message goes to nobody, nobody answers
+  await page.click('.reply .st-sum');
+  await page.click('.reply .rcp[data-p="dev"]');
+  await page.click('.reply .rcp[data-p="tester"]');
+  if ((await row()).text !== (zh ? '这一条不发给任何 agent' : 'This one goes to no agent')) fail(where, `all off reads ${(await row()).text}`);
+  await page.fill('#reply-input', zh ? '记一下' : 'just a note');
+  await page.press('#reply-input', 'Enter');
+  await page.waitForTimeout(800);
+  if (await page.locator('#main .msgs > .pend').count()) fail(where, 'someone answers a message sent to no agent');
+  else ok(where, 'all off: nobody answers');
+  await ctx.close();
+}
+
 const only = process.env.DEMO_ONLY ? process.env.DEMO_ONLY.split(',') : null; // e.g. DEMO_ONLY=machineSession,stopIt
 const browser = await chromium.launch();
 try {
@@ -346,6 +389,7 @@ try {
     await run(followsLast);
     await run(titles);
     await run(overviewFollows, bug);
+    await run(sendToOnce);
   }
 } finally {
   await browser.close();

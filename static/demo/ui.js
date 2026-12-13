@@ -52,7 +52,7 @@ function R(id, title, card, owner, parts, ago, last, extra) {
   return r;
 }
 function initialState() {
-  return { gpage: {}, ldg: {}, note: 'closed', noteMax: false, noteText: '', hints: { pin: true, card: true, rail: true }, sideUsed: false, rowMenu: null, newAgent: false, pins: { member: ['alfred'], card: [] }, drag: null, mute: { 'export:tester': true }, tabs: [], tabId: 2, tabSeq: 4, idleOpen: false, ovOnly: null, ntMode: 'chat', flash: null, chat: null, sv: 'sess', page: D.PAGE_SESSIONS, blk: { boards: true }, fold: {}, explorer: false, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, pinned: {}, dismissed: {}, mode: 'member', more: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
+  return { gpage: {}, ldg: {}, note: 'closed', noteMax: false, noteText: '', hints: { pin: true, card: true, rail: true }, sideUsed: false, rowMenu: null, newAgent: false, pins: { member: ['alfred'], card: [] }, drag: null, mute: { 'export:tester': true }, sendOff: {}, sendOpen: {}, stMenu: null, tagAdd: null, ntMore: false, tabs: [], tabId: 2, tabSeq: 4, idleOpen: false, ovOnly: null, ntMode: 'chat', flash: null, chat: null, sv: 'sess', page: D.PAGE_SESSIONS, blk: { boards: true }, fold: {}, explorer: false, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, pinned: {}, dismissed: {}, mode: 'member', more: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
     /* starting screen (card 4d34dcff, note 8dc0db37 2): the sessions overview in tab 2, the sidebar on sessions; at 760
        and below the same state shows only the sidebar's session list (the product has no overview there).
        conv stays 'a-today' for "back to a conversation"; Alfred's row starts open so the auto tour's narrow table
@@ -376,7 +376,7 @@ function sidebar() {
     + '<div class="foot" style="display:flex;gap:8px;align-items:center;justify-content:flex-end">' + footHtml() + '</div></div>' + floatPanel();
 }
 /* ---------- the rest of today's sidebar, carried over as it is ---------- */
-var IS = { grid: '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', tree: '<path d="M4 5h6l2 2h8v4H4zM9 15h11v4H9zM6 11v6h3"/>', kanban: '<rect x="4" y="4" width="4" height="14" rx="1"/><rect x="10" y="4" width="4" height="9" rx="1"/><rect x="16" y="4" width="4" height="12" rx="1"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', bank: '<path d="M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>', folder: '<path d="M4 6h6l2 2h8v10H4z"/>', bot: '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/>', doc: '<path d="M6 4h9l4 4v12H6z"/><path d="M14 4v5h5"/>', file: '<path d="M6 4h9l4 4v12H6z"/>', pig: '<circle cx="12" cy="13" r="6"/><path d="M12 10v6M10 12h4"/>' };
+var IS = { inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>', grid: '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>', sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', tree: '<path d="M4 5h6l2 2h8v4H4zM9 15h11v4H9zM6 11v6h3"/>', kanban: '<rect x="4" y="4" width="4" height="14" rx="1"/><rect x="10" y="4" width="4" height="9" rx="1"/><rect x="16" y="4" width="4" height="12" rx="1"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', bank: '<path d="M4 10l8-5 8 5M6 10v8M10 10v8M14 10v8M18 10v8M4 20h16"/>', folder: '<path d="M4 6h6l2 2h8v10H4z"/>', bot: '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/>', doc: '<path d="M6 4h9l4 4v12H6z"/><path d="M14 4v5h5"/>', file: '<path d="M6 4h9l4 4v12H6z"/>', pig: '<circle cx="12" cy="13" r="6"/><path d="M12 10v6M10 12h4"/>' };
 function navRow(label, icon, trail, over) {
   var cur = S.view === 'home' && S.page === label;
   return '<button class="hov nv' + (cur ? ' cur' : '') + '" data-act="page" data-p="' + esc(label) + '"' + (cur ? ' aria-current="page"' : '') + '>' + (icon ? svg(icon) : '') + '<span class="t" style="flex:1">' + esc(label) + '</span>' + (trail ? '<span class="trail"' + (over ? ' style="color:#c2570c"' : '') + '>' + esc(trail) + '</span>' : '') + '</button>';
@@ -419,7 +419,8 @@ function treeBody() {
     + '<div style="padding:8px 12px 4px"><input id="xp-search" aria-label="' + esc(T.searchTree) + '" placeholder="' + esc(T.searchTree) + '" style="width:100%;box-sizing:border-box;height:28px;border:1px solid var(--line);border-radius:6px;padding:0 8px;background:var(--bg)"></div>'
     + '<div class="scroll"><div class="sb-g" style="padding-left:12px">' + esc(T.pinned) + '</div>' + D.TREE_PINS.map(function (c) { return '<button class="tr hov" style="padding-left:12px" data-act="page" data-p="' + esc(c) + '">' + svg(I2.pin, 13) + '<span class="t">' + esc(c) + '</span></button>'; }).join('')
     + '<div class="sb-g" style="padding-left:12px;padding-top:10px">' + esc(T.folders) + '</div>' + treeRows(TREE, 0, '')
-    + '<button class="tr hov mu" style="padding-left:12px;margin-top:6px" data-act="page" data-p="' + esc(T.unfiled) + '">' + esc(T.unfiled) + ' · 6</button>'
+    /* the Unfiled row (product ExplorerUnfiledRow.tsx): a thin line, then inbox icon, name, count; not a folder, as its hover says */
+    + '<div class="unf-sep"></div><button class="tr hov unf" style="padding-left:12px" data-act="page" data-p="' + esc(T.unfiled) + '" title="' + esc(T.unfiledTip) + '">' + svg(IS.inbox, 14) + '<span class="t" style="flex:1">' + esc(T.unfiled) + '</span><span class="trail">6</span></button>'
     + '</div>';
 }
 var PEN = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>';
@@ -462,7 +463,7 @@ function main() {
         + '<div class="mu" style="font-size:12px">' + esc(T.naOmitted) + '</div>'
         + '<button class="chip" aria-pressed="true" style="align-self:flex-start">' + esc(T.naCreate) + '</button></form>' : '') + '</div>'; }
   if (allCards()[S.page]) { var pc = cardOf(S.page);
-    return '<div class="band"><h1>' + esc(S.page) + '</h1><span class="mu" style="font-size:12px">' + esc(T.cardLabel) + '</span></div><div class="page"><div class="cardbody" style="padding:0;max-width:680px;overflow:visible"><h2>' + esc(S.page) + '</h2>' + cardProps(pc) + '<p style="color:var(--ink)">' + esc(pc.desc) + '</p>'
+    return '<div class="band"><h1>' + esc(S.page) + '</h1><span class="mu" style="font-size:12px">' + esc(T.cardLabel) + '</span></div><div class="page"><div class="cardbody" style="padding:0;max-width:680px;overflow:visible"><h2>' + esc(S.page) + '</h2>' + cardProps(S.page, pc, false) + '<p style="color:var(--ink)">' + esc(pc.desc) + '</p>'
       + cardNotes(pc)
       + '<p style="margin-top:14px">' + esc(T.cardPageTip) + '</p></div></div>'; }
   /* note 4.3: a page the demo does not draw says so in one line and offers the way back to a conversation */
@@ -491,10 +492,14 @@ function newTabPage() {
     + '<span class="seg nt-seg" role="group" aria-label="' + esc(T.nt.mode) + '"><button data-act="ntMode" data-m="chat" aria-pressed="' + (S.ntMode !== 'note') + '">' + esc(T.nt.modeChat) + '</button><button data-act="ntMode" data-m="note" aria-pressed="' + (S.ntMode === 'note') + '">' + esc(T.nt.modeNote) + '</button></span>';
   if (S.ntMode === 'note') h += '<div class="box nt-note"><textarea id="nt-note" aria-label="' + esc(T.nt.modeNote) + '" placeholder="' + esc(T.nt.notePh) + '">' + esc(S.noteText || '') + '</textarea>'
     + '<div class="box-ft"><span>' + esc(T.nt.noteKeyHint(MOD)) + '</span><button type="button" class="chip" style="margin-left:auto" aria-pressed="true" data-act="ntSave">' + esc(T.nt.saveNote) + '</button></div></div>';
-  else h += '<div class="nt-tiles" role="radiogroup" aria-label="' + esc(T.nt.agents) + '">' + tiles.map(tile).join('') + '<button class="nt-tile add" data-act="addAgent">' + svg(I.plus, 14) + '<span class="t">' + esc(T.nt.addAgent) + '</span></button></div>'
+  else { var vt = SX.visibleTiles(tiles, to, S.ntMore);
+    h += '<div class="nt-tiles" role="radiogroup" aria-label="' + esc(T.nt.agents) + '">' + vt.shown.map(tile).join('')
+    /* past 8 tiles the rest fold behind "show all N" (product AgentTiles.tsx) */
+    + (vt.foldable ? '<button class="nt-tile more" data-act="ntMore" aria-expanded="' + S.ntMore + '">' + svg(S.ntMore ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>', 14) + '<span class="t">' + esc(S.ntMore ? T.nt.showFewer : T.nt.showAll(tiles.length)) + '</span></button>' : '')
+    + '<button class="nt-tile add" data-act="addAgent">' + svg(I.plus, 14) + '<span class="t">' + esc(T.nt.addAgent) + '</span></button></div>'
     + '<form class="box nt-box" data-form="compose"><input id="compose-input" aria-label="' + esc(T.firstLine) + '" autocomplete="off" value="' + esc(S.ntDraft || '') + '" placeholder="' + esc(T.sayToEnter(MEMBERS[to].name)) + '">'
     + '<div class="box-ft"><span>' + esc(T.sendTo) + '</span><span class="rcp nt-to" aria-pressed="true">@' + esc(MEMBERS[to].name) + '</span><span style="margin-left:auto">' + esc(T.enterToSend) + '</span><button class="sendb" aria-label="' + esc(T.send) + '" title="' + esc(T.send) + '">' + svg(I2.up, 14) + '</button></div></form>'
-    + '<div class="nt-hint">' + esc(web ? T.nt.hintPage : T.nt.hintTab) + '</div>';
+    + '<div class="nt-hint">' + esc(web ? T.nt.hintPage : T.nt.hintTab) + '</div>'; }
   h += '<div class="nt-dests"><div><div class="nt-h">' + esc(T.nt.goTo) + '</div>' + D.NEW_TAB_PAGES.map(function (p, i) { return dest(p, DI[i]); }).join('') + '</div>'
     + '<div><div class="nt-h">' + esc(T.nt.recentCards) + '</div>' + cards.map(function (c) { return dest(c, IS.doc); }).join('') + '</div></div>';
   return h + '</div></div>';
@@ -603,8 +608,32 @@ function fitVtabs() {
   var spill = [].some.call(v.querySelectorAll('.vtab'), function (b) { return b.scrollWidth > b.clientWidth + 1; });
   if (spill || v.scrollWidth > v.clientWidth + 1) v.classList.add('tight');
 }
-function cardProps(c) {
-  return '<div class="props"><span class="prop"><span class="sdot' + (c.status === 'doing' ? ' run' : '') + '"></span>' + esc(T.status[c.status]) + '</span>' + (c.due ? '<span class="prop">' + esc(T.due(c.due)) + '</span>' : '') + c.tags.map(function (t) { return '<span class="prop mu">' + esc(t) + '</span>'; }).join('') + '</div>';
+/* The card head (product card-head/CardHeadRow.tsx, card b4f54d50): under the title, a status button with a menu of the
+   seven statuses (current ticked), one pill per tag with a remove cross, then "+ Tag" turning into a small input.
+   Every change lands at once in the fabricated CARDS, as the product updates first (reset rebuilds them). The
+   deadline is not on this row: the card pane shows it read-only on a line of its own (product TaskPaneContent.tsx),
+   the card page not at all (the product has it in the properties block, which the demo does not draw). */
+var ST_ORDER = ['todo', 'in-progress', 'pending', 'stale', 'done', 'archived', ''];
+var ST_ICON = { 'todo': ['<circle cx="12" cy="12" r="9"/>', '#94a3b8'], 'in-progress': ['<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', '#3b82f6'],
+  'pending': ['<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>', '#f59e0b'], 'stale': ['<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M12 8v4M12 16h.01"/>', '#ef4444'],
+  'done': ['<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>', '#10b981'], 'archived': ['<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>', '#6b7280'],
+  '': ['<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>', '#8b5cf6'] };
+function stIcon(st) { var i = ST_ICON[st] || ST_ICON.todo; return '<span class="st-ic" style="color:' + i[1] + '">' + svg(i[0], 14) + '</span>'; }
+function cardProps(title, c, withDue) {
+  var k = esc(title), st = c.status || '';
+  var h = '<div class="chead"><span style="position:relative;display:inline-flex"><button type="button" class="cpill" data-act="stMenu" data-c="' + k + '" aria-expanded="' + (S.stMenu === title) + '" aria-label="' + esc(T.changeStatus(T.status[st])) + '">' + stIcon(st) + '<span>' + esc(T.status[st]) + '</span></button>'
+    + (S.stMenu === title ? '<span class="menu stmenu">' + ST_ORDER.map(function (v) { return (v === '' ? '<hr>' : '') + '<button type="button" data-act="stSet" data-c="' + k + '" data-v="' + v + '">' + stIcon(v) + '<span style="flex:1">' + esc(T.status[v]) + '</span>' + (v === st ? svg(I.check, 13) : '') + '</button>'; }).join('') + '</span>' : '') + '</span>'
+    + c.tags.map(function (t) { return '<span class="cpill ctag"><span class="t">' + esc(t) + '</span><button type="button" class="ctag-x" data-act="tagDel" data-c="' + k + '" data-t="' + esc(t) + '" title="' + esc(T.removeTag(t)) + '" aria-label="' + esc(T.removeTag(t)) + '">' + svg(I2.x, 10) + '</button></span>'; }).join('')
+    + (S.tagAdd === title ? '<form class="ctag-in" data-form="tag" data-c="' + k + '"><input id="tag-input" autocomplete="off" aria-label="' + esc(T.addTagPh) + '" placeholder="' + esc(T.addTagPh) + '"></form>'
+      : '<button type="button" class="ctag-add" data-act="tagAdd" data-c="' + k + '">' + svg(I.plus, 12) + esc(T.addTag) + '</button>') + '</div>';
+  if (withDue && c.due) h += '<div class="cdue">' + esc(T.due(c.due)) + '</div>';
+  return h;
+}
+/* a card head change redraws only the card it is on: in a conversation, the pane (the reply box keeps what is typed) */
+function redrawCard() {
+  var p = S.view === 'thread' && S.pane === 'card' && document.querySelector('#main .pane');
+  if (p) p.innerHTML = cardPane(curRow()); else draw('main');
+  if (S.tagAdd) refocus('tag-input');
 }
 function cardNotes(c) {
   return c.notes.length ? '<div><div class="mu" style="font-size:11px;margin-bottom:4px">' + esc(T.notes) + '</div>' + c.notes.map(function (n) { return '<div class="nt"><span style="font-size:11px" class="mu">' + esc(n[0] + ' · ' + n[1]) + '</span><span>' + esc(n[2]) + '</span></div>'; }).join('') + '</div>' : '';
@@ -663,7 +692,8 @@ function tickStream() {
   tickN += 1; if (tickN % 3) return;
   Object.keys(STREAMS).forEach(function (k) { var st = STREAMS[k], s = sessOf(k); if (st.kind === 'term' && !st.script && s && s.run) { streamOf(k); if (st.shown < st.lines.length) { st.shown += 1; termAppend(k, lineHtml(st.lines[st.shown - 1])); } } });
 }
-function cardOf(title) { return CARDS[title] || { status: 'doing', due: '', tags: [], desc: T.defaultCardDesc, notes: [] }; }
+/* kept once made, so the card head's changes to a card the data does not hold stay until reset */
+function cardOf(title) { return CARDS[title] || (CARDS[title] = { status: 'in-progress', due: '', tags: [], desc: T.defaultCardDesc, notes: [] }); }
 function suggestionFor(row) { return row.id === 'export' && !S.dismissed[row.id] && S.paneCard !== D.SUGGEST_CARD ? D.SUGGEST_CARD : null; }
 /* a card link inside a message is written [[card:Title]] in the data, in both languages */
 function bodyHtml(text) {
@@ -703,7 +733,7 @@ function cardPane(row) {
     + '<button class="ic" data-act="paneFull" title="' + esc(S.full ? T.unexpand : T.expand) + '" aria-label="' + esc(S.full ? T.unexpand : T.expand) + '">' + svg(I2.max, 13) + '</button>'
     + '<button class="ic" data-act="paneClose" title="' + esc(T.close) + '" aria-label="' + esc(T.close) + '">' + svg(I2.x, 13) + '</button></div>';
   if (sug) h += '<div class="notice"><span class="t" style="flex:1">' + esc(T.mentioned(sug)) + '</span><button class="link" data-act="card" data-c="' + esc(sug) + '">' + esc(T.switchTo) + '</button><button data-act="dismiss">' + esc(T.ignore) + '</button></div>';
-  h += '<div class="cardbody"><h2>' + esc(title) + '</h2>' + cardProps(c) + '<p>' + esc(c.desc) + '</p>' + cardNotes(c);
+  h += '<div class="cardbody"><h2>' + esc(title) + '</h2>' + cardProps(title, c, true) + '<p>' + esc(c.desc) + '</p>' + cardNotes(c);
   return h + '</div><div class="pane-ft"><span style="flex:1">' + esc(T.paneFoot) + '</span><button class="link" data-act="nyi">' + esc(T.fullPage) + '</button></div>';
 }
 /* The conversation page is drawn from these pieces so that a reply arriving can patch them one at a time
@@ -767,12 +797,38 @@ function threadView() {
     h += tailHtml(row);
     var agents = others.filter(function (p) { return MEMBERS[p].kind === 'agent'; });
     h += '</div><form class="reply" data-form="reply"><div class="box"><input id="reply-input" aria-label="' + esc(T.reply) + '" autocomplete="off" placeholder="' + esc(T.reply) + '" style="width:100%;box-sizing:border-box;height:42px;padding:0 12px">'
-      + '<div class="box-ft">' + (agents.length ? '<span>' + esc(T.sendTo) + '</span>' + agents.map(function (p) { return '<button type="button" class="rcp" data-act="rcp" data-p="' + p + '" aria-pressed="' + !S.mute[row.id + ':' + p] + '" title="' + esc(T.rcpTip) + '">@' + esc(MEMBERS[p].name) + '</button>'; }).join('') : '<span>' + esc(T.noAgentHere) + '</span>')
+      + '<div class="box-ft">' + sendToHtml(row)
       + '<button type="button" style="margin-left:auto" class="ic" data-act="nyi" title="' + esc(T.attach) + '" aria-label="' + esc(T.attach) + '">' + svg(I2.clip, 14) + '</button><span>' + esc(T.enterToSend) + '</span><button class="sendb" aria-label="' + esc(T.send) + '" title="' + esc(T.send) + '">' + svg(I2.up, 14) + '</button></div></div></form></div>';
   }
   if (S.pane) h += '<div class="pane' + (S.full ? ' full' : '') + '">' + (S.pane === 'stream' ? streamPane(row) : cardPane(row)) + '</div>';
   return h + '</div>';
 }
+/* ---------- the "Send to" row under the reply box (product ThreadReplyComposer.tsx, send-to-mentions.ts; card 2f67cb40) ----------
+   It decides who gets THIS message only and never changes a subscription (the header's unsubscribe stays that, S.mute).
+   Collapsed by default to one line saying who the next message goes to; opened, one @ pill per subscribed agent.
+   S.sendOff[conv] = the agents switched off for the next message; a send clears it and folds the row back. */
+function sendToAgents(row) { return row.parts.filter(function (p) { return p !== ME && MEMBERS[p].kind === 'agent'; }); }
+function sendToState(row) {
+  var opts = sendToAgents(row).filter(function (p) { return !S.mute[row.id + ':' + p]; }), off = S.sendOff[row.id] || [];
+  var on = opts.filter(function (p) { return off.indexOf(p) < 0; });
+  return { opts: opts, on: on, kind: !opts.length ? 'allMuted' : on.length === opts.length ? 'all' : on.length ? 'some' : 'none' };
+}
+function sendToLine(st) {
+  if (st.kind === 'all') return T.st.all;
+  if (st.kind !== 'some') return st.kind === 'none' ? T.st.none : T.st.allMuted;
+  var names = st.on.map(function (p) { return MEMBERS[p].name; }), joined = names.slice(0, 2).join(T.st.sep);
+  return T.st.names(names.length > 2 ? T.st.more(joined, names.length) : joined);
+}
+var CHEV_R = '<path d="M9 6l6 6-6 6"/>';
+function sendToHtml(row) {
+  if (!sendToAgents(row).length) return '<span class="sendto">' + esc(T.noAgentHere) + '</span>';
+  var st = sendToState(row);
+  if (!S.sendOpen[row.id]) return '<span class="sendto"><button type="button" class="st-sum" data-act="sendOpen" aria-expanded="false" title="' + esc(T.st.summaryTip) + '">' + esc(sendToLine(st)) + svg(CHEV_R, 12) + '</button></span>';
+  return '<span class="sendto"><button type="button" class="st-sum" data-act="sendOpen" aria-expanded="true">' + esc(st.kind === 'all' ? T.st.lead : st.kind === 'some' ? T.st.some : st.kind === 'none' ? T.st.none : T.st.allMuted) + '<span class="st-down">' + svg(CHEV_R, 12) + '</span></button>'
+    + st.opts.map(function (p) { return '<button type="button" class="rcp" data-act="rcp" data-p="' + p + '" aria-pressed="' + (st.on.indexOf(p) >= 0) + '" title="' + esc(T.st.toggle) + '">@' + esc(MEMBERS[p].name) + '</button>'; }).join('') + '</span>';
+}
+/* swapped in place: the reply box beside it keeps what is typed, its caret and an open IME window */
+function patchSendTo(row) { var el = shows(row) && document.querySelector('#main .reply .sendto'); if (el) el.outerHTML = sendToHtml(row); }
 function avatarSm(id) { return '<span class="pp">' + avatar(id, false) + '</span>'; }
 
 /* ---------- chatting while the main area shows something else ---------- */
@@ -856,8 +912,10 @@ function onClick(e) {
   if (e.target.closest('#side')) S.sideUsed = true; /* lets hintStrip() show from this click's redraw on */
   var el = e.target.closest('[data-act]');
   if (S.rowMenu && !(el && /^row/.test(el.getAttribute('data-act')))) { S.rowMenu = null; draw('side'); if (!el) return; }
+  if (!el && (S.stMenu || (S.tagAdd && !e.target.closest('.ctag-in')))) { S.stMenu = null; S.tagAdd = null; redrawCard(); return; }
   if (!el) { var ppx = e.target.closest('.hd .pp'); if (ppx) { ppx.classList.toggle('demo'); return; } if (S.peek && !e.target.closest('.peek')) { S.peek = false; draw('side'); } if (S.menu) { S.menu = false; draw('main'); } if (S.float && !e.target.closest('.fl')) { S.float = null; draw('side'); } return; }
   var a = el.getAttribute('data-act');
+  if ((S.stMenu && a !== 'stMenu' && a !== 'stSet') || (S.tagAdd && a !== 'tagAdd')) { S.stMenu = null; S.tagAdd = null; redrawCard(); }
   var mod = e.metaKey || e.ctrlKey || e.button === 1;
   if (mod && (a === 'open' || a === 'page' || a === 'sess' || a === 'all')) {
     e.preventDefault();
@@ -926,7 +984,14 @@ function onClick(e) {
   else if (a === 'stop') stopRow(curRow());
   else if (a === 'dismiss') { S.dismissed[S.conv] = true; draw('main'); }
   else if (a === 'mute') { var mk = el.getAttribute('data-k'); S.mute[mk] = !S.mute[mk]; e.stopPropagation(); draw('main'); }
-  else if (a === 'rcp') { var k3 = S.conv + ':' + el.getAttribute('data-p'); S.mute[k3] = !S.mute[k3]; draw('main'); }
+  else if (a === 'rcp') { var rp3 = el.getAttribute('data-p'), off3 = (S.sendOff[S.conv] || []).slice(), at3 = off3.indexOf(rp3);
+    if (at3 >= 0) off3.splice(at3, 1); else off3.push(rp3); S.sendOff[S.conv] = off3; patchSendTo(curRow()); }
+  else if (a === 'sendOpen') { S.sendOpen[S.conv] = !S.sendOpen[S.conv]; patchSendTo(curRow()); }
+  else if (a === 'stMenu') { var sm = el.getAttribute('data-c'); S.stMenu = S.stMenu === sm ? null : sm; S.tagAdd = null; redrawCard(); }
+  else if (a === 'stSet') { cardOf(el.getAttribute('data-c')).status = el.getAttribute('data-v'); S.stMenu = null; redrawCard(); }
+  else if (a === 'tagDel') { var tc = cardOf(el.getAttribute('data-c')), tt = el.getAttribute('data-t'); tc.tags = tc.tags.filter(function (x) { return x !== tt; }); redrawCard(); }
+  else if (a === 'tagAdd') { S.tagAdd = el.getAttribute('data-c'); S.stMenu = null; redrawCard(); }
+  else if (a === 'ntMore') { S.ntMore = !S.ntMore; draw('main'); }
   else if (a === 'compose') { go('compose', { to: el.getAttribute('data-to') || null }); focusCompose(); }
   else if (a === 'sideNeed') { S.sideNeed = !S.sideNeed; refreshOrder(); draw('side'); }
   else if (a === 'pf') { S.pageFilter = el.getAttribute('data-f'); refreshOrder(); draw(); }
@@ -964,13 +1029,15 @@ var RUNS = {}, SPAWN = 0; /* RUNS: conversation id -> the script running in it (
 var HOVER = window.matchMedia('(hover:hover)');
 /* a sent message: your line appears, then whoever answers runs a script. Who answers is read before the
    message clears "waiting on you", so the agent that asked is the one that answers. */
-function send(row, text, choice) {
+function send(row, text, choice, only) {
   var agent = E.responder(row, MEMBERS, ME);
+  /* only: the agents this message goes to (Send to); the one that would answer, if left out, gives way to the first still on */
+  if (only && agent && only.indexOf(agent) < 0) agent = only[0] || null;
   if (agent && row.answering !== agent) row.turnSec = 0; /* a new turn on the server: its clock starts again */
   row.sent = (row.sent || []).concat([[ME, text]]); row.needBy = null;
   row.last = [ME, text]; row.ago = 0; row.when = T.justNow;
   S.picked[row.id] = true;
-  if (agent) row.answering = agent; else row.peopleNote = true;
+  if (agent) row.answering = agent; else if (!only) row.peopleNote = true;
   if (shows(row)) S.msgTop = 1e9; /* your own send always goes to the bottom, wherever you had scrolled */
   draw(); /* the visitor's own action: the new bubble and the emptied box; nothing redraws the main area after this */
   if (agent) startScript(row, agent, text, choice);
@@ -1127,7 +1194,14 @@ document.addEventListener('submit', function (e) {
     if (!CARDS[nrow.title]) CARDS[nrow.title] = { status: 'todo', due: '', tags: [], desc: text, notes: [] };
     ROWS.unshift(nrow); S.chat = { id: nid, to: null, ctx: false, card: S.chat.card }; draw(); refocus('chat-input'); startScript(nrow, nto, text); return;
   }
-  if (f === 'reply') { send(ROWS.filter(function (r) { return r.id === S.conv; })[0], text); refocus('reply-input'); return; }
+  if (f === 'tag') { var tgc = cardOf(e.target.getAttribute('data-c')); if (tgc.tags.indexOf(text) < 0) tgc.tags = tgc.tags.concat([text]); input.value = ''; S.tagAdd = null; redrawCard(); return; }
+  if (f === 'reply') {
+    /* Send to: with someone switched off, the agents still on are named in front of the text and only they hear it;
+       with all on, the text goes as typed (product sendToOutgoing). Then the row is back to all, folded. */
+    var rr = curRow(), sst = sendToState(rr), out = sst.kind === 'all' || sst.kind === 'allMuted' ? text : sst.on.map(function (p) { return '@' + MEMBERS[p].name + ' '; }).join('') + text;
+    S.sendOff[rr.id] = []; S.sendOpen[rr.id] = false;
+    send(rr, out, null, sst.kind === 'all' || sst.kind === 'allMuted' ? null : sst.on); refocus('reply-input'); return;
+  }
   /* the new-tab page (note 7): always addressed to the picked agent, which is a member and the group it sits under;
      the conversation gets a card of its own, named like it, so the overview's card opens a page */
   var to = composeTo(), id = 'new-' + Date.now(), ttl = E.clip(text, 24, '...');
@@ -1200,6 +1274,7 @@ document.addEventListener('mouseover', function (e) {
   var r = t.getBoundingClientRect(); tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = (r.right + 8) + 'px'; tip.style.top = (r.top + r.height / 2 - 12) + 'px';
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.chat) { S.chat = null; draw('side'); } });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (S.stMenu || S.tagAdd)) { S.stMenu = null; S.tagAdd = null; redrawCard(); } });
 /* in the new-tab quick note Enter is a new line; Cmd/Ctrl+Enter saves (product NewTabQuickNote) */
 document.addEventListener('keydown', function (e) { if (e.target.id === 'nt-note' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ntSave(); } });
 /* crossing 760 switches between desktop (tabs) and web (no tabs) drawing; a running tour restarts on the other table */

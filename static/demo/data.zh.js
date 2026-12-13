@@ -45,7 +45,9 @@ var T = {
   resizeTip: '拖动调整侧栏宽度', reset: '重置',
   machines: '机器', machinesOn: function (n) { return n + ' 台在线'; }, online: '在线', offline: '离线',
   locate: '定位当前卡', graph: '图谱', refresh: '刷新', openFull: '打开完整页', searchTree: '搜索文件夹和卡',
-  pinned: '置顶', folders: '文件夹', unfiled: '未归档',
+  pinned: '置顶', folders: '文件夹', unfiled: '未分类',
+  /* product common.json explorer.unfiled, explorer.window.unfiledHint */
+  unfiledTip: '没有路径的东西都在这里，不分类型。拖进文件夹就离开这里；它不是文件夹，不能删除或改名。',
   minimize: '最小化', maximize: '最大化', restore: '还原', close: '关闭', startWriting: '开始写作...', clear: '清除', save: '保存',
   searchPh: '搜索卡片、对话、文件', backToList: '回到列表',
   hints: [['pin', '把一行拖到最上面可以置顶；右键点一行也行'], ['card', '右上角这两个小图标：按成员看，或按卡看'], ['rail', '点右上角的收起键，这些人会留在左边一列']],
@@ -61,7 +63,10 @@ var T = {
   naName: '名字', naNamePh: '比如 release-notes', naPrinciples: '它该怎么做事(principles)', naPrinciplesPh: '一两句话说清它负责什么',
   naOmitted: '机器、命令行、技能在演示里不用选。', naCreate: '创建，然后去和它说第一句话',
   cardLabel: '卡片', notes: '笔记',
-  status: { doing: '进行中', todo: '待办' },
+  /* the card head (product todolist.json status, cardHead; CardHeadRow.tsx): seven statuses in the product's order, '' = document */
+  status: { 'todo': '待办', 'in-progress': '进行中', 'pending': '等待中', 'stale': '搁置', 'done': '已完成', 'archived': '已归档', '': '文档' },
+  addTag: '标签', addTagPh: '添加标签', removeTag: function (t) { return '移除标签 ' + t; },
+  changeStatus: function (s) { return '更改任务状态。当前状态：' + s; },
   defaultCardDesc: '这张卡在演示里没有正文。',
   cardPageTip: '把侧栏折起来，点左边轨道上某个 agent 的头像，再点「和它聊一句」：对话开在轨道旁边的一栏里，这张卡不动。',
   /* conversation page */
@@ -80,7 +85,11 @@ var T = {
   sessionsHere: '这段对话里的会话',
   openedSession: function (n, t) { return n + ' 开了会话：' + t; }, view: '查看',
   answering: function (n) { return n + ' 正在回答'; }, recommended: '推荐',
-  reply: '回复', replyEnter: '回复，回车发送', rcpTip: '点一下决定这条发不发给它', noAgentHere: '这段对话里没有 agent',
+  reply: '回复', replyEnter: '回复，回车发送', noAgentHere: '这段对话里没有 agent',
+  /* the 「发给」 row under the reply box, product pages.json conversations.page (ThreadReplyComposer.tsx, send-to-mentions.ts) */
+  st: { lead: '发给', some: '这一条只发给', none: '这一条不发给任何 agent', all: '发给全部', allMuted: '这段对话里的 agent 都已退订',
+    names: function (n) { return '发给 ' + n; }, sep: '、', more: function (n, count) { return n + ' 等 ' + count + ' 个'; },
+    toggle: '只管这一条：点一下决定这条发不发给它，发出后恢复。不改订阅', summaryTip: '点开可以只为这一条选人。想让谁一直收不到，在页头退订' },
   attach: '添加附件', enterToSend: '回车发送', send: '发送',
   nyi: '演示里这一项没有接上',
   /* side chat column */
@@ -118,6 +127,7 @@ var T = {
   nt: {
     modeChat: '对话', modeNote: '快速笔记', mode: '新标签页', agents: 'Agent', addAgent: '新增 agent',
     running: function (n) { return n + ' 个会话在跑'; },
+    showAll: function (n) { return '显示全部 ' + n + ' 个'; }, showFewer: '收起',
     hintTab: '发出第一句后，这个标签页就变成这段对话。它有自己的一张对话卡，不挂在你已有的卡上。',
     hintPage: '发出第一句后，这个页面就变成这段对话。它有自己的一张对话卡，不挂在你已有的卡上。',
     goTo: '去别的页面', recentCards: '最近打开的卡', alreadyOpen: '已在标签页里',
@@ -261,11 +271,11 @@ function data(now, H, R) {
     'rel:rel': { kind: 'term', lines: ['$ git log --oneline v2.3.0..HEAD | wc -l', '      31', '<dim>发布说明草稿在卡上，等你看过</dim>'] }
   };
   var CARDS = {
-    'Alfred · Telegram @you': { status: 'doing', due: '', tags: ['Alfred'], desc: '你和 Alfred 按天的对话都挂在这张卡上：应用内和 Telegram 里说的话，一天一段。', notes: [] },
-    '导出按钮在窄屏上被遮住': { status: 'doing', due: H.inDays(1), tags: ['bug', '导出'], desc: '手机宽度(360)下，导出页底部的固定栏盖住了「导出」按钮，点不到。桌面宽度正常。要求：按钮在任何宽度都点得到，不改桌面的样子。', notes: [['dev', '9 分钟前', '原因和改法：底部栏 position: fixed 盖住按钮，改为按钮随内容流动。合并请求 412。'], ['tester', '12 分钟前', '回归报告：38 条用例，修前第 7 条挂，修后全过。']] },
+    'Alfred · Ledger': { status: 'in-progress', due: '', tags: ['alfred'], desc: '这是 Alfred 的记忆账本。你和它在各个渠道的对话是这张卡下面的线程，一天一根。', notes: [] },
+    '导出按钮在窄屏上被遮住': { status: 'in-progress', due: H.inDays(1), tags: ['bug', '导出'], desc: '手机宽度(360)下，导出页底部的固定栏盖住了「导出」按钮，点不到。桌面宽度正常。要求：按钮在任何宽度都点得到，不改桌面的样子。', notes: [['dev', '9 分钟前', '原因和改法：底部栏 position: fixed 盖住按钮，改为按钮随内容流动。合并请求 412。'], ['tester', '12 分钟前', '回归报告：38 条用例，修前第 7 条挂，修后全过。']] },
     '导出回归用例': { status: 'todo', due: '', tags: ['测试'], desc: '导出功能的 38 条回归用例清单，每次动导出相关代码后跑一遍。第 7 条覆盖窄屏下按钮是否可点。', notes: [['tester', '昨天', '第 7 条补了 360 和 320 两个宽度。']] },
-    '设置页重排': { status: 'doing', due: H.inDays(5), tags: ['设计'], desc: '设置页现在十四个入口平铺。目标：收成四组，常用的在前，每组一句话说明。', notes: [['designer', '14 分钟前', '方案：账户、通知、外观、数据四组；「通知」是否单独成组待定。']] },
-    '报价单': { status: 'doing', due: H.inDays(3), tags: ['销售'], desc: '给客户的年度报价单。第三版改用阶梯价：用量越大单价越低。', notes: [['报价助手', '昨天', '第三版：阶梯价三档，总价比第二版低 4%。']] }
+    '设置页重排': { status: 'in-progress', due: H.inDays(5), tags: ['设计'], desc: '设置页现在十四个入口平铺。目标：收成四组，常用的在前，每组一句话说明。', notes: [['designer', '14 分钟前', '方案：账户、通知、外观、数据四组；「通知」是否单独成组待定。']] },
+    '报价单': { status: 'in-progress', due: H.inDays(3), tags: ['销售'], desc: '给客户的年度报价单。第三版改用阶梯价：用量越大单价越低。', notes: [['报价助手', '昨天', '第三版：阶梯价三档，总价比第二版低 4%。']] }
   };
   /* the docked folder tree: cards live in folders by their path; `open` = expanded at start */
   var TREE = [
@@ -290,7 +300,7 @@ function data(now, H, R) {
     TREE_PINS: ['发布 ' + REL, '设置页重排'],
     NEW_TAB_PAGES: ['文件夹', '日历', '搜索', '账户'],
     START_PAGE: T.today, TAB3_PAGE: '设置页重排', PAGE_AGENTS: 'Agent 与机器', PAGE_SESSIONS: '会话', SERVER: S.where.server,
-    ALFRED_CARD: 'Alfred · Telegram @you', SUGGEST_CARD: '导出回归用例'
+    ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: '导出回归用例'
   };
 }
 return { lang: 'zh', T: T, S: S, data: data };

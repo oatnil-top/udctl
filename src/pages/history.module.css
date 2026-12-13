@@ -44,12 +44,25 @@
 .year { margin-top: 8px; }
 .year + .year { margin-top: 40px; }
 .yearLabel { font-family: var(--mono); font-size: 20px; font-weight: 600; margin: 0 0 12px; }
-.timeline { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--border-2); margin-left: 6px; }
-.item { position: relative; display: grid; grid-template-columns: 130px 1fr; gap: 20px; padding: 0 0 28px 24px; margin: 0; }
-.item::before {
-  content: ""; position: absolute; left: -5px; top: 6px; width: 9px; height: 9px;
-  border-radius: 50%; background: var(--surface); border: 1px solid var(--ink);
+/* The rule and the dots share one axis: both are drawn per item from the
+   item's left edge (rule at x=5..6, dot 11px wide at x=0..11, both centred on
+   x=5.5), so the rule passes through every dot's centre at any width/locale.
+   The old version drew the rule as the <ol>'s border and offset the dot by a
+   hand-tuned -5px, which landed off-centre (task 66a15ba4, round 2). */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.item { position: relative; display: grid; grid-template-columns: 130px 1fr; gap: 20px; padding: 0 0 28px 32px; margin: 0; }
+.item::after {
+  content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 1px;
+  background: var(--border-2);
 }
+.item::before {
+  content: ""; position: absolute; left: 0; top: 6px; width: 11px; height: 11px;
+  box-sizing: border-box; border-radius: 50%; z-index: 1;
+  background: var(--surface); border: 1px solid var(--ink);
+}
+/* Future: open-ended, so a dashed dot and the rule stops at it. */
+.future::before { border-style: dashed; }
+.future::after { bottom: auto; height: 6px; }
 .meta { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
 .kind { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
 .content { min-width: 0; }
@@ -62,6 +75,7 @@
   .hero { padding: 56px 16px 40px; }
   .section { padding: 40px 16px; }
   .stackRow { grid-template-columns: 1fr; gap: 6px; }
-  .item { grid-template-columns: 1fr; gap: 6px; padding-left: 18px; }
+  .item { grid-template-columns: 1fr; gap: 6px; padding-left: 26px; }
   .meta { flex-direction: row; gap: 10px; align-items: baseline; }
+  .future .meta { display: none; }
 }

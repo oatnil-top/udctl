@@ -49,16 +49,6 @@ const ENTRIES: Entry[] = [
     source: ['undercontrol-api ba71dbc52 "create account entity"', 'undercontrol-api 4481da6d4 "Add prisma"'],
   },
   {
-    date: '2024-05-09',
-    kind: 'product',
-    title: {en: 'A mini-program client with Taro', zh: '用 Taro 写小程序客户端'},
-    body: {
-      en: 'A React 18 client on Taro 3.6, which targets WeChat and other mini-program platforms. Within a week it queries the backend and shows expenses.',
-      zh: '基于 Taro 3.6 的 React 18 客户端，面向微信等小程序平台。一周内接上了后端，能显示支出。',
-    },
-    source: ['undercontrol-taro 2a49ceaea "init"', 'undercontrol-taro f86c0c5f2 "show expense" (2024-05-15)'],
-  },
-  {
     date: '2024-06-02',
     kind: 'arch',
     title: {en: 'Next.js + NestJS in one monorepo', zh: 'Next.js + NestJS 放进一个 monorepo'},
@@ -193,14 +183,18 @@ const ENTRIES: Entry[] = [
     source: ['ud-mobile 8803318fa "scaffold ud-mobile (Expo 57 + NativeWind + auth + login)"'],
   },
   {
-    date: '2026-12-13',
-    kind: 'release',
-    title: {en: 'v0.205.0', zh: 'v0.205.0'},
+    date: '2026-09-26',
+    kind: 'arch',
+    title: {en: 'The mobile app turns to native iOS', zh: '移动端转向原生 iOS'},
     body: {
-      en: 'The latest release at the time this page was written.',
-      zh: '写这一页时的最新版本。',
+      en: 'The mobile app focuses on iOS, and its screens are rebuilt in native SwiftUI, starting with the Inbox and the conversation page; the React Native versions of those screens are removed. The reason: the cross-platform layer did not work well enough across platforms, and its UI did not look good.',
+      zh: '移动端把重心放到 iOS 上，页面改用原生 SwiftUI 重写，先从收件箱和对话页开始，这两页的 React Native 代码随之删除。原因是跨平台的兼容不好,UI 也不好看。',
     },
-    source: ['ud-all-in-one tag v0.205.0'],
+    source: [
+      'ud-mobile cccbd65b "spike: SwiftUI Inbox root view (ud-inbox module)"',
+      'ud-mobile 296de7d1 "the Inbox root is a whole SwiftUI page" (2026-09-27)',
+      'ud-mobile 445d4d9f "conversation route mounts the native page; RN screen code removed" (2026-09-27)',
+    ],
   },
 ];
 
@@ -233,6 +227,14 @@ const COPY = {
   colWeb: {en: 'Web frontend', zh: '网页前端'},
   colServer: {en: 'Backend', zh: '后端'},
   timelineTitle: {en: 'Timeline', zh: '时间线'},
+  // Closing entry: deliberately no version and no date, so the page does not
+  // go stale when it is not updated after each release (owner, task 66a15ba4).
+  futureLabel: {en: 'Future', zh: '接下来'},
+  futureTitle: {en: 'The story continues', zh: '故事还在继续'},
+  futureBody: {
+    en: 'New work keeps shipping in releases. This page records the turning points, not every version.',
+    zh: '新的功能会随发版陆续上线。这一页只记转折点，不逐个记录版本。',
+  },
   source: {en: 'Source', zh: '出处'},
 };
 
@@ -305,6 +307,18 @@ export default function History(): ReactNode {
               </ol>
             </div>
           ))}
+          <div className={styles.year}>
+            <h3 className={styles.yearLabel}>{t(COPY.futureLabel)}</h3>
+            <ol className={styles.timeline}>
+              <li className={`${styles.item} ${styles.future}`}>
+                <div className={styles.meta} />
+                <div className={styles.content}>
+                  <h4 className={styles.itemTitle}>{t(COPY.futureTitle)}</h4>
+                  <p className={styles.body}>{t(COPY.futureBody)}</p>
+                </div>
+              </li>
+            </ol>
+          </div>
         </section>
       </main>
     </Layout>

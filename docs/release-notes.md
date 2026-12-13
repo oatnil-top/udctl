@@ -43,6 +43,35 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.206.0 (2026-12-14)
+
+**Agents get a one-line description, tabs can be dragged into order, and signing in now lands on a new tab.** This release runs one database migration (00164, adds one column to agents). Back up your database and upgrade the server first.
+
+### New Features
+
+- **Agent descriptions:** each agent has a short description of what it does and when to hand work to it. Edit it on the web or desktop, or with `ud apply`; `ud get agents` and `ud describe agent` show it. Built-in agents get one filled in on upgrade.
+- **Drag tabs to reorder them,** on the web and on desktop.
+- **Session overview:** zoom with the mouse wheel, drag to pan, and view it full screen.
+
+### Improvements
+
+- Signing in lands on a new tab. Reopening the desktop app, or signing back in to the same account after your session expires, returns you to the tab you were on.
+- On the new tab page, agents with a running session come first, and until you have opened a card the recent-cards column offers two ways to start.
+
+### Bug Fixes
+
+- Skip on the welcome dialog works again after the dialog is reopened.
+- A card viewed from advanced search, a board or a session now counts as recently opened.
+- `ud send-input session <id> --briefing` now tells the waiting agent to stop its turn, so it no longer makes up instructions before the briefing arrives.
+
+### Upgrade Notes
+
+- **Database migration 00164 runs on first start.** It adds a description column to agents and fills it for the built-in ones. Back up your database before upgrading.
+- **Upgrade the server first, then the desktop app and the CLI.** An older server silently drops an agent description. Restart the desktop app after installing it.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.206.0`.
+
+---
+
 ## v0.205.0 (2026-12-13)
 
 **Finished conversation threads close themselves, attached HTML pages open in a reading view, and the desktop app no longer uses up the Mac's terminals.** This release runs one database migration (00163, adds two columns). Thread auto-close is on by default and acts on existing threads too, so read the Upgrade Notes first. Back up your database and upgrade the server first.

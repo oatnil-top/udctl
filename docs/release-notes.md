@@ -43,6 +43,37 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.205.0 (2026-12-13)
+
+**Finished conversation threads close themselves, attached HTML pages open in a reading view, and the desktop app no longer uses up the Mac's terminals.** This release runs one database migration (00163, adds two columns). Thread auto-close is on by default and acts on existing threads too, so read the Upgrade Notes first. Back up your database and upgrade the server first.
+
+### New Features
+
+- **Threads close themselves:** every 10 minutes the server resolves comment threads that are over. A thread with only agents closes once its sessions have ended, or after a day of quiet; a thread you took part in closes after 7 days of quiet. Threads where you are still mentioned and have not answered, that hold an unanswered choice, or that are marked to keep are left open, as are threads no agent has posted in. A new reply opens a closed thread again.
+- **HTML reading view:** a link to an attached HTML file on its own line shows as one entry on the card. It opens a reading view with contents, progress and resume. Clicking an HTML attachment goes straight there, and dragging an `.html` file into a description uploads it and inserts the link.
+- **Links in HTML pages:** external links open in a new tab on the web; on desktop a bar asks before handing the link to your browser.
+
+### Improvements
+
+- The card page has the title on its own line, with status and tags changed right under it. The side panel, calendar drawer and board preview use the same header.
+- On a Personal deployment the Profile page lists old API keys so you can revoke them.
+
+### Bug Fixes
+
+- The macOS desktop app no longer leaks a terminal device for every session it starts, which after a few hundred sessions left the machine unable to open new terminals.
+- `ud login --web` only opens http(s) addresses.
+
+### Upgrade Notes
+
+- **Database migration 00163 runs on first start.** It only adds two columns to comments. Back up your database before upgrading.
+- **Thread auto-close is on by default** and also closes old threads that meet the rules, up to 200 every 10 minutes. To preview or disable it, set the system setting `scheduler.thread_sweep.mode` to `dry` (log only) or `off` right after upgrading; the first round runs within 10 minutes.
+- **Personal deployments no longer accept API keys.** Existing keys stop working; API keys need a licensed deployment.
+- CLI login confirmation is limited to 10 attempts per minute per user.
+- **Upgrade the server first, then the desktop app and the CLI.** Restart the desktop app after installing it.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.205.0`.
+
+---
+
 ## v0.204.0 (2026-12-12)
 
 **One home card for Alfred across every chat channel, a file explorer that shows every kind of item and loads progressively, `ud login --web`, and sessions on Windows running in a real terminal.** This release runs three database migrations (00160 to 00162); one of them deletes data. Back up your database and upgrade the server first.

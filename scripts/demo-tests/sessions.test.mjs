@@ -1,5 +1,6 @@
 // sessions.js of the homepage demo: the sidebar's session rows and the overview board (card 4bc39a0c, design note
-// ebe93e71 sections 3 to 5 and 11). Run: npm run test:demo
+// ebe93e71 sections 3 to 5 and 11; redrawn after the product v0.205.0 by card 85aef998, note 407c83e2 sections 2 and 7,
+// width corrected to 1052 by note b09af2c3). Run: npm run test:demo
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sessions as SX, loadLang } from './load.mjs';
@@ -42,52 +43,121 @@ for (const lang of ['zh', 'en']) {
     for (const x of list) assert.ok(names.includes(x.where), `${x.key} runs on ${x.where}`);
   });
 
-  test(`${lang}: the board at 794 (the homepage iframe) fills the width exactly and puts dev's two sessions in two frames`, () => {
-    const { D, list, agents } = workspace(lang);
-    const g = SX.geometry(794);
-    assert.equal(g.agentX + g.agentW + g.gap1 + g.frameW + g.gap2 + g.cardW + g.marginR, 794);
-    assert.equal(g.width, 794);
-    const lay = SX.layout(list, D.MACHINES, agents, 794, D.SERVER);
-    const devFrames = lay.blocks.filter((b) => b.row.actor === 'dev').map((b) => b.frame);
-    assert.equal(devFrames.length, 2);
-    assert.notEqual(devFrames[0], devFrames[1]);
-    // frame order: online machines, the server, offline machines
-    assert.deepEqual(lay.frames.map((f) => (f.server ? 'server' : f.online ? 'on' : 'off')), ['on', 'on', 'server', 'off']);
-    // agents with no session sit in the "no session now" row: tester, docs, ops, writer
-    assert.deepEqual(lay.rest.map((a) => a.id), ['tester', 'docs', 'infra', 'blog']);
+  const board = (lang) => { const w = workspace(lang); return { ...w, lay: SX.layout(w.list, w.D.MACHINES, w.agents, { server: w.D.SERVER, me: 'me', links: w.D.LINKS }) }; };
+
+  test(`${lang}: the agent graph: dev in the middle, Alfred and tester on the first ring, tester's ring ended`, () => {
+    const { lay } = board(lang);
+    const at = (id) => lay.agents.find((a) => a.id === id);
+    const dev = at('dev'), alfred = at('alfred'), tester = at('tester');
+    assert.equal(dev.lone, false);
+    // ring 1 at 107 from dev (sepFor(84)): Alfred straight up, tester straight down
+    assert.ok(Math.abs(alfred.x - dev.x) < 0.01 && Math.abs(dev.y - alfred.y - 107) < 0.01, `Alfred at ${alfred.x},${alfred.y}, dev at ${dev.x},${dev.y}`);
+    assert.ok(Math.abs(tester.x - dev.x) < 0.01 && Math.abs(tester.y - dev.y - 107) < 0.01, `tester at ${tester.x},${tester.y}`);
+    assert.deepEqual([dev.ring, alfred.ring, tester.ring], ['working', 'working', 'ended']);
+    // designer and release have sessions but no line: the 「没有往来」 grid, small; docs, ops, writer: 「现在没有会话」
+    assert.deepEqual(lay.agents.filter((a) => a.lone).map((a) => a.id), ['arch', 'rel']);
+    assert.deepEqual(lay.agents.filter((a) => a.lone).map((a) => a.ring), ['working', 'idle']);
+    assert.deepEqual(lay.rest.map((a) => a.id), ['docs', 'infra', 'blog']);
+    assert.ok(lay.lone && lay.lone.y > tester.y && lay.restY > lay.lone.toggleY);
   });
 
-  test(`${lang}: both ends of every line are a node on the board`, () => {
-    const { D, list, agents } = workspace(lang);
-    const lay = SX.layout(list, D.MACHINES, agents, 794, D.SERVER);
-    const blockAt = (x, y) => lay.blocks.some((b) => Math.abs(b.cy - y) < 0.01 && (x === b.x || x === b.x + lay.geometry.blockW));
-    for (const e of lay.edges) {
-      if (e.side === 'agent') {
-        assert.ok(lay.agents.some((a) => Math.abs(a.y - e.from.y) < 0.01 && e.from.x === a.x + lay.geometry.agentW), `${e.key}: no agent at its start`);
-        assert.ok(blockAt(e.to.x, e.to.y), `${e.key}: no block at its end`);
-      } else {
-        assert.ok(blockAt(e.from.x, e.from.y), `${e.key}: no block at its start`);
-        assert.ok(lay.cards.some((c) => Math.abs(c.y - e.to.y) < 0.01 && e.to.x === c.x), `${e.key}: no card at its end`);
-      }
+  test(`${lang}: two dispatch lines, straight, each arrowhead clear of the receiver's name`, () => {
+    const { lay } = board(lang);
+    assert.deepEqual(lay.links.map((l) => l.key), ['alfred>dev', 'dev>tester']);
+    for (const l of lay.links) {
+      assert.match(l.d, /^M[\d. -]+L[\d. -]+$/, `${l.key} is not a straight line: ${l.d}`);
+      const q = lay.agents.find((a) => a.id === l.to), box = SX.nameBox(q, q.nameW);
+      const poly = SX.arrowPolygon(l.head, SX.SIZES.ARROW_LIT_SCALE);
+      assert.ok(poly.every((p) => !(p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.y + box.h)), `${l.key}: arrowhead on the name`);
+      // the line starts on the sender's ring and the arrow's tip stops at the receiver's
+      const tip = Math.hypot(l.head.x - q.x, l.head.y - q.y);
+      assert.ok(tip > q.r && tip < q.r + SX.SIZES.RING_GAP + 1, `${l.key}: tip ${tip} from the centre`);
     }
-    assert.equal(lay.edges.filter((e) => e.side === 'agent').length, list.length);
-    // no two agents or two cards overlap
-    for (const [nodes, h] of [[lay.agents, SX.SIZES.AGENT_H], [lay.cards, SX.SIZES.CARD_H]]) {
-      const ys = nodes.map((n) => n.y).sort((a, b) => a - b);
-      for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= h, `nodes ${ys[i - 1]} and ${ys[i]} overlap`);
+  });
+
+  test(`${lang}: three columns 1052 wide: the graph's 306 column takes gap1 down to 40, the rest widens the board`, () => {
+    const { lay } = board(lang);
+    const g = lay.geometry;
+    assert.equal(lay.width, 1052);
+    assert.equal(g.agentW, 306);
+    assert.equal(g.frameX - g.agentX - g.agentW, 40);
+    assert.deepEqual([g.frameW, g.blockW, g.cardW], [264, 236, 284]);
+    // frame order: online machines, the server, offline machines; dev's two sessions in two frames
+    assert.deepEqual(lay.frames.map((f) => (f.server ? 'server' : f.online ? 'on' : 'off')), ['on', 'on', 'server', 'off']);
+    const devFrames = lay.blocks.filter((b) => b.row.actor === 'dev').map((b) => b.frame);
+    assert.equal(new Set(devFrames).size, 2);
+  });
+
+  test(`${lang}: every session line ends on a thread row that is drawn; each block's three lines`, () => {
+    const { lay, list } = board(lang);
+    const cardEdges = lay.edges.filter((e) => e.side === 'card');
+    assert.equal(cardEdges.length, list.length);
+    for (const e of cardEdges) {
+      const b = lay.blocks.find((x) => x.key === e.session);
+      assert.ok(b && Math.abs(b.cy - e.from.y) < 0.01 && e.from.x === b.x + lay.geometry.blockW, `${e.key}: no block at its start`);
+      const c = lay.cards.find((x) => x.threads.some((t) => t.conv === e.thread && Math.abs(t.y - e.to.y) < 0.01));
+      assert.ok(c && e.to.x === c.x + SX.SIZES.THREAD_INDENT, `${e.key}: no thread row at its end`);
     }
+    // an agent's line to each of its blocks (drawn while lit), from its ring
+    for (const e of lay.edges.filter((x) => x.side === 'agent')) {
+      const a = lay.agents.find((x) => x.id === e.agent);
+      assert.ok(Math.abs(e.from.x - (a.x + a.r + 4)) < 0.01 && Math.abs(e.from.y - a.y) < 0.01, `${e.key}: not from ${e.agent}'s ring`);
+    }
+    const row = (k) => lay.blocks.find((b) => b.key === k).row;
+    assert.deepEqual([row('export:dev').cli, row('export:dev').repo, row('export:dev').branch], ['claude·opus', 'acme/webapp', 'fix/export-narrow']);
+    assert.deepEqual([row('drag:dev').cwd, row('drag:dev').worktree, row('drag:dev').branch], ['wt-drag', true, 'fix/drag-drop-race']);
+    assert.deepEqual([row('settings:arch').state, row('settings:arch').up], ['idle', 42]);
+    assert.deepEqual([row('rel:rel').cli, row('rel:rel').up, row('rel:rel').branch], ['codex', 180, 'release/2.4.0']);
+    assert.deepEqual([row('a-today:alfred').server, row('a-today:alfred').cli], [true, null]);
+    // thread states: answering, waiting on you, quiet
+    const th = (conv) => lay.cards.flatMap((c) => c.threads).find((t) => t.conv === conv);
+    assert.deepEqual([th('export').state, th('settings').state, th('rel').state], ['on', 'you', 'quiet']);
+    // no two card groups overlap
+    const cs = lay.cards.slice().sort((a, b) => a.top - b.top);
+    for (let i = 1; i < cs.length; i++) assert.ok(cs[i].top >= cs[i - 1].top + cs[i - 1].h, `${cs[i - 1].title} and ${cs[i].title} overlap`);
+  });
+
+  test(`${lang}: fitted, the board draws at 0.7 to 0.8 in the homepage's 810 x 558 and at 100% from 1200 wide`, () => {
+    const { lay } = board(lang);
+    const b = { width: lay.width, height: lay.height };
+    const z = SX.fitScale(b, { width: 810, height: 558 });
+    assert.ok(z >= 0.7 && z <= 0.8, `fit ${z} at 810 x 558`);
+    assert.equal(SX.fitScale(b, { width: 1200, height: 1200 }), 1);
   });
 }
 
-test('width: 684 to 1040 follows the room; under 684 it shrinks to no less than 0.85, then scrolls', () => {
-  assert.equal(SX.geometry(1200).width, 1040);
-  assert.equal(SX.geometry(500).width, 684);
-  assert.equal(SX.scaleFor(794, 794), 1);
-  assert.equal(SX.scaleFor(620, 684), 620 / 684);
-  assert.equal(SX.scaleFor(400, 684), 0.85);
-  const wide = SX.geometry(1040), narrow = SX.geometry(684);
-  assert.deepEqual([wide.agentW, wide.frameW, wide.cardW], [190, 264, 230]);
-  assert.deepEqual([narrow.agentW, narrow.frameW, narrow.cardW], [150, 218, 180]);
+test('the canvas: steps of 1.25 that stop on 100%, 30% to 200%, centred when smaller than the window', () => {
+  const board = { width: 1000, height: 500 }, vp = { width: 1032, height: 600 };
+  const fit = SX.fitView(board, vp);
+  assert.deepEqual(fit, { z: 1, x: 16, y: 50 });
+  assert.equal(SX.stepFactor(1, 1), 1.25);
+  assert.equal(SX.stepFactor(0.9, 1), 1 / 0.9);
+  assert.equal(SX.stepFactor(1.1, -1), 1 / 1.1);
+  let v = fit;
+  for (let i = 0; i < 10; i++) v = SX.zoomAt(v, SX.stepFactor(v.z, 1), { x: 500, y: 300 }, board, vp);
+  assert.equal(v.z, 2);
+  for (let i = 0; i < 20; i++) v = SX.zoomAt(v, SX.stepFactor(v.z, -1), { x: 500, y: 300 }, board, vp);
+  assert.ok(Math.abs(v.z - 0.3) < 1e-9, `zoomed out to ${v.z}`);
+  // panning a board larger than the window stops 16 past each edge
+  const big = SX.panBy({ z: 2, x: 0, y: 0 }, 5000, 5000, board, vp);
+  assert.deepEqual([big.x, big.y], [16, 16]);
+});
+
+test('folding: 8 items are all shown, 9 show 7 and a toggle; a picked tile past the fold takes the 7th place', () => {
+  const ids = (n) => Array.from({ length: n }, (_, i) => 'a' + i);
+  assert.deepEqual(SX.foldList(ids(8)), { shown: ids(8), hidden: 0, foldable: false });
+  const f = SX.foldList(ids(9));
+  assert.deepEqual([f.shown.length, f.hidden, f.foldable], [7, 2, true]);
+  assert.equal(SX.foldList(ids(9), true).shown.length, 9);
+  assert.deepEqual(SX.visibleTiles(ids(9), 'a8').shown, ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a8']);
+});
+
+test('a dispatch capsule: 「@派工 · 12m」, hours past 60 minutes, or the sender ended', () => {
+  const ov = { capDispatch: (k, a) => k + ' · ' + a, dispComment: '@派工', capEnded: '派工 · 发起会话已结束' };
+  const now = Date.now();
+  assert.equal(SX.capsuleText({ at: now - 12 * 60000 }, true, now, ov), '@派工 · 12m');
+  assert.equal(SX.capsuleText({ at: now - 130 * 60000 }, true, now, ov), '@派工 · 2h');
+  assert.equal(SX.capsuleText({ at: now }, false, now, ov), '派工 · 发起会话已结束');
 });
 
 test('three states: working, on standby, ended; a turn mode other than turn is not a server session', () => {
@@ -98,4 +168,13 @@ test('three states: working, on standby, ended; a turn mode other than turn is n
   const opts = { me: 'me', server: 'Server', cardOf: (r) => r.title };
   assert.equal(SX.sessionRows([{ id: 'x', title: 'x', answering: 'dev', turnMode: 'term' }], members, opts).length, 0);
   assert.equal(SX.sessionRows([{ id: 'x', title: 'x', answering: 'dev', turnMode: 'turn' }], members, opts).length, 1);
+});
+
+test('embedded: a board that fits only under 70% starts at 70%, left edge 16 in; one that fits at 70% or more is fitted', () => {
+  const board = { width: 1052, height: 700 };
+  const small = SX.embedStartView(board, { width: 545, height: 520 });
+  assert.deepEqual([small.z, small.x], [0.7, 16]);
+  assert.ok(SX.fitView(board, { width: 545, height: 520 }).z < 0.7);
+  const wide = { width: 839, height: 541 };
+  assert.deepEqual(SX.embedStartView(board, wide), SX.fitView(board, wide));
 });

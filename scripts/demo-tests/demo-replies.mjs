@@ -14,6 +14,10 @@
 //   10 a card title or conversation name cut inside an English word or cut without an ellipsis; Chinese cut as before (c10ff898)
 //   11 the overview not following a run: dev's spawned session not appearing as a block and leaving again, or the sidebar's
 //      sessions count not equal to the working blocks on the board while it changes (card 4bc39a0c)
+//      card 85aef998: the visitor zoomed in before the block came, and the redraw snapped the board back
+//   13 embedded on the homepage (embed=1, note 407c83e2 second correction): in WebKit, the wheel with the pointer on the
+//      overview not scrolling the homepage; at the 900 wide homepage's iframe (826 x 668) the board not starting at 70%,
+//      top left, or the percentage key not going back to the whole board (card 85aef998)
 //   12 "Send to" not deciding for one message only: with tester switched off, the message not naming dev, or the row not
 //      back to "send to all", folded, after the send; with every agent off, someone answering (card 85aef998)
 // Usage: [DEMO_ONLY=<check>,...] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
@@ -22,7 +26,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -33,6 +37,12 @@ const dir = path.resolve(args[0] || path.join(root, 'static/demo'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  // 13: a stand-in for the homepage: the demo in an iframe of the homepage's 1440 x 900 size, with page to scroll below it
+  if (u.pathname === '/host.html') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!DOCTYPE html><body style="margin:0;height:3000px;background:#000"><iframe src="/demo/app.html?lang=${u.searchParams.get('lang')}&theme=dark&embed=1" style="position:absolute;left:159px;top:202px;width:1122px;height:684px;border:0"></iframe></body>`);
+    return;
+  }
   const f = u.pathname.startsWith('/demo/') && path.join(dir, path.basename(u.pathname));
   if (!f || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': (TYPES[path.extname(f)] || 'application/octet-stream') + '; charset=utf-8' });
@@ -312,6 +322,9 @@ async function overviewFollows(browser, lang, sentence) {
   await page.fill('#reply-input', sentence);
   await page.press('#reply-input', 'Enter');
   await page.click('.wtab-b[data-id="2"]');
+  // zoom in once first: a session appearing redraws the board, which must keep the visitor's view (card 85aef998)
+  await page.click('[data-act="ovZoom"][data-d="1"]');
+  const view0 = await page.evaluate(() => [document.querySelector('.ov-pct').textContent, document.querySelector('.ov-in').style.transform]);
   const read = () => page.evaluate(() => ({
     spawn: document.querySelectorAll('.ov-block[data-id^="spawn-"]').length,
     on: document.querySelectorAll('.ov-block.on').length,
@@ -322,6 +335,9 @@ async function overviewFollows(browser, lang, sentence) {
   if (!a.spawn) fail(where, "dev's session never appeared on the overview");
   else if (a.badge !== a.on) fail(where, `with dev working: tab count ${a.badge}, working blocks ${a.on}`);
   else ok(where, `dev's session on the board; tab count ${a.badge} = working blocks`);
+  const view1 = await page.evaluate(() => [document.querySelector('.ov-pct').textContent, document.querySelector('.ov-in').style.transform]);
+  if (view1.join() !== view0.join()) fail(where, `the redraw moved the zoomed board: ${view0.join(' ')} -> ${view1.join(' ')}`);
+  else ok(where, `zoomed to ${view0[0]} before the block came, still ${view1[0]} at the same place after`);
   await page.waitForFunction(() => !document.querySelector('.ov-block[data-id^="spawn-"].on'), null, { timeout: 12000 }).catch(() => {});
   const b = await read();
   if (b.spawn && (await page.locator('.ov-block[data-id^="spawn-"].on').count())) fail(where, "dev's session still working on the board after it asked");
@@ -371,6 +387,44 @@ async function sendToOnce(browser, lang) {
   await ctx.close();
 }
 
+async function embedded(browser, lang) {
+  const where = `${lang} 13`;
+  // the wheel over the board scrolls the homepage, in WebKit (a non-passive wheel listener there swallowed it)
+  const wk = await webkit.launch();
+  try {
+    const ctx = await wk.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    await page.goto(base.replace('/demo/app.html', '/host.html') + `?lang=${lang}`);
+    const f = await (await page.waitForSelector('iframe')).contentFrame();
+    await f.waitForSelector('.ov-in');
+    const c = await (await f.$('.ov-canvas')).boundingBox(), fr = await (await page.$('iframe')).boundingBox();
+    await page.mouse.move(fr.x + c.x + c.width * 0.6, fr.y + c.y + c.height * 0.6);
+    for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60); }
+    await page.waitForTimeout(400);
+    const y = await page.evaluate(() => scrollY);
+    if (!(y > 0)) fail(where, `WebKit: the wheel on the board left the homepage at scrollY ${y}`); else ok(where, `WebKit: the wheel on the board scrolled the homepage to ${y}`);
+    await ctx.close();
+  } finally { await wk.close(); }
+  // 900 wide homepage: its iframe is 826 x 668; the board would fit only at 49%, so it starts at 70%, top left
+  const ctx = await browser.newContext({ viewport: { width: 826, height: 668 }, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => fail(where, `page error: ${e.message}`));
+  await page.goto(`${base}?lang=${lang}&theme=dark&embed=1`);
+  await page.waitForSelector('.ov-in');
+  // dy: 16 when the board is taller than the canvas at 70%, else centred, as the product's clampView keeps it on every pan
+  const view = () => page.evaluate(() => { const c = document.querySelector('.ov-canvas').getBoundingClientRect(), b = document.querySelector('.ov-in').getBoundingClientRect(); const cv = document.querySelector('.ov-canvas'), t = document.querySelector('.ov-in').style.transform.match(/translate\(([-\d.]+)px, ?([-\d.]+)px\)/); return { pct: document.querySelector('.ov-pct').textContent, dx: Math.round(+t[1]), dy: Math.round(+t[2]), centred: Math.round((cv.clientHeight - b.height) / 2), inside: b.right <= c.right + 0.5 && b.bottom <= c.bottom + 0.5 }; });
+  const a = await view();
+  if (a.pct !== '70%' || a.dx !== 16 || a.dy !== Math.max(16, a.centred)) fail(where, `900 wide: starts at ${a.pct}, top left at ${a.dx},${a.dy}`);
+  else ok(where, `900 wide: starts at 70%, left edge 16 in, top ${a.dy}, the right part by dragging (all inside: ${a.inside})`);
+  await page.click('.ov-pct');
+  const b = await view();
+  if (!(parseInt(b.pct, 10) < 70) || !b.inside) fail(where, `the percentage key: ${b.pct}, whole board inside ${b.inside}`);
+  else ok(where, `the percentage key: the whole board at ${b.pct}`);
+  const touch = await page.evaluate(() => getComputedStyle(document.querySelector('.ov-canvas')).touchAction);
+  if (touch !== 'pan-y') fail(where, `touch-action ${touch}`); else ok(where, 'touch: vertical swipes go to the page (pan-y)');
+  await ctx.close();
+}
+
 const only = process.env.DEMO_ONLY ? process.env.DEMO_ONLY.split(',') : null; // e.g. DEMO_ONLY=machineSession,stopIt
 const browser = await chromium.launch();
 try {
@@ -390,6 +444,7 @@ try {
     await run(titles);
     await run(overviewFollows, bug);
     await run(sendToOnce);
+    await run(embedded);
   }
 } finally {
   await browser.close();

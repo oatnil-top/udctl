@@ -103,7 +103,7 @@ var T = {
   /* tabs */
   backTab: '后退(这一个标签页自己的历史)', back: '后退', forward: '前进', closeTab: '关闭标签页', newTab: '新标签页',
   shellCard: '没挂在卡上的对话', noCard: '没挂在卡上',
-  /* sessions (card 4bc39a0c). Words copied from the product v0.202.0, never written here:
+  /* sessions (card 4bc39a0c, then 85aef998). Words copied from the product v0.205.0, never written here:
      sv = pages.json sessionsView, ov = common.json workspaceViewer.overview, nt = common.json conversations.newTab */
   vSess: '会话', idle: '待命', sessIdle: function (n) { return '会话 · ' + n + ' 个待命'; },
   /* the auto tour (card 4d34dcff, note 8dc0db37 6): the label beside the fake pointer, and the footer's text key */
@@ -114,7 +114,7 @@ var T = {
     agentsWorking: function (n) { return n + ' 个 agent 在干活'; },
     counts: function (r, i, o) { return r + ' 个会话在跑 · ' + i + ' 个待命 · ' + o + ' 台机器在线'; },
     only: function (n) { return '只看 ' + n; }, showAll: '取消只看',
-    colAgents: 'AGENT', colMachines: '机器', colMachinesNote: '框里是在它上面跑的会话', colCards: '会话所在的卡',
+    colAgents: 'AGENT', colMachines: '机器', colMachinesNote: '框里是在它上面跑的会话', colCards: '卡 · 线程',
     online: '在线', offline: '离线', serverState: '不在任何机器上', frameEmpty: '没有会话',
     frameCounts: function (r, i) { return r + ' 在跑 · ' + i + ' 待命'; },
     /* marks: English draws the short counts as the two marks plus numbers; Chinese keeps words (product frameCountsShort) */
@@ -122,7 +122,22 @@ var T = {
     agentRunning: function (n) { return n + ' 个在跑'; }, agentIdle: function (n) { return n + ' 个待命'; },
     cardSessions: function (n) { return n + ' 个会话'; }, noSession: '现在没有会话',
     onlyAgentTip: function (n) { return '只看 ' + n + ' 的会话'; }, onlyMachineTip: function (n) { return '只看「' + n + '」上的会话'; },
-    legend: ['框：一台机器(daemon)的范围；虚线框是服务器，不在任何机器上', '左边的线：agent 到它的每个会话。右边的线：会话到它所在的卡', '流动的绿线：正在干活', '灰点线：会话开着，没在干活(待命)', '细灰线：这个会话还订阅着那张卡上的对话', '鼠标停在任何一个上面，亮出和它连着的；点 agent 或机器名只看它的，点会话进它所在的对话，点卡打开这张卡']
+    /* card 85aef998 (product v0.205.0 common.json workspaceViewer.overview): the board's hover text, embedded without
+       「滚轮或」 since there a plain wheel scrolls the homepage (note 407c83e2 section 2) */
+    boardTip: '鼠标停在任何一个上面，亮出和它连着的；点 agent 或机器名只看它的，点会话进它所在的对话，点卡打开这张卡，点线看派工原句；按 Esc 取消。按住 Ctrl/⌘ 滚轮或双指捏合缩放，滚轮或拖动空白处平移，双击空白处回到整张图',
+    boardTipEmbed: '鼠标停在任何一个上面，亮出和它连着的；点 agent 或机器名只看它的，点会话进它所在的对话，点卡打开这张卡，点线看派工原句；按 Esc 取消。拖动空白处平移，双击空白处回到整张图',
+    stRunning: '在跑', stAwaiting: '等输入', up: function (u) { return '开了 ' + u; },
+    upMinutes: function (n) { return n + ' 分钟'; }, upHours: function (n) { return n + ' 小时'; },
+    worktree: '工作树', serverNoDir: '服务器会话，没有目录',
+    tipRepo: function (r) { return '仓库：' + r; }, tipRepoWorktree: function (r) { return '仓库：' + r + '(工作树)'; }, tipBranch: function (b) { return '分支：' + b; },
+    threadAnswering: '在回复', threadWaiting: '等你回', threadEnter: '进去聊', threadTip: '打开这段对话',
+    noLinks: '没有往来', capDispatch: function (k, a) { return k + ' · ' + a; }, capEnded: '派工 · 发起会话已结束', dispComment: '@派工',
+    fromComment: '来自评论', popCard: function (t) { return '卡「' + t + '」'; }, popEnded: '发起的会话已结束', linkPair: function (f, t) { return f + ' → ' + t; },
+    openThread: '打开线程', openCard: '打开卡', zoomIn: '放大', zoomOut: '缩小', zoomFit: '回到整张图居中',
+    ringWorking: '外圈绿色虚线在转：在干活', ringIdle: '灰圈：只有待命会话', ringEnded: '虚线淡圈：会话已结束，但 2 小时内派过工',
+    agentLinesTip: '停在这里画出它到每个会话的线', linkDispatchTip: '派工：箭头指向接活的一方',
+    cardLinesTip: '卡下面是它的线程；从左边连进来的线落在会话所在的线程上(会话没绑对话时落在卡名上)。流动的绿线 = 正在这根线程里回复，灰点线 = 它最新的线程，没在干活，细灰线 = 还订阅着这根线程',
+    frameTip: '框：一台机器(daemon)，框里是在它上面跑的会话', serverFrameTip: '虚线框：服务器，不在任何机器上'
   },
   nt: {
     modeChat: '对话', modeNote: '快速笔记', mode: '新标签页', agents: 'Agent', addAgent: '新增 agent',
@@ -211,10 +226,11 @@ function data(now, H, R) {
   var MEMBERS = {
     me:     { name: '你', kind: 'user', hue: 215 },
     alfred: { name: 'Alfred', kind: 'agent', owner: 'me', hue: 0 },
-    dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220 },
+    /* cli, repo: what a session block on the overview writes on its lines 1 and 3 (card 85aef998) */
+    dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220, cli: 'claude·opus', repo: 'acme/webapp' },
     tester: { name: 'tester', kind: 'agent', owner: 'me', hue: 150 },
-    arch:   { name: 'designer', kind: 'agent', owner: 'me', hue: 265 },
-    rel:    { name: 'release', kind: 'agent', owner: 'me', hue: 28 },
+    arch:   { name: 'designer', kind: 'agent', owner: 'me', hue: 265, cli: 'claude·sonnet', repo: 'acme/design-system' },
+    rel:    { name: 'release', kind: 'agent', owner: 'me', hue: 28, cli: 'codex', repo: 'acme/webapp' },
     docs:   { name: 'docs', kind: 'agent', owner: 'me', hue: 190 },
     infra:  { name: 'ops', kind: 'agent', owner: 'me', hue: 345 },
     blog:   { name: 'writer', kind: 'agent', owner: 'me', hue: 60 },
@@ -232,20 +248,20 @@ function data(now, H, R) {
     R('a-d3', dayT(3), null, 'me', ['me','alfred'], H.agoAt(3, 9, 5), ['alfred','提醒已经设好，周五上午十点'], { day: true, source: 'Telegram' }),
     R('a-d4', dayT(4, '机票比价'), null, 'me', ['me','alfred'], H.agoAt(4, 15, 30), ['alfred','三个航班的差价列在卡上了'], { day: true, source: '应用内' }),
     R('export', '导出按钮在窄屏上被遮住', '导出按钮在窄屏上被遮住', 'me', ['me','dev','tester'], 9, ['dev','可以上线了。先放在开关后面，还是直接给所有人？'], { needBy: 'dev',
-      sessions: [{ actor: 'dev', where: '你的 Mac', run: true, sec: 372 }, { actor: 'tester', where: '服务器', run: false, sec: 161 }],
+      sessions: [{ actor: 'dev', where: '你的 Mac', run: true, sec: 372, branch: 'fix/export-narrow' }, { actor: 'tester', where: '服务器', run: false, sec: 161 }],
       msgs: [['me','@dev 窄屏下导出按钮被底部栏盖住了，修一下，修完让 @tester 回归。'],['dev','原因是底部栏用了固定定位，盖在按钮上面。已改成按钮跟着内容走，改动在合并请求 412。'],
         ['me','先别动桌面宽度的样子，只修窄屏。'],['dev','明白，只在 480 以下生效，桌面的样式一行不改。'],['me','底部栏滚动时还会出现吗？'],['dev','会，滚到页面底部时出现，中途不挡按钮。'],['me','320 宽的旧手机也看一下。'],['dev','320 下按钮文字会折行，我把「导出为表格」缩成「导出」，图标保留。'],['me','可以。深色模式下按钮的描边别太亮。'],['dev','已调，描边用和分隔线同一个颜色。'],['me','改完先别合，等回归。'],['dev','好，合并请求 412 标了「等回归」。'],['tester','开始跑导出回归，先在没修的版本上确认第 7 条会挂。'],['me','跑的时候把 320 宽也加进去。'],['tester','已加，第 7 条现在覆盖 360 和 320 两个宽度。'],
         ['tester','回归跑完，[[card:导出回归用例]] 里 38 条全过；没修之前第 7 条必挂，修后通过。'],['dev','可以上线了。@你 先放在开关后面，还是直接给所有人？']],
       choices: [['先放在开关后面', true], ['直接给所有人', false]] }),
     R('export2', '导出的文件名要不要带日期', '导出按钮在窄屏上被遮住', 'me', ['me','mia','dev'], 400, ['mia','带日期更好找，按天归档时不用再改名']),
-    R('drag', '看板拖拽偶发丢卡', '看板拖拽偶发丢卡', 'me', ['me','dev'], 31, ['dev','能复现了，十次里两次，正在缩小范围'], { answering: 'dev', sessions: [{ actor: 'dev', where: '办公室 Mac mini', run: true, sec: 1085 }] }),
+    R('drag', '看板拖拽偶发丢卡', '看板拖拽偶发丢卡', 'me', ['me','dev'], 31, ['dev','能复现了，十次里两次，正在缩小范围'], { answering: 'dev', sessions: [{ actor: 'dev', where: '办公室 Mac mini', run: true, sec: 1085, branch: 'fix/drag-drop-race', cwd: 'wt-drag', worktree: true }] }),
     R('dev-old', '登录后跳回首页', '登录后跳回首页', 'me', ['me','dev'], 4000, ['dev','已合并'], { status: 'resolved' }),
-    R('settings', '设置页信息架构', '设置页重排', 'me', ['me','arch'], 14, ['arch','「通知」单独成组，还是并进「账户」？'], { needBy: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', idle: true, sec: 0 }],
+    R('settings', '设置页信息架构', '设置页重排', 'me', ['me','arch'], 14, ['arch','「通知」单独成组，还是并进「账户」？'], { needBy: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', idle: true, sec: 0, branch: 'settings-ia', up: 42 }],
       msgs: [['me','@designer 设置页现在十四个入口平铺，重排一下。'],['arch','方案写在这张卡的 note 里：十四个入口收成四组。@你 「通知」单独成组，还是并进「账户」？']],
       choices: [['单独成组', true], ['并进账户', false]] }),
-    R('empty', '空状态插画方向', '空状态统一', 'me', ['me','arch','mia'], 62, ['mia','我倾向线稿那一版'], { answering: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', run: true, sec: 2490 }] }),
+    R('empty', '空状态插画方向', '空状态统一', 'me', ['me','arch','mia'], 62, ['mia','我倾向线稿那一版'], { answering: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', run: true, sec: 2490, branch: 'empty-states' }] }),
     R('login-reg', '登录页回归', '登录页改版', 'me', ['me','tester'], 300, ['tester','两处文案和设计稿对不上，列在卡上了']),
-    R('rel', REL + ' 发布说明', '发布 ' + REL, 'me', ['me','rel'], 1400, ['rel','发布说明写好了，等你看过就发'], { sessions: [{ actor: 'rel', where: '办公室 Mac mini', idle: true, sec: 0 }] }),
+    R('rel', REL + ' 发布说明', '发布 ' + REL, 'me', ['me','rel'], 1400, ['rel','发布说明写好了，等你看过就发'], { sessions: [{ actor: 'rel', where: '办公室 Mac mini', idle: true, sec: 0, branch: 'release/2.4.0', up: 180 }] }),
     R('docs-imp', '导入指南补一节', '导入指南', 'me', ['me','docs'], 1700, ['docs','已补「从表格导入」一节，三张截图']),
     R('infra-bk', '备份保留几天', '备份策略', 'me', ['me','infra'], 3100, ['infra','现在保留 14 天，改 30 天要多 6 GB']),
     R('blog-m', CN_MONTH[now.getMonth()] + '月博文选题', '博客排期', 'me', ['me','blog'], 4400, ['blog','三个选题列好了，推荐第二个']),
@@ -300,7 +316,16 @@ function data(now, H, R) {
     TREE_PINS: ['发布 ' + REL, '设置页重排'],
     NEW_TAB_PAGES: ['文件夹', '日历', '搜索', '账户'],
     START_PAGE: T.today, TAB3_PAGE: '设置页重排', PAGE_AGENTS: 'Agent 与机器', PAGE_SESSIONS: '会话', SERVER: S.where.server,
-    ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: '导出回归用例'
+    ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: '导出回归用例',
+    /* the overview's dispatch lines between agents (card 85aef998, note 407c83e2 section 2): who handed work to whom,
+       from a comment on which card, in which conversation, the words, when. A script that opens another agent's
+       session adds or renews one from Alfred (ui.js). fromKey / toKey: the two sessions (conversation:agent). */
+    LINKS: [
+      { from: 'alfred', to: 'dev', card: '导出按钮在窄屏上被遮住', conv: 'export', fromKey: 'a-today:alfred', toKey: 'export:dev', excerpt: '@dev 导出按钮在窄屏上被遮住，修完交 tester 回归', at: Date.now() - 12 * 60000 },
+      { from: 'dev', to: 'tester', card: '导出按钮在窄屏上被遮住', conv: 'export', fromKey: 'export:dev', toKey: 'export:tester', excerpt: '@tester 回归导出，360 和 320 两个宽度都要', at: Date.now() - 6 * 60000 }
+    ],
+    /* the branch a script's session works on (its block's line 3); a script not listed gets none */
+    BRANCHES: { 'B-dev': 'fix/import-line-200' }
   };
 }
 return { lang: 'zh', T: T, S: S, data: data };

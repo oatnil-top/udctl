@@ -388,7 +388,7 @@ button.s-row[aria-current="true"]{color:var(--ink)}
 .pnote{align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-4px}
 @media (prefers-reduced-motion: reduce){.msg.arrive{animation:none}}
 
-/* ---------- sessions (card 4bc39a0c, design note ebe93e71; product v0.202.0 SidebarSessionsView, SessionsOverview, new-tab) ---------- */
+/* ---------- sessions (card 4bc39a0c, design note ebe93e71; product v0.202.0, then v0.205.0 (card 85aef998): SidebarSessionsView, SessionsOverview, new-tab) ---------- */
 .idlem{color:var(--muted)}
 .sdot.idle{background:none;border:1px solid #d97706;box-sizing:border-box}
 /* four view tabs: when the words do not fit (measured, fitVtabs), the unselected ones keep only their icon */
@@ -410,14 +410,21 @@ button.sv-g:hover{color:var(--ink)}.sv-g.open .chev{transform:rotate(90deg)}
 .sv-end:hover{color:var(--ink)}
 .rcell.faded{opacity:.5}
 /* the overview: nodes are plain positioned elements, one SVG layer draws only the lines (no foreignObject: Safari) */
-.ov-page{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 24px}
-.ov-sum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding-top:16px;font-size:13px}
+/* the overview (card 85aef998; product SessionsOverview.tsx, BoardCanvas.tsx): a dotted canvas the board is fitted
+   into, zoomed and panned by one transform on .ov-in */
+.ov-page{flex:1;min-height:0;display:flex;flex-direction:column;overflow:clip}
+.ov-sum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:16px 24px 0;font-size:13px}
 .ov-big{font-size:15px;font-weight:500}
-.ov-scroll{margin-top:8px;overflow-x:auto}
-.ov-box{position:relative}
+.ov-canvas{position:relative;flex:1;min-height:0;margin-top:8px;overflow:clip;border-top:1px solid var(--line);cursor:grab;touch-action:none;
+  background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:24px 24px}
+.ov-canvas.grab{cursor:grabbing;user-select:none}
+/* embedded on the homepage: a vertical swipe scrolls the page, a sideways drag pans the board (note 407c83e2, second correction) */
+.ov-canvas.embed{touch-action:pan-y}
 .ov-in{position:absolute;left:0;top:0;transform-origin:0 0}
+.ov-zoom{position:absolute;left:16px;bottom:16px;display:flex;align-items:center;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px}
+.ov-zoom button{height:28px;min-width:30px;padding:0 8px;display:flex;align-items:center;justify-content:center}.ov-zoom button:hover{background:var(--hover)}
+.ov-zoom button+button{border-left:1px solid var(--line)}.ov-pct{min-width:52px!important;font-variant-numeric:tabular-nums}
 .ov-col{position:absolute;display:flex;height:16px;font-size:11px;line-height:16px;letter-spacing:.04em;color:var(--muted)}
-/* "shows whole or not at all": the item wraps onto a second line that the 16px box clips; the 0-wide spacer gives it somewhere to wrap to */
 .ov-wrap{display:flex;flex:1 1 0;min-width:0;height:16px;flex-wrap:wrap;align-content:flex-start;overflow:hidden}
 .ov-sp{width:0;height:16px}
 .ov-nw{flex-shrink:0;white-space:pre;font-size:11px;line-height:16px}
@@ -430,32 +437,65 @@ button.ov-fh:hover{background:var(--hover)}
 .mk-run{background:var(--live)}.mk-idle{border:1px solid #d97706}
 .ov-svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .ov-e{fill:none;stroke-width:1.5;transition:opacity .15s}
-.ov-e.on{stroke:var(--live);stroke-dasharray:5 7;animation:ovflow 1s linear infinite}
+.ov-e.on{stroke:#10b981;stroke-dasharray:5 7;animation:ovflow 1s linear infinite}
 .ov-e.idle{stroke:var(--muted);stroke-dasharray:2 6;opacity:.6}
+.ov-e.wire{display:none}.ov-e.wire.show{display:inline}
 @keyframes ovflow{to{stroke-dashoffset:-12}}
-.ov-agent{position:absolute;display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:0 8px;border-radius:10px;font-size:12px;transition:opacity .15s}
-.ov-agent:hover{background:var(--hover)}
-.ov-agent .av{width:32px;height:32px;font-size:13px;border-radius:9px}
-.ov-agent.on .av{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--live);animation:ovhalo 1.6s ease-in-out infinite}
-.ov-agent.wait .av{box-shadow:0 0 0 3px var(--bg),0 0 0 4.5px #d97706}
-@keyframes ovhalo{50%{box-shadow:0 0 0 3px var(--bg),0 0 0 9px rgba(16,185,129,.22)}}
-.ov-an{display:flex;flex-direction:column;min-width:0;flex:1}
-.ov-ac{font-size:10px;color:var(--muted)}
-.ov-rest{position:absolute;display:flex;flex-direction:column;padding:0 8px;box-sizing:border-box;font-size:11px;color:var(--muted);opacity:.6}
-.ov-rest.dim{opacity:.15}
+/* the dispatch lines: blue, an arrowhead toward the one taking the work; dotted once the sender ended */
+.ov-links{color:#2563eb}
+.ov-ln{fill:none;stroke:currentColor;stroke-width:1.7;opacity:.85;transition:opacity .15s}.ov-ln.ended{stroke-dasharray:2 3}
+.ov-ah{fill:currentColor;opacity:.85;transition:opacity .15s}
+.ov-links g.hi .ov-ln{stroke-width:2.4;opacity:1}.ov-links g.hi .ov-ah{opacity:1}
+.ov-links g.dim .ov-ln,.ov-links g.dim .ov-ah{opacity:.12}
+.ov-lhit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
+.ov-cap{position:absolute;z-index:10;transform:translate(-50%,-50%);height:18px;padding:0 8px;border:1px solid #3b82f6;border-radius:9px;background:var(--bg);color:#1d4ed8;font-size:11px;line-height:16px;white-space:nowrap}
+.ov-pop{position:absolute;z-index:20;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);box-shadow:var(--shadow);font-size:12px;line-height:1.5;cursor:auto}
+.ov-ex{margin:6px 0;padding:2px 0 2px 8px;border-left:2px solid var(--line);line-height:1.6}
+.ov-pb{padding:4px 10px;border:1px solid var(--line);border-radius:6px}.ov-pb.fill{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+/* an agent: its avatar in a ring, its name under it (product AgentNode) */
+.ov-agent{position:absolute;display:flex;flex-direction:column;align-items:center;transition:opacity .15s}
+.ov-ring{position:relative;flex-shrink:0}
+.ov-rm{position:absolute;inset:0;border-radius:50%;background:var(--bg);box-sizing:border-box}
+.r-working .ov-rm{border:2px dashed #10b981;animation:spin 9s linear infinite}
+.r-idle .ov-rm{border:2px solid color-mix(in srgb,var(--muted) 40%,transparent)}
+.r-ended .ov-rm{border:1.5px dashed color-mix(in srgb,var(--muted) 40%,transparent)}
+.ov-av{position:absolute;left:4px;top:4px}.r-ended .ov-av{opacity:.45}
+.ov-av .av{width:100%;height:100%;border-radius:50%;font-size:13px}.ov-agent.lone .ov-av .av{font-size:11px}
+.ov-an{margin-top:2px;height:14px;line-height:14px;font-size:11px;text-align:center;background:var(--bg);color:var(--muted)}
+.ov-agent.lone .ov-an{font-size:10px}.r-working .ov-an{font-weight:600;color:var(--ink)}
+.ov-agent:hover .ov-an{color:var(--ink)}
+.ov-lone{position:absolute;height:18px;padding:0 8px;box-sizing:border-box;font-size:11px;color:var(--muted);opacity:.6;transition:opacity .15s}
+.ov-fold{display:flex;align-items:center;gap:4px;min-width:0;text-align:left;color:var(--muted)}.ov-fold:hover{color:var(--ink)}
+.ov-rest{position:absolute;display:flex;flex-direction:column;padding:0 8px;box-sizing:border-box;font-size:11px;color:var(--muted);opacity:.6;transition:opacity .15s}
 .ov-rr{display:flex;align-items:center;gap:4px;min-width:0}
-.ov-rr .av{width:22px;height:22px;font-size:10px;border-radius:6px}
-.ov-block{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:1px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px;transition:opacity .15s}
-.ov-block.on{border-color:var(--live)}
+.ov-rr .av{width:22px;height:22px;font-size:10px;border-radius:50%}
+/* a session block, three lines (product Block) */
+.ov-block{position:absolute;display:flex;flex-direction:column;justify-content:center;gap:2px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px;text-align:left;transition:opacity .15s}
+.ov-block.on{border-color:#10b981}
 .ov-block:hover{border-color:var(--ink);background:var(--hover)}
-.ov-bl{display:flex;align-items:center;gap:6px;min-width:0;font-size:10px;color:var(--muted)}
-.ov-card{position:absolute;display:flex;align-items:center;gap:6px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12px;box-shadow:2px 2px 0 var(--line);transition:opacity .15s}
-.ov-card svg{color:var(--muted);flex-shrink:0}.ov-card:hover{border-color:var(--ink)}
+.ov-b1,.ov-b2,.ov-b3{display:flex;align-items:center;gap:6px;min-width:0}
+.ov-b1 .t{flex:1 1 0}
+.ov-cli{flex-shrink:0;max-width:120px;height:15px;padding:0 5px;border:1px solid var(--line);border-radius:4px;font-size:9.5px;line-height:13px;color:var(--muted);box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-b2{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ov-sd{width:6px;height:6px;border-radius:50%;flex-shrink:0;box-sizing:border-box;border:1px solid #d97706}.ov-sd.run{border:0;background:#10b981}
+.ov-cwd{max-width:96px;flex-shrink:0}
+.ov-b3{height:14px;gap:4px;font-size:10px;line-height:14px;color:var(--muted);white-space:nowrap}
+.ov-b3 svg{flex-shrink:0;opacity:.7}.ov-repo{flex-shrink:0;max-width:104px;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+/* a card group: its name, then a row per thread (product CardGroup) */
+.ov-cgrp{position:absolute;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--bg);box-shadow:2px 2px 0 var(--line);transition:opacity .15s}
+.ov-card{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;padding:0 8px;border-radius:6px 6px 0 0;font-size:12px;text-align:left}
+.ov-card svg{color:var(--muted);flex-shrink:0}.ov-card:hover{background:var(--hover)}
+.ov-card .mono{font-size:11px;color:var(--muted)}
+.ov-th{position:absolute;left:0;display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;padding-right:8px;font-size:12px;text-align:left;transition:opacity .15s}
+.ov-th:hover{background:var(--hover)}
+.ov-td{width:8px;height:8px;border-radius:50%;flex-shrink:0;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--muted) 60%,transparent)}
+.ov-th.on .ov-td{border:0;background:#10b981}.ov-th.you .ov-td{border:0;background:#3b82f6}
+.ov-tav{display:flex;flex-shrink:0}.ov-tav .av{width:16px;height:16px;font-size:8px;border-radius:50%;box-shadow:0 0 0 1px var(--bg)}.ov-tav .av+.av{margin-left:-4px}
+.ov-ts,.ov-te{flex-shrink:0;white-space:nowrap;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ov-th.on .ov-ts{color:var(--live)}.ov-th.you .ov-ts{color:#2563eb}
+.ov-te{display:none;color:var(--ink)}.ov-th:hover .ov-ts{display:none}.ov-th:hover .ov-te{display:inline}
 .ov-in .dim{opacity:.15!important}
-.ov-legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 0 16px;font-size:11px;color:var(--muted)}
-.lg{display:inline-block;width:22px;margin-right:6px;vertical-align:middle;border-top:2px dashed var(--live)}
-.lg.idle{border-top:2px dotted var(--muted)}.lg.sub{border-top:1px solid var(--muted)}
-@media (prefers-reduced-motion: reduce){.ov-e.on,.ov-agent.on .av{animation:none}}
+@media (prefers-reduced-motion: reduce){.ov-e.on,.r-working .ov-rm{animation:none}}
 /* the new-tab page: one centred column, at most 680 wide */
 .nt-page{padding-top:28px}
 .nt-col{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
@@ -488,3 +528,5 @@ button.ov-fh:hover{background:var(--hover)}
 @keyframes tcrip{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}
 /* reduced motion: the three animations the earlier rules missed (terminal caret, loading lines, tab flash), and no glide */
 @media (prefers-reduced-motion: reduce){.cur,.sk,.wtab.flash{animation:none}#tour-cur{transition:none}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ov-links{color:#60a5fa}:root:not([data-theme="light"]) .ov-cap{border-color:#60a5fa;color:#93c5fd}:root:not([data-theme="light"]) .ov-th.you .ov-ts{color:#60a5fa}}
+:root[data-theme="dark"] .ov-links{color:#60a5fa}:root[data-theme="dark"] .ov-cap{border-color:#60a5fa;color:#93c5fd}:root[data-theme="dark"] .ov-th.you .ov-ts{color:#60a5fa}

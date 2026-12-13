@@ -38,7 +38,9 @@ const base = `http://127.0.0.1:${server.address().port}/demo/app.html`;
 const failures = [];
 const fail = (where, msg) => failures.push(`[${where}] ${msg}`);
 const CJK = /[㐀-鿿　-〿＀-￯]/;
-const CJK_ALLOWED = ['周岚', '周']; // the name, and its first character on her avatar
+// the name, and its first character on her avatar; the corner brackets round a card title, which the product's own
+// English copies (common.json workspaceViewer.overview.popCard "Card 「{{title}}」", card 85aef998)
+const CJK_ALLOWED = ['周岚', '周', '「', '」'];
 const BANNED = /演示数据|全部虚构|预先写好|虚构|made up|fictional|scripted|pre-written/i;
 
 // everything a visitor can read on the current screen
@@ -87,7 +89,24 @@ const WALK = [
   // card 4bc39a0c: the sessions view with standby open, and the overview (also with "only dev")
   ['sidebar: sessions, standby open', async (p) => { await click(p, '.vtab[data-v="sess"]'); await click(p, '[data-act="idleOpen"]'); }],
   ['sessions overview', (p) => click(p, '.sv-ov')],
-  ['sessions overview: only dev', (p) => click(p, '.ov-agent[data-k="a:dev"]')],
+  ['sessions overview: only dev', async (p) => { await click(p, '.ov-agent[data-k="a:dev"]'); await expect(p, () => document.querySelectorAll('.ov-e.wire.show').length === 2, "dev's two lines to its sessions drawn"); }],
+  // card 85aef998: a dispatch line's popover, then the zoom control and back to the whole board
+  ['sessions overview: dispatch popover', async (p) => {
+    await click(p, '[data-act="ovAll"]');
+    await p.evaluate(() => document.querySelector('.ov-lhit[data-k="alfred>dev"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await expect(p, () => { const q = document.querySelector('.ov-pop'); return !!q && !!q.querySelector('[data-act="ovThread"]') && !!q.querySelector('[data-act="page"]'); }, 'popover with open thread and open card');
+  }],
+  ['sessions overview: zoomed in', async (p) => {
+    await click(p, '[data-act="ovAll"]');
+    const z0 = await p.textContent('.ov-pct');
+    await click(p, '[data-act="ovZoom"][data-d="1"]'); await click(p, '[data-act="ovZoom"][data-d="1"]');
+    const z1 = await p.textContent('.ov-pct');
+    if (parseInt(z1, 10) <= parseInt(z0, 10)) throw new Error(`zoom ${z0} -> ${z1}`);
+  }],
+  ['sessions overview: back to the whole board', async (p) => {
+    await click(p, '.ov-pct');
+    await expect(p, () => { const cv = document.querySelector('.ov-canvas').getBoundingClientRect(), b = document.querySelector('.ov-in').getBoundingClientRect(); return b.left >= cv.left && b.right <= cv.right + 0.5 && b.top >= cv.top && b.bottom <= cv.bottom + 0.5; }, 'whole board inside the canvas');
+  }],
   ['sidebar: conversations', (p) => click(p, '.vtab[data-v="conv"]')],
   ['by member, all rows open', (p) => openAll(p, '.side .m-btn[aria-expanded="false"]', 700)],
   ['more rows', (p) => openAll(p, '.side .more[data-act="more"]')],

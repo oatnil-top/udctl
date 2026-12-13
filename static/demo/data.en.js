@@ -102,7 +102,7 @@ var T = {
   /* tabs */
   backTab: "Back (this tab's own history)", back: 'Back', forward: 'Forward', closeTab: 'Close tab', newTab: 'New tab',
   shellCard: 'Conversations not on a card', noCard: 'Not on a card',
-  /* sessions (card 4bc39a0c): copied from the product v0.202.0, same sources as data.zh.js */
+  /* sessions (card 4bc39a0c, then 85aef998): copied from the product v0.205.0, same sources as data.zh.js */
   vSess: 'Sessions', idle: 'standby', sessIdle: function (n) { return 'Sessions · ' + n + ' on standby'; },
   /* the auto tour (card 4d34dcff, note 8dc0db37 6): the label beside the fake pointer, and the footer's text key */
   tour: { label: 'Auto tour · click to take over', labelTouch: 'Auto tour · tap to take over', replay: 'Replay the tour', play: 'Play the tour' },
@@ -112,14 +112,27 @@ var T = {
     agentsWorking: function (n) { return pl(n, 'agent', 'agents') + ' working'; },
     counts: function (r, i, o) { return pl(r, 'session', 'sessions') + ' running · ' + i + ' on standby · ' + pl(o, 'machine', 'machines') + ' online'; },
     only: function (n) { return 'Only ' + n; }, showAll: 'Show all',
-    colAgents: 'AGENTS', colMachines: 'MACHINES', colMachinesNote: 'each frame holds the sessions running on it', colCards: 'CARDS THE SESSIONS ARE ON',
+    colAgents: 'AGENTS', colMachines: 'MACHINES', colMachinesNote: 'each frame holds the sessions running on it', colCards: 'CARDS · THREADS',
     online: 'online', offline: 'offline', serverState: 'on no machine', frameEmpty: 'No sessions',
     frameCounts: function (r, i) { return r + ' running · ' + i + ' standby'; },
     marks: true, runShort: function (n) { return String(n); }, idleShort: function (n) { return String(n); },
     agentRunning: function (n) { return n + ' running'; }, agentIdle: function (n) { return n + ' on standby'; },
     cardSessions: function (n) { return pl(n, 'session', 'sessions'); }, noSession: 'No session now',
     onlyAgentTip: function (n) { return 'Only ' + n + "'s sessions"; }, onlyMachineTip: function (n) { return 'Only the sessions on ' + n; },
-    legend: ['Frame: one machine (daemon); the dashed frame is the server, on no machine', 'Left lines: an agent to each of its sessions. Right lines: a session to its card', 'Flowing green: working now', 'Grey dots: open, not working (standby)', 'Thin grey: the session still listens to conversations on that card', 'Point at anything to light what it connects to; click an agent or a machine name to see only its part, a session to open its conversation, a card to open the card']
+    boardTip: 'Point at anything to light what it connects to; click an agent or a machine name to see only its part, a session to open its conversation, a card to open the card, a line to read the dispatch; Esc lets go. Ctrl/Cmd + wheel or a pinch zooms, the wheel or dragging blank space pans, a double click on blank space goes back to the whole board',
+    boardTipEmbed: 'Point at anything to light what it connects to; click an agent or a machine name to see only its part, a session to open its conversation, a card to open the card, a line to read the dispatch; Esc lets go. Dragging blank space pans, a double click on blank space goes back to the whole board',
+    stRunning: 'Running', stAwaiting: 'Awaiting input', up: function (u) { return 'up ' + u; },
+    upMinutes: function (n) { return n + ' min'; }, upHours: function (n) { return n + ' h'; },
+    worktree: 'worktree', serverNoDir: 'Server session, no directory',
+    tipRepo: function (r) { return 'Repository: ' + r; }, tipRepoWorktree: function (r) { return 'Repository: ' + r + ' (worktree)'; }, tipBranch: function (b) { return 'Branch: ' + b; },
+    threadAnswering: 'Replying', threadWaiting: 'Waiting on you', threadEnter: 'Go in and talk', threadTip: 'Open this conversation',
+    noLinks: 'No exchanges', capDispatch: function (k, a) { return k + ' · ' + a; }, capEnded: 'Sender ended', dispComment: 'Via @',
+    fromComment: 'from a comment', popCard: function (t) { return 'Card 「' + t + '」'; }, popEnded: 'the sending session has ended', linkPair: function (f, t) { return f + ' → ' + t; },
+    openThread: 'Open thread', openCard: 'Open card', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Back to the whole board, centred',
+    ringWorking: 'Turning green dashed ring: working', ringIdle: 'Grey ring: standby sessions only', ringEnded: 'Faded dashed ring: its sessions ended, but it dispatched within 2 hours',
+    agentLinesTip: 'Pointing here draws its lines to each of its sessions', linkDispatchTip: 'Dispatch: the arrow points at the agent taking the work',
+    cardLinesTip: 'Under the card, its threads; lines in from the left end on the thread a session is in (on the card name when it is in none). Flowing green = answering in it now, grey dots = its newest thread, not working, thin grey = still listening on it',
+    frameTip: 'Frame: one machine (daemon) and the sessions running on it', serverFrameTip: 'Dashed frame: the server, on no machine'
   },
   nt: {
     modeChat: 'Chat', modeNote: 'Quick note', mode: 'New tab', agents: 'Agents', addAgent: 'New agent',
@@ -198,10 +211,10 @@ function data(now, H, R) {
   var MEMBERS = {
     me:     { name: 'You', kind: 'user', hue: 215 },
     alfred: { name: 'Alfred', kind: 'agent', owner: 'me', hue: 0 },
-    dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220 },
+    dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220, cli: 'claude·opus', repo: 'acme/webapp' },
     tester: { name: 'tester', kind: 'agent', owner: 'me', hue: 150 },
-    arch:   { name: 'designer', kind: 'agent', owner: 'me', hue: 265 },
-    rel:    { name: 'release', kind: 'agent', owner: 'me', hue: 28 },
+    arch:   { name: 'designer', kind: 'agent', owner: 'me', hue: 265, cli: 'claude·sonnet', repo: 'acme/design-system' },
+    rel:    { name: 'release', kind: 'agent', owner: 'me', hue: 28, cli: 'codex', repo: 'acme/webapp' },
     docs:   { name: 'docs', kind: 'agent', owner: 'me', hue: 190 },
     infra:  { name: 'ops', kind: 'agent', owner: 'me', hue: 345 },
     blog:   { name: 'writer', kind: 'agent', owner: 'me', hue: 60 },
@@ -220,20 +233,20 @@ function data(now, H, R) {
     R('a-d3', dayT(3), null, 'me', ['me','alfred'], H.agoAt(3, 9, 5), ['alfred','Reminder set for Friday, 10 am'], { day: true, source: 'Telegram' }),
     R('a-d4', dayT(4, 'Flight prices'), null, 'me', ['me','alfred'], H.agoAt(4, 15, 30), ['alfred','The price gap between the three flights is on the card'], { day: true, source: 'In app' }),
     R('export', EXPORT, EXPORT, 'me', ['me','dev','tester'], 9, ['dev','Ready to ship. Behind a flag first, or straight to everyone?'], { needBy: 'dev',
-      sessions: [{ actor: 'dev', where: 'Your Mac', run: true, sec: 372 }, { actor: 'tester', where: 'Server', run: false, sec: 161 }],
+      sessions: [{ actor: 'dev', where: 'Your Mac', run: true, sec: 372, branch: 'fix/export-narrow' }, { actor: 'tester', where: 'Server', run: false, sec: 161 }],
       msgs: [['me','@dev On narrow screens the bottom bar covers the export button. Please fix it, then have @tester run the regression.'],['dev','The bottom bar is position: fixed and sits on top of the button. The button now follows the content; the change is in PR 412.'],
         ['me','Leave the desktop layout alone, narrow screens only.'],['dev','Got it. It only applies below 480px, desktop styles are untouched.'],['me','Does the bottom bar still show up while scrolling?'],['dev','Only once you reach the bottom of the page, so it never covers the button on the way.'],['me','Check a 320px phone too.'],['dev','At 320 the label wrapped, so "Export as spreadsheet" becomes "Export"; the icon stays.'],['me','Fine. Keep the button border subtle in dark mode.'],['dev','Done, the border now uses the divider color.'],['me','Do not merge yet, wait for the regression.'],['dev','OK, PR 412 is labelled "waiting for regression".'],['tester','Starting the export regression. First confirming case 7 fails on the unfixed build.'],['me','Add 320px while you are at it.'],['tester','Added. Case 7 now covers 360 and 320.'],
         ['tester','Regression done: all 38 cases in [[card:Export regression cases]] pass. Case 7 failed before the fix and passes after it.'],['dev','Ready to ship. @You behind a flag first, or straight to everyone?']],
       choices: [['Behind a flag first', true], ['Straight to everyone', false]] }),
     R('export2', 'Should export file names include the date?', EXPORT, 'me', ['me','mia','dev'], 400, ['mia','A date makes them easier to find when you file them by day']),
-    R('drag', 'Cards sometimes vanish when dragged on the board', 'Cards vanish on board drag', 'me', ['me','dev'], 31, ['dev','Reproduced, 2 runs out of 10. Narrowing it down'], { answering: 'dev', sessions: [{ actor: 'dev', where: 'Office Mac mini', run: true, sec: 1085 }] }),
+    R('drag', 'Cards sometimes vanish when dragged on the board', 'Cards vanish on board drag', 'me', ['me','dev'], 31, ['dev','Reproduced, 2 runs out of 10. Narrowing it down'], { answering: 'dev', sessions: [{ actor: 'dev', where: 'Office Mac mini', run: true, sec: 1085 , branch: 'fix/drag-drop-race', cwd: 'wt-drag', worktree: true }] }),
     R('dev-old', 'Login bounces back to the home page', 'Login bounces to home', 'me', ['me','dev'], 4000, ['dev','Merged'], { status: 'resolved' }),
-    R('settings', 'Settings page structure', 'Settings page regroup', 'me', ['me','arch'], 14, ['arch','Should "Notifications" be its own group, or go under "Account"?'], { needBy: 'arch', sessions: [{ actor: 'arch', where: 'Your Mac', idle: true, sec: 0 }],
+    R('settings', 'Settings page structure', 'Settings page regroup', 'me', ['me','arch'], 14, ['arch','Should "Notifications" be its own group, or go under "Account"?'], { needBy: 'arch', sessions: [{ actor: 'arch', where: 'Your Mac', idle: true, sec: 0 , branch: 'settings-ia', up: 42 }],
       msgs: [['me','@designer The settings page lists fourteen entries flat. Please regroup them.'],['arch','The proposal is in a note on this card: fourteen entries in four groups. @You should "Notifications" be its own group, or go under "Account"?']],
       choices: [['Its own group', true], ['Under Account', false]] }),
-    R('empty', 'Direction for empty-state illustrations', 'Unify empty states', 'me', ['me','arch','mia'], 62, ['mia','I lean towards the line-art version'], { answering: 'arch', sessions: [{ actor: 'arch', where: 'Your Mac', run: true, sec: 2490 }] }),
+    R('empty', 'Direction for empty-state illustrations', 'Unify empty states', 'me', ['me','arch','mia'], 62, ['mia','I lean towards the line-art version'], { answering: 'arch', sessions: [{ actor: 'arch', where: 'Your Mac', run: true, sec: 2490 , branch: 'empty-states' }] }),
     R('login-reg', 'Login page regression', 'Login page redesign', 'me', ['me','tester'], 300, ['tester','Two labels do not match the mockup, listed on the card']),
-    R('rel', REL + ' release notes', 'Release ' + REL, 'me', ['me','rel'], 1400, ['rel','Release notes are written. They go out once you have read them'], { sessions: [{ actor: 'rel', where: 'Office Mac mini', idle: true, sec: 0 }] }),
+    R('rel', REL + ' release notes', 'Release ' + REL, 'me', ['me','rel'], 1400, ['rel','Release notes are written. They go out once you have read them'], { sessions: [{ actor: 'rel', where: 'Office Mac mini', idle: true, sec: 0 , branch: 'release/2.4.0', up: 180 }] }),
     R('docs-imp', 'One more section for the import guide', 'Import guide', 'me', ['me','docs'], 1700, ['docs','Added "Importing from a spreadsheet" with three screenshots']),
     R('infra-bk', 'How long to keep backups', 'Backup policy', 'me', ['me','infra'], 3100, ['infra','We keep 14 days now. 30 days needs another 6 GB']),
     R('blog-m', MONTHS_LONG[now.getMonth()] + ' blog topics', 'Blog schedule', 'me', ['me','blog'], 4400, ['blog','Three topics listed, I recommend the second']),
@@ -285,7 +298,12 @@ function data(now, H, R) {
     TREE_PINS: ['Release ' + REL, 'Settings page regroup'],
     NEW_TAB_PAGES: ['Folders', 'Calendar', 'Search', 'Accounts'],
     START_PAGE: T.today, TAB3_PAGE: 'Settings page regroup', PAGE_AGENTS: 'Agents and machines', PAGE_SESSIONS: 'Sessions', SERVER: S.where.server,
-    ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: 'Export regression cases'
+    ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: 'Export regression cases',
+    LINKS: [
+      { from: 'alfred', to: 'dev', card: EXPORT, conv: 'export', fromKey: 'a-today:alfred', toKey: 'export:dev', excerpt: '@dev the export button is hidden on small screens; once fixed, hand it to tester for regression', at: Date.now() - 12 * 60000 },
+      { from: 'dev', to: 'tester', card: EXPORT, conv: 'export', fromKey: 'export:dev', toKey: 'export:tester', excerpt: '@tester run the export regression, at both 360 and 320 wide', at: Date.now() - 6 * 60000 }
+    ],
+    BRANCHES: { 'B-dev': 'fix/import-line-200' }
   };
 }
 return { lang: 'en', T: T, S: S, data: data };

@@ -144,8 +144,8 @@ Use null checks to find tasks where optional fields (like deadline or custom fie
 
 | Operator | Description | Example |
 |----------|-------------|---------|
-| `LIKE` | Pattern matching (case-sensitive) | `title LIKE '%Bug%'` |
-| `ILIKE` | Pattern matching (case-insensitive) | `title ILIKE '%bug%'` |
+| `LIKE` | Pattern matching, ignores case | `title LIKE '%bug%'` |
+| `ILIKE` | Same as `LIKE` | `title ILIKE '%bug%'` |
 
 Use the `%` wildcard to match any sequence of characters:
 
@@ -156,7 +156,7 @@ Use the `%` wildcard to match any sequence of characters:
 | `'%meeting'` | Ends with "meeting" |
 
 :::tip
-`ILIKE` is usually the better choice for text search since it's case-insensitive. Use `LIKE` only when you specifically need case-sensitive matching.
+`LIKE` and `ILIKE` both ignore case: `'%bug%'` also matches "Bug" and "BUG". For an exact, case-sensitive match use `=` or `IN`.
 :::
 
 ### Multi-Value Operators
@@ -537,7 +537,7 @@ description ILIKE '%important%'
 -- Title starts with a specific word
 title ILIKE 'bug%'
 
--- Case-sensitive title search
+-- Same result as '%api%': LIKE ignores case
 title LIKE '%API%'
 ```
 

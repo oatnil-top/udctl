@@ -141,8 +141,8 @@ deadline < 'today' AND status != 'done' AND status != ''
 
 | 运算符 | 说明 | 示例 |
 |--------|------|------|
-| `LIKE` | 模式匹配（区分大小写） | `title LIKE '%Bug%'` |
-| `ILIKE` | 模式匹配（不区分大小写） | `title ILIKE '%bug%'` |
+| `LIKE` | 模式匹配，不区分大小写 | `title LIKE '%bug%'` |
+| `ILIKE` | 与 `LIKE` 相同 | `title ILIKE '%bug%'` |
 
 使用 `%` 通配符匹配任意字符序列：
 
@@ -153,7 +153,7 @@ deadline < 'today' AND status != 'done' AND status != ''
 | `'%会议'` | 以"会议"结尾 |
 
 :::tip
-`ILIKE` 通常是更好的选择，因为它不区分大小写。只有在需要严格区分大小写时才使用 `LIKE`。
+`LIKE` 和 `ILIKE` 都不区分大小写：`'%bug%'` 也能匹配 "Bug" 和 "BUG"。需要严格按大小写精确匹配时用 `=` 或 `IN`。
 :::
 
 ### 多值运算符
@@ -534,7 +534,7 @@ description ILIKE '%重要%'
 -- 标题以特定词开头
 title ILIKE 'bug%'
 
--- 区分大小写的标题搜索
+-- 与 '%api%' 结果相同：LIKE 不区分大小写
 title LIKE '%API%'
 ```
 

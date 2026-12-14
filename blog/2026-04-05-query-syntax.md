@@ -51,7 +51,7 @@ The supported units are days (`d`), weeks (`w`), months (`m`), and years (`y`), 
 
 ## Text Search and Custom Fields
 
-Text search uses `LIKE` (case-sensitive) and `ILIKE` (case-insensitive) with `%` as a wildcard:
+Text search uses `LIKE` (or its synonym `ILIKE`), which ignores case, with `%` as a wildcard:
 
 ```sql
 title ILIKE '%api%'

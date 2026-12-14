@@ -43,6 +43,34 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.207.0 (2026-12-14)
+
+**Sessions started from the desktop app show their real status again, the desktop window switcher tells sessions apart at a glance, and search ignores letter case everywhere.** No database migrations in this release. Upgrade the server first, then the desktop app.
+
+### New Features
+
+- **Desktop session status from the screen:** sessions the desktop app starts (Claude and Codex) report working, waiting for input and idle by reading the terminal screen, the same way the `ud` daemon does. Since the status hooks were removed they only ever showed "running". A session recovered after losing contact also reports its real status.
+- **Window switcher shows the session:** each row in the desktop window switcher shows what the session is doing, which agent runs it, and its repository and branch, including sessions started from the desktop app and local terminals. Search matches all of these. Windows with the same title get their folder added.
+
+### Improvements
+
+- Session windows are titled "what the session is doing · agent", without the " - udctl" suffix, so the system window list, the Dock and Cmd+` show something you can recognise.
+- Agent tiles on the new tab page show the agent's own description on their second line.
+- Search ignores letter case: the command palette's fuzzy mode, the text column filters on the card search page (which now default to "contains"), and `LIKE` in `ud query`, which now behaves the same on SQLite and PostgreSQL.
+
+### Bug Fixes
+
+- After one account signed out and another signed in, a browser tab or desktop window left open could still show the previous account's tab titles or recently opened cards. Empty windows now follow the new sign-in, and each window only shows what belongs to the account it was opened for.
+
+### Upgrade Notes
+
+- No new database migrations.
+- `ud query` expressions using `LIKE` now match regardless of case on both databases; a query that relied on case-sensitive matching may return more cards.
+- **Upgrade the server first, then the desktop app and the CLI.** Restart the desktop app after installing it.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.207.0`.
+
+---
+
 ## v0.206.0 (2026-12-14)
 
 **Agents get a one-line description, tabs can be dragged into order, and signing in now lands on a new tab.** This release runs one database migration (00164, adds one column to agents). Back up your database and upgrade the server first.

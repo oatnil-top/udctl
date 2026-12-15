@@ -93,6 +93,8 @@ ud task nl "tasks completed last week" # natural language query
 
 `ud prompt <skill-name>` outputs skill documents that teach AI Agents (Claude Code, Codex, OpenCode, and others) how to operate tasks via the ud CLI. Structured command output and Markdown-formatted input make it a natural fit for AI Agents to read and write.
 
+> This command has been removed. Use `ud describe skill <slug>` instead.
+
 **Typical scenarios**
 - CI/CD pipelines automatically push release notes to ud — the team reads them on the web, no need to dig through Git logs
 - Technical docs in your code repo (architecture designs, API specs, runbooks) are synced to ud via scripts — non-developers can read them on the web without accessing the repository

@@ -56,7 +56,7 @@ EOF
 
 **守护进程 / 运行时。** Agent 跑在你自己的开发机上（一个后台 **daemon** 通过 SSE 保持连接、实时回传终端输出）。这套远程工作区从 2026 年 4 月起就在打磨，如今 daemon 注册、SSE、多端触发、会话查看都已落地——发起和监控可以来自 Web、桌面应用、CLI，甚至手机。
 
-**可复用的技能（Skills）。** Skill 是存在服务器上的可复用 prompt 模板，通过 `ud prompt` 注入给任意 Agent。而因为一切皆代码，**Agent 能用 `ud apply` 自己写、自己改 Skill**——技能库本身也是可编程的资产，越用越厚。
+**可复用的技能（Skills）。** Skill 是存在服务器上的可复用 prompt 模板，通过 `ud prompt` 注入给任意 Agent（此命令已移除，改用 `ud describe skill <slug>`）。而因为一切皆代码，**Agent 能用 `ud apply` 自己写、自己改 Skill**——技能库本身也是可编程的资产，越用越厚。
 
 **不绑定单一 Agent。** UnDercontrol 是 agent-agnostic 的：通过 Agent CLI 命令模板接入 Claude Code、Codex、Cursor、Hermes 或任意终端智能体。不管你选哪个，它们驱动的都是同一个 [AI Agent CLI](/zh-Hans/docs/cli-ai-integration/)——所以换模型、换工具，不用换工作台。
 

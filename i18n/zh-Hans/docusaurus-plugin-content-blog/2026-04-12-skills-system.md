@@ -50,6 +50,8 @@ Review the following pull request diff and provide feedback on:
 
 ## 使用技能——`ud prompt` 命令
 
+> 此命令已移除，改用 `ud describe skill <slug>`。
+
 技能真正的价值体现在使用方式上。`ud prompt` 命令通过 slug 获取技能内容，并将其输出到 stdout。之后你可以将它管道传递到任何地方。
 
 想把技能传入 Claude Code？

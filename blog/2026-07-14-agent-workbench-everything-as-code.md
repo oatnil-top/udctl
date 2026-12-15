@@ -56,7 +56,7 @@ In short: the AI isn't only a **worker** inside the platform — it can also be 
 
 **Daemon / runtime.** The agent runs on your own dev machine — a background **daemon** stays connected over SSE and streams the terminal output back in real time. This remote workspace has been in the works since April 2026; today daemon registration, SSE, multi-surface triggering, and session viewing are all in place — you can start and monitor from the web, the desktop app, the CLI, even your phone.
 
-**Reusable skills.** A Skill is a reusable prompt template stored on the server and injected into any agent via `ud prompt`. And because everything is code, **an agent can write and revise Skills itself with `ud apply`** — the skill library is a programmable asset that compounds over time.
+**Reusable skills.** A Skill is a reusable prompt template stored on the server and injected into any agent via `ud prompt` (this command has been removed; use `ud describe skill <slug>` instead). And because everything is code, **an agent can write and revise Skills itself with `ud apply`** — the skill library is a programmable asset that compounds over time.
 
 **Not tied to any one agent.** UnDercontrol is agent-agnostic: an Agent CLI command template plugs in Claude Code, Codex, Cursor, Hermes, or any terminal-based agent. Whichever you pick, it drives the same [AI agent CLI](/docs/cli-ai-integration/) — so you can swap models or tools without swapping workbenches.
 

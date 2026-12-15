@@ -93,6 +93,8 @@ ud task nl "上周完成的任务"            # 自然语言查询
 
 `ud prompt <skill-name>` 输出技能文档，让 AI Agent（Claude Code、Codex、OpenCode 等）学会使用 ud CLI 操作任务。结构化的命令输出和 Markdown 格式的输入，天然适合 AI Agent 读写。
 
+> 此命令已移除，改用 `ud describe skill <slug>`。
+
 **典型场景**
 - CI/CD Pipeline 中自动将发布说明推送到 ud，团队在 Web 端直接查看，不用翻 Git log
 - 代码仓库里的技术文档（架构设计、API 规范、运维手册）通过脚本同步到 ud，非开发人员也能在 Web 端阅读，不用访问代码仓库

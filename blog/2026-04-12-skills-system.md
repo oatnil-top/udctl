@@ -50,6 +50,8 @@ This makes skills portable. Check them into your dotfiles repo, version them wit
 
 ## Using a Skill — The `ud prompt` Command
 
+> This command has been removed. Use `ud describe skill <slug>` instead.
+
 The real payoff is how you consume skills. The `ud prompt` command fetches a skill by slug and outputs its content to stdout. From there, you can pipe it anywhere.
 
 Want to feed a skill into Claude Code?

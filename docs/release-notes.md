@@ -43,6 +43,38 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.208.0 (2026-12-15)
+
+**The sidebar lists conversations as flat threads, and boards get a new look with sprints on the card, a per-person workload view and clearer drag and drop.** No database migrations in this release. Upgrade the server first: the new sidebar and board workload read two new server endpoints.
+
+### New Features
+
+- **Flat conversation list:** the sidebar conversation view lists one thread per row; one click opens the thread. The separate "Sessions" tab is gone: sessions are rows in the conversation view that expand in place, with an entry to the session overview. Pin and unpin a thread from its row (hover for the pin). The All Conversations page uses the same rows, and there is a grouped tree view.
+- **Collapsed sidebar rail:** it is organised by member only. A member's popover is a flat list filtered to that person, with two more entries for the Agent page and the overview. The conversation view shows an agent avatar bar on top, with a one-time hint.
+- **Board workload:** a board shows how many cards each person holds. With many people there is a people button and a picker, names on cards, the top three per column, and a filter for cards with no assignee. `ud query` accepts `assignee IS NULL` for cards nobody holds.
+- **Sprint on the card:** set a card's sprint and points on the card itself. Sprint cards are drawn as such, the card menu can move a card to another sprint or column, the sprint section and panel show the sprint, and switching sprint changes only what you are looking at. A new card goes into the sprint you are viewing.
+
+### Improvements
+
+- Board header is one row, with the filter in the page header. Cards and columns have a new look.
+- Dragging a card says what dropping it will do, and the drop can be undone.
+- The new-board side panel explains the layout, extra columns show their card count, and editing a layout can add columns and undo.
+- The All Tasks board no longer has a Draft column, and quick notes taken on the web are no longer tagged `draft` automatically.
+
+### Bug Fixes
+
+- The "done x / y" count on a sprint card on All Tasks was stale after a card was changed elsewhere and the page reloaded. It is now current.
+- After another window finished the current sprint, a window following the current sprint did not refresh (it still showed the old reading after 68 seconds). It now follows.
+- Review fixes in the new sidebar: pinned rows refresh, the All Conversations page shows an undo hint, and the member popover no longer mixes up threads when paging.
+
+### Upgrade Notes
+
+- No new database migrations.
+- **Upgrade the server first.** The web app already shows the new sidebar and boards; until the server runs 0.208.0 the sidebar conversation list and the board workload may not load.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.208.0`.
+
+---
+
 ## v0.207.0 (2026-12-14)
 
 **Sessions started from the desktop app show their real status again, the desktop window switcher tells sessions apart at a glance, and search ignores letter case everywhere.** No database migrations in this release. Upgrade the server first, then the desktop app.

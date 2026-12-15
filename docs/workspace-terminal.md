@@ -15,7 +15,7 @@ You start a **workspace session** from a task. The session runs on a **daemon** 
 - **Left panel**: Task details with auto-refresh (detects note updates from the ud CLI)
 - **Right panel**: xterm.js terminal running the agent with ud CLI skill context
 
-The terminal uses `ud prompt` to inject the ud CLI skill instructions into the agent (via `--append-system-prompt`), then passes the task instruction as the user prompt. Users don't need the `/init-task` skill file installed — it works out of the box.
+The agent's launch command carries only one fixed short sentence: run `ud send-input session <session-id> --briefing`, then stop. That command asks for the session's full briefing (the task context, starting with an instruction to load the `ud-cli` skill), and the daemon types it into the terminal as the agent's next user message. Nothing is added to the agent's system prompt. Users don't need the `/init-task` skill file installed — it works out of the box. Details: [Command Execution](#command-execution).
 
 > This feature relies on the desktop app (Electron) running as a daemon; the web app itself does not provide a local terminal.
 
@@ -178,7 +178,13 @@ The workspace spawns a login+interactive shell with an augmented environment:
 
 ### Command Execution
 
-The launch command is assembled in the frontend/backend (the old main-process `buildAgentCommand` was removed) and delivered to the daemon with the `workspace_init` event. The agent is launched with the ud CLI skill context appended to its system prompt (via `ud prompt` → `--append-system-prompt`), so users don't need the `/init-task` skill file installed.
+The launch command is resolved by the backend (the old main-process `buildAgentCommand` was removed) and delivered to the daemon with the `workspace_init` event, together with the session's full briefing. An agent session gets its instructions in three steps:
+
+1. **A short launch line.** The backend adds one fixed sentence to the agent CLI's command: substituted for `{{prompt}}` when the command has that placeholder, otherwise appended as the last argument. The sentence only tells the agent to run `ud send-input session <session-id> --briefing` and then stop. None of the briefing's content goes on the command line.
+2. **The briefing is kept on disk.** Before starting the CLI, the daemon writes the briefing to `~/.undercontrol/prompts/<session-id>.md`.
+3. **Typed in, read back, then Enter.** When the agent runs the command, the daemon enters the briefing into the agent's input box as the user's own keystrokes, so it arrives as a plain user message. Line breaks are typed as `␤` so that none of them submits the message early, and the text goes in 512-byte chunks, each one sent after the terminal has drawn the previous one. The daemon then reads the terminal back and presses Enter only when both the beginning and the end of the briefing are in the input box; if it cannot confirm that, it clears the box and tries again instead of submitting. OpenCode and Antigravity (`agy`) receive the briefing as one paste instead of keystrokes, because those two CLIs take a paste more reliably.
+
+The briefing begins with an instruction to run `ud describe skill ud-cli`, which is how the agent loads the ud CLI instructions, so users don't need the `/init-task` skill file installed. If the agent has not asked for its briefing 60 seconds after the session started, the short line is sent once more; if there is still nothing at 120 seconds, the backend replies in the thread that started the session.
 
 After the agent exits, the shell remains alive so you can run additional commands.
 

@@ -15,7 +15,7 @@ sidebar_position: 6
 - **左侧面板**：任务详情，支持自动刷新（检测 ud CLI 添加的备注更新）
 - **右侧面板**：xterm.js 终端，运行加载了 ud CLI 技能上下文的 Claude Code
 
-终端通过 `ud prompt` 将 ud CLI 技能指令注入 Claude Code 的系统提示（`--append-system-prompt`），然后传入任务初始化指令作为用户提示。用户无需安装 `/init-task` 技能文件即可使用。
+Agent 的启动命令里只带一句固定的短句：运行 `ud send-input session <会话 id> --briefing`，然后停下。这条命令请求本会话的完整简报（任务上下文，开头一句是加载 `ud-cli` 技能），由 daemon 把简报作为 agent 的下一条用户消息打进终端。不会往 agent 的系统提示里追加任何内容。用户无需安装 `/init-task` 技能文件即可使用。详见[命令执行](#命令执行)。
 
 > 此功能仅在 Electron 桌面应用中可用。
 
@@ -160,7 +160,13 @@ tmux 会话名只读任务的 `metadata.tmuxSession`，未设置则不使用 tmu
 
 ### 命令执行
 
-启动命令由前端/后端组装（主进程里旧的 `buildAgentCommand` 已删除），随 `workspace_init` 事件下发给 daemon。Agent 启动时，ud CLI 的技能上下文会追加到它的系统提示中（`ud prompt` → `--append-system-prompt`），用户无需安装 `/init-task` 技能文件。
+启动命令由后端解析（主进程里旧的 `buildAgentCommand` 已删除），随 `workspace_init` 事件和本会话的完整简报一起下发给 daemon。Agent 会话分三步拿到指令：
+
+1. **短句启动。** 后端在 agent CLI 的命令里加一句固定的短句：命令里有 `{{prompt}}` 占位符就替换它，没有就追加为最后一个参数。这句话只让 agent 运行 `ud send-input session <会话 id> --briefing`，然后停下。简报的内容一个字也不放进命令行。
+2. **简报先落盘。** 启动 CLI 之前，daemon 把简报写到 `~/.undercontrol/prompts/<会话 id>.md`。
+3. **按键打入、读回确认、再回车。** Agent 运行这条命令后，daemon 把简报当作用户自己的按键打进 agent 的输入框，所以它到达时是一条普通的用户消息。换行打成 `␤`，避免中途的换行把消息提前发出；正文按 512 字节一段打入，终端画出上一段之后才打下一段。打完后 daemon 读回终端内容，只有简报的开头和结尾都已在输入框里才按回车；确认不了就清空输入框重来，不会直接提交。OpenCode 和 Antigravity（`agy`）改为整段粘贴，不按键打入，因为这两个 CLI 接粘贴更可靠。
+
+简报开头一句是运行 `ud describe skill ud-cli`，agent 由此加载 ud CLI 的用法，所以用户无需安装 `/init-task` 技能文件。会话启动 60 秒后 agent 还没请求简报，会再发一次短句；到 120 秒仍没有，后端在发起会话的那个线程里回复说明。
 
 Agent 退出后，shell 保持活跃，可以继续运行其他命令。
 

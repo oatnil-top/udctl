@@ -32,7 +32,7 @@ Starting a job takes three steps:
 
 1. **Write the card.** Create it in the web or desktop app, or have an agent create it with `ud`. Requirements go in the card body; logs and screenshots go on as attachments.
 2. **@mention an agent in a comment.** For example, `@fixer please fix this flaky test`. The agent has to exist first: give it a name, a prompt and a CLI. `ud cook agent create-agent` prints the full template.
-3. **Wait for the reply.** udctl opens a terminal on a machine registered as a daemon and starts the agent there. That machine can be a running desktop app or any machine where you ran `ud daemon start`. The agent starts with the card's requirements, notes and links, and `ud` usage is already in its system prompt, so you have no prompt file to maintain.
+3. **Wait for the reply.** udctl opens a terminal on a machine registered as a daemon and starts the agent there. That machine can be a running desktop app or any machine where you ran `ud daemon start`. The agent starts with the card's requirements, notes and links, and the first line of its opening briefing has it load the `ud` usage guide itself, so you have no prompt file to maintain.
 
 A typical case: it is Friday afternoon and three small bugs have piled up. Write three cards, mention the agent on each, and the three sessions work separately while you carry on with your own code.
 

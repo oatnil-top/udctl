@@ -43,6 +43,33 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.209.0 (2026-12-19)
+
+**Attachments on a card now open right away, the desktop window switcher shows every row in full, and a busy server does less work.** One database migration runs on the first start after the upgrade: it reads the whole description history once, so the bigger your database, the longer that first start takes. Back up the database first.
+
+### New Features
+
+- **Attachments download ahead of time (web and desktop):** open a card, or an account, expense or income page, and its attachments start downloading in the background, so a click shows the file at once instead of a loading message. It covers HTML, Markdown, text, Word, Excel and table files up to 10 MB each, and PDFs in the desktop app; on the web a PDF is still fetched when you open it. Nothing is downloaded ahead when your system asks to save data or the browser reports a 2G connection. The files are kept in memory only and cleared when you sign out.
+
+### Improvements
+
+- **Less load on the server with many agent sessions:** each machine now sends the terminal output of all its sessions together, at most once a second, and when the session list, the conversation feed and the conversation tree refresh at the same moment the server works the answer out once. The full effect needs the server, the desktop app and `ud` on each machine to be upgraded.
+
+### Bug Fixes
+
+- **Short outages every ten minutes:** on a SQLite server with a large description history, the job that compacts that history read the whole table every ten minutes, and the server could stop answering for several seconds. It now reads only what it needs.
+- **Desktop window switcher:** long card titles or branch names no longer push the agent name, status and timer out of the dialog, and the window drop-down no longer overlaps its text. Both are wider, and hovering shows the full text.
+- **Codex sessions in the desktop app:** a session now shows as running from the moment you send a message, and shows that it is waiting for input when Codex asks for permission.
+
+### Upgrade Notes
+
+- **Back up the database before upgrading.** One migration (`00165`) replaces an index on the description history.
+- **The first start takes longer, once.** Building the index reads the whole description history table, and the server does not answer until it is done. The time grows with the size of your database and depends on your disk: on a test machine with about 800 MB of history and a slow disk, the first start took 21 to 35 seconds. Let it finish; do not restart the server while it is running.
+- Upgrade the server first, then the desktop app and the CLI.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.209.0`.
+
+---
+
 ## v0.208.0 (2026-12-15)
 
 **The sidebar lists conversations as flat threads, and boards get a new look with sprints on the card, a per-person workload view and clearer drag and drop.** No database migrations in this release. Upgrade the server first: the new sidebar and board workload read two new server endpoints.

@@ -8,6 +8,8 @@ image: https://dl.udctl.com/features/blog/server-agent-or-daemon/hero.png
 date: 2026-11-07
 ---
 
+> **更新(2026-12-24):** 从 v0.210.0(2026-12-24)起,在服务器上跑 agent 默认关闭。Alfred 和其他 agent 现在都在你连接的机器上回答,新建的 agent 跑在你的机器上,应用里也不再显示下文提到的 server 选项。管理服务器的人可以设 `UD_SERVER_RUNTIME_ENABLED=true` 并重启,重新打开它,见 [agent 在哪里运行](/docs/self-deployment#server-runtime)。本文其余内容说的是打开了这个设置的服务器。「怎么试」一节已据此更新。
+
 UnDercontrol(udctl)的 agent 现在有两个地方可以跑。事情都在 udctl 里,比如根据卡片回答问题、建卡、写笔记、定时发一份汇总,选 **server**,这时你的机器可以关着。事情要碰你的代码、你的 shell,或者要用 Claude Code、Codex、OpenCode 等任意终端 agent,选 **daemon**。
 
 ![两栏对比。server 跑在 udctl 后端里:被点名或到点时跑一轮,处理任务、卡片和笔记,回到同一条对话,你的机器可以关着。daemon 跑在你自己的机器上,用 Claude Code、Codex、OpenCode 或任意终端 agent,有你的代码仓库、shell 和可以旁观的终端](https://dl.udctl.com/features/blog/server-agent-or-daemon/hero.png)
@@ -24,7 +26,7 @@ daemon agent 在你自己的机器上启动,所以要有一台机器在线。ser
 
 典型场景:你不在工位,笔记本合着。打开网页版,点 agent 的名,问发版还有哪些卡没做完,再让它把你刚想起来的那件事建成一张卡。
 
-新建的 agent 默认跑在 server。已有的 agent 继续跑在原来的地方。
+打开 server agent 后,新建的 agent 默认跑在 server。已有的 agent 继续跑在原来的地方。
 
 ## 机器不用开着,早上也有一份汇总
 
@@ -72,12 +74,12 @@ daemon agent 还能用完整的 `ud` CLI。笔记、记账和账户与任务共�
 
 ## 怎么试
 
-我们在线上站点实测过,点名回话和到点作业这两条路都能用。
+这篇发布时,我们在线上站点实测过点名回话和到点作业这两条路。从 v0.210.0 起,要用一台打开了 server agent 的服务器,比如[你自己的](/self-hosting)。
 
-1. 打开 [app.udctl.com](https://app.udctl.com)。注册新账号需要邀请码;没有邀请码的话,在登录页选「访客(免注册)」。访客账号是临时的,建议用一个可以随时吊销的模型 key。
-2. 在「设置」里加上你自己的模型 key。不管用哪种账号,server agent 都要有它才能回答。
-3. 新建一个 agent,新建的默认跑在 server。
+1. 在服务器上设 `UD_SERVER_RUNTIME_ENABLED=true`,然后重启。
+2. 登录,在「设置」里加上你自己的模型 key。server agent 要有它才能回答。
+3. 新建一个 agent。打开这个设置后,新建的默认跑在 server。
 4. 开一条对话,输入 `@` 和 agent 的名字,问问你的卡片。
 5. 想定时跑,在「更多」里选「设为常驻对话」。
 
-用自己的实例时,「server」就是你自己的后端,见 [自托管](/self-hosting) 和 [快速开始](/docs/getting-started)。
+不打开这个设置也能用 agent:装上桌面版,或运行 `ud daemon start`,连接一台机器。用自己的实例时,「server」就是你自己的后端,见 [自托管](/self-hosting) 和 [快速开始](/docs/getting-started)。

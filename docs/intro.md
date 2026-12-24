@@ -21,7 +21,7 @@ It is a private workspace that you and your AI agents share. One place holds wha
 | CLI | `ud`, a kubectl-style command for everything in the workspace |
 | File sync | `ud pull` and `ud push` keep a folder of local Markdown files in step with the workspace, in both directions |
 | Finance | Accounts, budgets, expenses and income, with totals kept per currency |
-| Calendar | A calendar with time slots, and a Gantt view for each board |
+| Calendar | A calendar with time slots, by day, 3 days, week or month, and a Gantt view for each board |
 
 ## The `ud` CLI
 

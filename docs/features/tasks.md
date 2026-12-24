@@ -25,11 +25,20 @@ udctl gives you several ways to look at your tasks:
 
 - **List View** - A traditional, organized task list with customizable sections
 - **Kanban Board** - Visual columns you can drag tasks between (see [Kanban Boards](./kanban.md))
-- **Calendar View** - See tasks on a timeline by deadline
+- **Calendar View** - See the time slots you scheduled for your tasks by day, 3 days, week or month (see [Calendar](#calendar))
 - **Tree View** - Explore parent-child task hierarchies
 - **Graph View** - Visualize relationships between linked tasks
 - **Mindmap View** - A mind-mapping layout for brainstorming
 - **Trash View** - See and restore deleted tasks
+
+## Calendar
+
+The calendar shows the time slots scheduled on your tasks. Choose **Day**, **3 days**, **Week** or **Month** in the calendar's header.
+
+- **3 days** (from v0.210.0) starts on the day you are looking at, and the arrows move it by three days. On a narrow screen, such as a phone, the calendar offers Agenda and Day instead.
+- **Drag a block** to another time or day. To move it further with a mouse, hold it at the left or right edge until the page turns, then drop it. In Month, hold it at the top or bottom edge to reach another month. Press Esc before you drop it to put it back.
+- **Plot by** changes what the blocks show: the schedule, the span from kickoff to deadline, or the created or updated date. Only the schedule can be edited in the calendar.
+- **Status** in the sidebar chooses which task statuses are shown.
 
 ## Creating and Managing Tasks
 
@@ -135,7 +144,7 @@ ud query "status = 'todo'"      # Structured query
 1. **Use tags consistently** - Develop a tagging system (like `work`, `personal`, `urgent`) and stick to it for effective filtering
 2. **Try different views** - List view is great for daily work, but Kanban and Calendar views can reveal different insights
 3. **Break down big tasks** - Use derived tasks to split large projects into manageable pieces
-4. **Set deadlines thoughtfully** - Deadlines help with prioritization, especially when combined with the Calendar view
+4. **Set deadlines thoughtfully** - Deadlines help with prioritization, especially when the Calendar view is set to plot by **Span**
 5. **Add notes as you go** - Notes with edit history make it easy to track decisions and progress over time
 
 ## How Tasks Work with Other Features

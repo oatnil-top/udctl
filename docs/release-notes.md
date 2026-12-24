@@ -63,11 +63,11 @@ Merged to `main`, not in any published build yet. These ship with the next versi
 
 ## v0.210.0 (2026-12-24)
 
-**An agent can now keep a single conversation that everyone talks to, agents answer from your own machine instead of the server, and the calendar gets a 3-day view and drag across weeks and months.** Twelve database migrations run on the first start after the upgrade; they add columns and rebuild two indexes, and delete no data. Back up the database first.
+**An agent can now keep a single conversation with you, agents answer from your own machine instead of the server, and the calendar gets a 3-day view and drag across weeks and months.** Twelve database migrations run on the first start after the upgrade; they add columns and rebuild two indexes, and delete no data. Back up the database first.
 
 ### New Features
 
-- **One conversation per agent ("keep a single session"):** turn it on for any agent and every message to it, from anyone, goes into the same conversation. Messages wait in a queue while it is busy and can be moved to the front; messages sent while its machine is offline are kept and handed over when it comes back. You can summarize and restart the conversation, and a restarted one starts with the summary and the last 20 messages. The web app has a conversation page for it: a row in the sidebar, search of earlier conversations, what it is carrying, and its status. In the CLI, `ud get comments --agent <name>` shows the history.
+- **One conversation per agent ("keep a single session"):** turn it on for any agent and everything you send it goes into the same conversation. Each person who uses the agent has their own. Messages wait in a queue while it is busy and can be moved to the front; messages sent while its machine is offline are kept and handed over when it comes back. You can summarize and restart the conversation, and a restarted one starts with the summary and the last 20 messages. The web app has a conversation page for it: a row in the sidebar, search of earlier conversations, what it is carrying, and its status. In the CLI, `ud get comments --agent <name>` shows the history.
 - **Calendar rework (web and desktop):** a 3-day view; drag a block to the left or right edge to turn the page and drop it in another day or week, and in the month view drag items to another day or, at the top or bottom edge, to another month. Esc puts it back where the drag started. The grid opens on the hours you actually use, a status filter in the sidebar replaces "Show done", and items outside the visible hours get a marker at the edge.
 - **Resource details:** the details panel shows when a file was created and last updated, and the updated time refreshes as soon as you save.
 

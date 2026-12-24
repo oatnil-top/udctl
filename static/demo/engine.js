@@ -1,7 +1,7 @@
 /* udctl homepage demo: what happens after a message is sent (design note 4423e209 section 5, card a2f9b03c W2).
    Three things live here, none of them touches the DOM:
-     SCRIPTS      the script table: per script its length, how the work shows (terminal, turn log on a server
-                  session, or a turn with no session), and what it leaves behind (a card, a spawned conversation,
+     SCRIPTS      the script table: per script its length, how the work shows (a terminal, or a turn whose
+                  process is not shown), and what it leaves behind (a card, a spawned conversation,
                   option buttons and where each option leads). The words are not here: each language file holds
                   them under DEMO.S.scripts[name], so this file stays language-neutral.
      pickScript   pure: (lang, ctx, text, used) -> script name, or null when nobody answers (5.3).
@@ -34,10 +34,10 @@ var LEFT_BEFORE = { dining: 920, transport: 650, subs: -12, other: 800 };
 var AGENTS = ['dev', 'tester', 'arch', 'rel', 'docs', 'infra', 'blog', 'quote'];
 var F_ROTA = ['F1', 'F2', 'F3'];
 
-/* mode: 'term' = a session on a machine, a terminal writes a line every 800 ms (dev, designer);
-         'log'  = a session on a server, its turn log grows an item every 1100 ms (tester);
-         'turn' = no session row, the turn log in the session pane grows every 1100 ms (Alfred, release, docs, ops,
-                  writer, the quote helper, agents the visitor creates).
+/* mode: 'term' = a session on your machine, a terminal writes a line every 800 ms (every agent of yours; agents
+                  answer on your machine since v0.210, card 20659489);
+         'turn' = only "answering", then the reply: Alfred, whose chat has no session pane, and the quote helper,
+                  whose session runs for Leo and is not yours to open.
    ms: when the reply lands, 3500..9000 (5.2). card: the reply creates a card named after the first 20 characters (clip).
    spawn: another agent gets a new conversation of its own and runs `script` there (B: dev).
    go: one script per option button; a script with options leaves the conversation waiting on the visitor.
@@ -59,23 +59,23 @@ var SCRIPTS = {
   'B-dev-both': { mode: 'term', ms: 6000 },
   'dev-1': { mode: 'term', ms: 6400 },
   'dev-2': { mode: 'term', ms: 5600 },
-  'tester-1': { mode: 'log', ms: 5800 },
-  'tester-2': { mode: 'log', ms: 4800 },
+  'tester-1': { mode: 'term', ms: 5800 },
+  'tester-2': { mode: 'term', ms: 4800 },
   'arch-1': { mode: 'term', ms: 5200, go: ['arch-1-a', 'arch-1-b'], rec: 0 },
   'arch-1-a': { mode: 'term', ms: 4200 },
   'arch-1-b': { mode: 'term', ms: 4200 },
   'arch-2': { mode: 'term', ms: 6000 },
-  'rel-1': { mode: 'turn', ms: 4000 }, 'rel-2': { mode: 'turn', ms: 4400 },
-  'docs-1': { mode: 'turn', ms: 4000 }, 'docs-2': { mode: 'turn', ms: 3800 },
-  'infra-1': { mode: 'turn', ms: 4400 }, 'infra-2': { mode: 'turn', ms: 3800 },
-  'blog-1': { mode: 'turn', ms: 4400 }, 'blog-2': { mode: 'turn', ms: 3800 },
+  'rel-1': { mode: 'term', ms: 4000 }, 'rel-2': { mode: 'term', ms: 4400 },
+  'docs-1': { mode: 'term', ms: 4000 }, 'docs-2': { mode: 'term', ms: 3800 },
+  'infra-1': { mode: 'term', ms: 4400 }, 'infra-2': { mode: 'term', ms: 3800 },
+  'blog-1': { mode: 'term', ms: 4400 }, 'blog-2': { mode: 'term', ms: 3800 },
   'quote-1': { mode: 'turn', ms: 4400 }, 'quote-2': { mode: 'turn', ms: 3800 },
   /* the two conversations that start with options waiting (export, settings): what each option leads to */
   'export-flag': { mode: 'term', ms: 4400 },
   'export-all': { mode: 'term', ms: 4400 },
   'settings-own': { mode: 'term', ms: 4200 },
   'settings-merge': { mode: 'term', ms: 4200 },
-  'new-hello': { mode: 'turn', ms: 3500 }
+  'new-hello': { mode: 'term', ms: 3500 }
 };
 var ROW_GO = { export: ['export-flag', 'export-all'], settings: ['settings-own', 'settings-merge'] };
 var TERM_ECHO_MS = 600; /* typed straight into a running terminal: "> text" now, the fixed acknowledgement after this */
@@ -142,8 +142,8 @@ function fill(s, v) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { r
 
 /* One script as timed steps (ms from the visitor's send). Step types, applied by ui.js:
      pend {who, mode}                   "who is answering" appears, the sidebar row counts it as running
-     session.start {who, where, kind}   a session row starts its clock (term: machine, log: server)
-     term {who, line} / log {who, item} the process, one line or one turn-log item at a time
+     session.start {who, where}         a session row starts its clock
+     term {who, line}                   the process, one line at a time
      card.create {title, desc}          a card the reply can link to
      spawn {who, script, title, first}  a new conversation with another agent, which then runs `script`
      session.end {who}                  the session row turns into a tick and a total time
@@ -155,18 +155,14 @@ function expand(name, ctx) {
   var who = ctx.who, v = vars(ctx.text, ctx), steps = [];
   var add = function (at, step) { step.at = at; steps.push(step); };
   add(0, { type: 'pend', who: who, mode: def.mode });
-  if (def.mode !== 'turn') add(600, { type: 'session.start', who: who, kind: def.mode, where: ctx.S.where[def.mode === 'term' ? 'mac' : 'server'] });
-  var gap = def.mode === 'term' ? 800 : 1100;
-  (words.process || []).forEach(function (p, i) {
-    var at = 600 + i * gap;
-    if (def.mode === 'term') add(at, { type: 'term', who: who, line: fill(p, v) });
-    else add(at, { type: 'log', who: who, item: p.map(function (x) { return fill(x, v); }) });
-  });
+  if (def.mode === 'term') {
+    add(600, { type: 'session.start', who: who, where: ctx.S.where.mac });
+    words.process.forEach(function (p, i) { add(600 + i * 800, { type: 'term', who: who, line: fill(p, v) }); });
+  }
   if (def.card) add(Math.min(1200, def.ms - 100), { type: 'card.create', title: v.q20, desc: v.text });
   if (def.spawn) add(def.spawn.at, { type: 'spawn', who: def.spawn.who, script: def.spawn.script, title: v.q20, first: fill(words.handoff, v), text: v.text });
   var reply = fill(words.reply, v);
-  if (def.mode !== 'term') add(def.ms, { type: 'log', who: who, item: ['text', reply] });
-  if (def.mode !== 'turn') add(def.ms, { type: 'session.end', who: who });
+  if (def.mode === 'term') add(def.ms, { type: 'session.end', who: who });
   var choices = def.go ? (words.choices || []).map(function (c, i) { return { label: fill(c, v), go: def.go[i], rec: i === def.rec }; }) : null;
   add(def.ms, { type: 'reply', who: who, text: reply, choices: choices, script: name });
   /* stable: steps at the same moment keep the order they were added in */

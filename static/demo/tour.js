@@ -16,27 +16,22 @@ var LEAD_FIRST = 4000, LEAD_NEXT = 3000; /* stillness before the first step: fir
 var WIDE = [
   { sel: '.ov-agent[data-k="a:dev"]', move: 700, hold: null, stay: 2200 },             /* dev's two lines light up */
   { sel: '.ov-block[data-id="drag"]', move: 600, hold: 900, stay: 5200 },               /* into a running session: terminal writes */
-  { sel: '.wtab-b[data-id="1"]', move: 700, hold: 300, stay: 2000 },                    /* tab "today": Alfred and three suggestions */
+  { sel: '.wtab-b[data-id="1"]', move: 700, hold: 300, stay: 2000 },                    /* Alfred's tab: his chat and three suggestions */
   { sel: '.opt[data-act="suggest"][data-i="1"]', move: 700, hold: 400, stay: 1100, send: true }, /* "import breaks at line 200" */
   /* back on the board before dev's block grows. Not tab 2 as note 8dc0db37 3 had it: opening the block in step 2 made
      tab 2 that conversation (a tab is its path), so the sidebar's overview row is the way back */
   { sel: '.sv-ov', move: 600, hold: 100, stay: 1500, arrive: true },
   { sel: '.ov-block[data-id^="spawn-"]', move: 600, hold: null, stay: 6900 }            /* the new block runs, then ends */
 ];
-/* 390: the same story through the sidebar's session list; dev's new row is already there when the list comes back */
+/* 390: the same story through the sidebar's sessions row; it stays open, so dev's new row is there when the list comes back */
 var NARROW = [
-  { sel: '[data-act="idleOpen"]', move: 600, hold: 0, stay: 2200 },
+  { sel: '.sf-b', move: 600, hold: 0, stay: 2200 },
   { sel: '.sv-row[data-id="drag"]', move: 600, hold: 0, stay: 5000 },
   { sel: '[data-act="paneClose"]', move: 600, hold: 0, stay: 1800 },
-  { sel: '.back', move: 500, hold: 0, stay: 800 },
-  { sel: '.vtab[data-v="conv"]', move: 500, hold: 0, stay: 1500 },
-  /* at 760 and below a row tapped from the list opens the side chat column (no suggestions there, behaviour of card
-     4bc39a0c, kept); its expand key opens the conversation itself. One step more than note 8dc0db37 4 */
-  { sel: '.c-row[data-id="a-today"]', move: 600, hold: 0, stay: 1000 },
-  { sel: '[data-act="chatExpand"]', move: 500, hold: 0, stay: 1000 },
+  { sel: '.back', move: 500, hold: 0, stay: 1200 },
+  { sel: '.dc[data-id="alfred"]', move: 600, hold: 0, stay: 2000 },
   { sel: '.opt[data-act="suggest"][data-i="1"]', move: 600, hold: 0, stay: 1100, send: true },
-  { sel: '.back', move: 500, hold: 0, stay: 300 },
-  { sel: '.vtab[data-v="sess"]', move: 500, hold: 0, stay: 8500, arrive: true }
+  { sel: '.back', move: 500, hold: 0, stay: 9000, arrive: true }
 ];
 
 /* per step: start (glide begins), click (null for a point-only step), end; total = the loop's length */

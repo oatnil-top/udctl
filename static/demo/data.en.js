@@ -25,23 +25,18 @@ var T = {
   /* sidebar */
   waitN: function (n) { return n + ' waiting on you'; },
   runN: function (n) { return n + ' running'; },
-  waitingChip: function (n) { return n + ' for you'; },
-  moreN: function (n) { return pl(n, 'more', 'more'); },
-  allMembersN: function (n) { return 'All ' + pl(n, 'member', 'members'); },
-  allCardsN: function (n) { return 'All ' + pl(n, 'card', 'cards'); },
+  waitingChip: function (n) { return n + ' waiting'; },
   newWith: function (n) { return 'New conversation with ' + n; },
   chatWith: function (n) { return 'Say something to ' + n; },
   withCard: function (c) { return 'Attach "' + c + '"'; },
   pinnedPrefix: function (c) { return 'Pinned: ' + c; },
   folderPrefix: function (f) { return 'Folder: ' + f; },
-  dropHereToPin: 'Drop here to pin', pinnedDragTip: 'Pinned. Drag to reorder, drag below the line to unpin', dragToPinTip: 'Drag to the top to pin',
-  ended: 'Ended', openSession: 'Open this session', noneWaiting: 'Nothing is waiting on you', noConvs: 'No conversations yet',
-  loadingMore: 'Loading more', addAgent: 'Add an agent', openAllPage: 'Open all conversations',
-  groupBy: 'Group the list by', byMember: 'By member', byCard: 'By card', showAll: 'Show all', onlyWaiting: 'Only waiting on you',
-  convs: 'Conversations', conv: 'Conversation', newConv: 'New conversation', allConvs: 'All conversations',
+  ended: 'Ended', noneWaiting: 'Nothing waits on you', noConvs: 'No conversations yet',
+  addAgent: 'Add an agent', openAllPage: 'Open all conversations',
+  showAll: 'Show all', onlyWaiting: 'Only what waits on you',
+  conv: 'Conversation', newConv: 'New conversation', allConvs: 'All conversations',
   vConv: 'Chats', vTree: 'Folders', vPages: 'Pages',
   expandSide: 'Expand sidebar', foldSide: 'Collapse sidebar', search: 'Search', searchK: 'Search (Ctrl K)', quickNote: 'Quick note',
-  nowByCard: 'Grouped by card. Click to group by member', nowByMember: 'Grouped by member. Click to group by card',
   allPagesBlocks: 'All pages and blocks', all: 'All', machinesTip: 'Machines: 2 online, 1 offline',
   dock: 'Pin to sidebar', dockTip: 'Pinned, it becomes the expanded sidebar and stays open; the collapse key at the top left folds it again',
   resizeTip: 'Drag to resize the sidebar', reset: 'Reset',
@@ -51,7 +46,15 @@ var T = {
   unfiledTip: 'Everything with no path is here, whatever its type. Drag it into a folder and it leaves here; this is not a folder, so it cannot be deleted or renamed.',
   minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', startWriting: 'Start writing...', clear: 'Clear', save: 'Save',
   searchPh: 'Search cards, conversations, files', backToList: 'Back to the list',
-  hints: [['pin', 'Drag a row to the top to pin it, or right-click the row'], ['card', 'The two small icons at the top right: by member, or by card'], ['rail', 'Collapse the sidebar and these people stay in a rail on the left']],
+  hints: { agents: 'Click a face to start a new conversation with that agent. Click “All” for the Agent page.', rail: 'Click the collapse key at the top right and these people stay in a column on the left' },
+  /* card 20659489: the words of the agent strip, the sessions row, a conversation row and Alfred's chat, copied from the product */
+  strip: { title: 'Agent', all: function (n) { return 'All ' + n; }, open: 'Open the Agent page: every agent, their settings, machines', newWith: function (n, d) { return 'New conversation with ' + n + (d ? ': ' + d : ''); },
+    running: function (n) { return ' (' + pl(n, 'session', 'sessions') + ' running now)'; }, add: 'Add', addTip: 'Add an agent', page: 'Agent page' },
+  foldRow: { running: function (n) { return n ? pl(n, 'session', 'sessions') + ' running' : 'No session running'; }, idle: function (n) { return n + ' on standby'; }, open: 'Expand: list the running and standby sessions', close: 'Collapse the session list',
+    overview: 'Overview', overviewTip: 'Overview: who is doing what, on which machine', railTip: function (n) { return n ? 'Overview: ' + pl(n, 'session', 'sessions') + ' running' : 'Overview'; } },
+  row: { waiting: 'Waiting on you', running: function (n) { return n + ' running'; }, runningN: function (n) { return n + ' running'; }, last: function (n, x) { return n + ' · ' + x; }, pin: function (c) { return 'Pin: ' + c; }, unpin: function (c) { return 'Unpin: ' + c; } },
+  chat: { section: 'Direct chats', mine: function (x) { return 'You: ' + x; }, online: 'Online', busy: 'Busy', only: 'The only conversation', answering: 'Answering', find: 'Find earlier', carries: 'What it carries', more: 'More',
+    since: function (d) { return 'Starts on ' + d + '; this is the first message'; }, banner: 'It is busy. What you send waits its turn.', ph: function (n) { return 'Say something to ' + n; }, direct: function (n) { return 'Goes straight to ' + n; } },
   gotIt: 'Got it',
   /* all-conversations page and new conversation */
   fOpen: 'Open', fNeed: 'Waiting on you', fAll: 'All',
@@ -68,13 +71,12 @@ var T = {
   addTag: 'Tag', addTagPh: 'Add a tag', removeTag: function (t) { return 'Remove tag ' + t; },
   changeStatus: function (s) { return 'Change task status. Current status: ' + s; },
   defaultCardDesc: 'This card has no description in the demo.',
-  cardPageTip: 'Collapse the sidebar, click an agent in the rail on the left, then "Say something to": the conversation opens in a column beside the rail and this card stays put.',
+  cardPageTip: 'Collapse the sidebar, click dev in the rail on the left, then "Say something to dev": the conversation opens in a column beside the rail and this card stays put.',
   /* conversation page */
   session: 'Session', expand: 'Expand', unexpand: 'Back to the side',
   thisTurn: function (n) { return n + ' · this turn'; }, thisConv: 'This conversation',
   turnPending: 'Reading your message and the thread so far.', noSession: 'No agent has done anything in this conversation yet, so there is no session to show.',
   running: 'running', termAria: 'Type straight into this session', termPh: 'Type straight into this session, Enter to send', stop: 'Stop', sessionEnded: 'This session has ended',
-  lblThink: 'Thinking', lblAnswer: 'Answer', toolCalled: 'called a tool, open to see what came back',
   fullPage: 'Full page', mentioned: function (c) { return 'The conversation just mentioned "' + c + '"'; }, switchTo: 'Switch', ignore: 'Ignore',
   paneFoot: 'Properties, attachments, links and other threads are on the full page',
   pinnedTag: 'Pinned', openCardRight: 'Open this card on the right',
@@ -101,12 +103,12 @@ var T = {
   swapTo: function (c) { return 'You are looking at "' + c + '". Use that instead'; }, say: 'Say something',
   /* tabs */
   backTab: "Back (this tab's own history)", back: 'Back', forward: 'Forward', closeTab: 'Close tab', newTab: 'New tab',
-  shellCard: 'Conversations not on a card', noCard: 'Not on a card',
+  noCard: 'Not on a card',
   /* sessions (card 4bc39a0c, then 85aef998): copied from the product v0.205.0, same sources as data.zh.js */
-  vSess: 'Sessions', idle: 'standby', sessIdle: function (n) { return 'Sessions · ' + n + ' on standby'; },
+  idle: 'standby', sessIdle: function (n) { return 'Sessions · ' + n + ' on standby'; },
   /* the auto tour (card 4d34dcff, note 8dc0db37 6): the label beside the fake pointer, and the footer's text key */
   tour: { label: 'Auto tour · click to take over', labelTouch: 'Auto tour · tap to take over', replay: 'Replay the tour', play: 'Play the tour' },
-  sv: { overview: 'Overview', agentsWorking: function (n) { return pl(n, 'agent', 'agents') + ' at work'; }, running: 'Working', idle: 'Standby', ended: 'Ended sessions' },
+  sv: { running: 'Working', idle: 'Standby', ended: 'Ended sessions' },
   ov: {
     title: 'Sessions', views: ['Overview', 'List', 'History'],
     agentsWorking: function (n) { return pl(n, 'agent', 'agents') + ' working'; },
@@ -123,12 +125,12 @@ var T = {
     boardTipEmbed: 'Point at anything to light what it connects to; click an agent or a machine name to see only its part, a session to open its conversation, a card to open the card, a line to read the dispatch; Esc lets go. Dragging blank space pans, a double click on blank space goes back to the whole board',
     stRunning: 'Running', stAwaiting: 'Awaiting input', up: function (u) { return 'up ' + u; },
     upMinutes: function (n) { return n + ' min'; }, upHours: function (n) { return n + ' h'; },
-    worktree: 'worktree', serverNoDir: 'Server session, no directory',
+    worktree: 'worktree',
     tipRepo: function (r) { return 'Repository: ' + r; }, tipRepoWorktree: function (r) { return 'Repository: ' + r + ' (worktree)'; }, tipBranch: function (b) { return 'Branch: ' + b; },
     threadAnswering: 'Replying', threadWaiting: 'Waiting on you', threadEnter: 'Go in and talk', threadTip: 'Open this conversation',
     noLinks: 'No exchanges', capDispatch: function (k, a) { return k + ' · ' + a; }, capEnded: 'Sender ended', dispComment: 'Via @',
     fromComment: 'from a comment', popCard: function (t) { return 'Card 「' + t + '」'; }, popEnded: 'the sending session has ended', linkPair: function (f, t) { return f + ' → ' + t; },
-    openThread: 'Open thread', openCard: 'Open card', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Back to the whole board, centred',
+    openThread: 'Open thread', openCard: 'Open card', zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Back to the whole board, centred', full: 'Fullscreen (Esc to leave)', unfull: 'Leave fullscreen',
     ringWorking: 'Turning green dashed ring: working', ringIdle: 'Grey ring: standby sessions only', ringEnded: 'Faded dashed ring: its sessions ended, but it dispatched within 2 hours',
     agentLinesTip: 'Pointing here draws its lines to each of its sessions', linkDispatchTip: 'Dispatch: the arrow points at the agent taking the work',
     cardLinesTip: 'Under the card, its threads; lines in from the left end on the thread a session is in (on the card name when it is in none). Flowing green = answering in it now, grey dots = its newest thread, not working, thin grey = still listening on it',
@@ -159,65 +161,70 @@ var S = {
     over: function (n, sym) { return 'that line is ' + S.money.fmt(n, sym) + ' over this month'; }
   },
   scripts: {
-    A: { process: [['think', 'Something to remember: make a card and put the reminder on it.'], ['tool', 'create_task', 'title: {q20}\nstatus: todo']], reply: 'Noted. I made a card: [[card:{q20}]]. I will remind you here when it is time.' },
-    B: { process: [['think', 'An error report. Give it to dev.'], ['tool', 'create_task', 'title: {q20}'], ['tool', 'assign_agent', 'agent: dev\nmachine: Your Mac']],
-      reply: 'Handed to dev; it has started on your Mac. It will ask you in its own conversation once it knows more.', handoff: '@dev {text}' },
-    C: { process: [['think', 'Look at the sessions running right now.'], ['tool', 'list_sessions', 'running: 3']],
-      reply: 'Three things are running: dev is fixing [[card:Export button hidden on small screens]], dev is also digging into [[card:Cards vanish on board drag]], and designer is surveying for [[card:Unify empty states]].' },
-    D: { process: [['think', 'An expense: record it and file it under this month\'s budget.'], ['tool', 'create_expense', 'amount: {amount}\nbudget: {cat}']], reply: 'Recorded {amount} under the {cat} budget; {left}.' },
-    E: { process: [['think', 'Say hello and what I can help with.']], reply: 'Hi, I am Alfred. I can keep track of things for you, hand work to the right agent, and tell you who is busy with what. Pick one below to try?',
+    A: { reply: 'Noted. I made a card: [[card:{q20}]]. I will remind you here when it is time.' },
+    B: { reply: 'Handed to dev; it has started on your Mac. It will ask you in its own conversation once it knows more.', handoff: '@dev {text}' },
+    C: { reply: 'Three things are running: dev is fixing [[card:Export button hidden on small screens]], dev is also digging into [[card:Cards vanish on board drag]], and designer is surveying for [[card:Unify empty states]].' },
+    D: { reply: 'Recorded {amount} under the {cat} budget; {left}.' },
+    E: { reply: 'Hi, I am Alfred. I can keep track of things for you, hand work to the right agent, and tell you who is busy with what. Pick one below to try?',
       choices: ['Remind me to send the weekly update tomorrow', 'The login page throws an error, get someone on it', 'Who is working right now?'] },
-    F1: { process: [['think', 'Write it down first.']], reply: 'Added to today\'s card: "{q40}"' },
-    F2: { process: [['think', 'Not sure whether to hand this out. Ask.']], reply: 'Sure. Should I hand it to one of the agents, or leave it for now?', choices: ['Give it to dev', 'Leave it for now'] },
-    F3: { process: [['think', 'Put it on a card.'], ['tool', 'create_task', 'title: {q20}']], reply: 'Got it. I put the related bits on this card: [[card:{q20}]]' },
-    'F2-dev': { process: [['tool', 'assign_agent', 'agent: dev']], reply: 'Handed to dev, after the thing it is working on now.' },
-    'F2-keep': { process: [['think', 'Not handing it out yet.']], reply: 'OK, it stays on today\'s card until you come back to it.' },
+    F1: { reply: 'Noted: "{q40}"' },
+    F2: { reply: 'Sure. Should I hand it to one of the agents, or leave it for now?', choices: ['Give it to dev', 'Leave it for now'] },
+    F3: { reply: 'Got it. I put the related bits on this card: [[card:{q20}]]' },
+    'F2-dev': { reply: 'Handed to dev, after the thing it is working on now.' },
+    'F2-keep': { reply: 'OK, I will leave it until you come back to it.' },
     'B-dev': { process: ['$ git pull --ff-only', 'Already up to date.', '<dim>Reading the card: {q40}</dim>', 'Writing a test that reproduces it first', '$ npm run test -- repro', '<err> FAIL </err> repro.test.ts  1 failed', '<dim>Reproduced. The same function has the same pattern a few lines down</dim>'],
       reply: 'I can reproduce it. Fix just this spot first, or the one next to it as well?', choices: ['Just this spot', 'Both of them'] },
     'B-dev-one': { process: ['$ git switch -c fix/repro', 'Changing only the reported spot', '$ npm run test -- repro', '<ok>1 passed</ok>', '$ git commit -m "fix: the reported case"'], reply: 'Fixed that spot, the test passes, the change is in PR 415. I noted the other one on the card.' },
     'B-dev-both': { process: ['$ git switch -c fix/repro', 'Changing both spots', '$ npm run test', '<ok>214 passed</ok>', '$ git commit -m "fix: the reported case and its twin"', 'Opened PR 415'], reply: 'Both fixed, 214 tests pass, the change is in PR 415.' },
     'dev-1': { process: ['$ git pull --ff-only', 'Already up to date.', '<dim>Making the change you asked for</dim>', '$ npm run test', '<ok>7 passed</ok>', '$ git commit -m "apply review notes"'], reply: 'Done, 7 tests pass, the change is in PR 413.' },
     'dev-2': { process: ['$ git log --oneline -3', 'b81c2d0 board: keep order on refresh', '4e09a7f export: button follows content', '<dim>None of the last three commits touched this</dim>', '$ npm run lint', '<ok>no problems</ok>'], reply: 'Checked: none of the last three commits touched this. I wrote on the card where I will look next.' },
-    'tester-1': { process: [['think', 'Run the regression on main first, then on the fix branch.'], ['tool', 'run_tests', 'suite: regression\nbase: main\n38 cases, 38 passed'], ['tool', 'run_tests', 'suite: regression\nhead: fix branch\n38 cases, 38 passed'], ['tool', 'add_note', 'card: report attached']], reply: 'Regression done, all 38 pass. The report is on the card.' },
-    'tester-2': { process: [['think', 'Run the smoke tests and keep the screenshots.'], ['tool', 'run_tests', 'suite: smoke\n12 cases, 12 passed']], reply: 'All 12 smoke tests pass; the screenshots are on the card.' },
+    'tester-1': { process: ['$ git switch main && npm run test:regression', '<ok>38 passed</ok>', '<dim>Main is fine. Same run on the fix branch</dim>', '$ git switch - && npm run test:regression', '<ok>38 passed</ok>', 'Attaching the report to the card'], reply: 'Regression done, all 38 pass. The report is on the card.' },
+    'tester-2': { process: ['$ npm run test:smoke', ' 12 cases, 12 screenshots', '<ok>12 passed</ok>', 'Putting the screenshots on the card'], reply: 'All 12 smoke tests pass; the screenshots are on the card.' },
     'arch-1': { process: ['$ ls design/', 'settings.fig  empty-states.fig', '<dim>Reading the two existing sketches</dim>', 'Two ways: edit right in the list, or open a panel to edit'], reply: 'There are two ways to do it: edit right in the list, or open a panel to edit. Which do you prefer?', choices: ['Edit in the list', 'Open a panel'] },
     'arch-1-a': { process: ['<dim>Drawing it as editing in the list</dim>', '$ ls design/', 'settings.fig  empty-states.fig  inline-edit.fig'], reply: 'Editing in the list it is. The sketch is on the card.' },
     'arch-1-b': { process: ['<dim>Drawing it as a panel to edit in</dim>', '$ ls design/', 'settings.fig  empty-states.fig  panel-edit.fig'], reply: 'A panel it is. The sketch is on the card.' },
     'arch-2': { process: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>Screenshotting every page, sorting by whether there is a next step</dim>', 'Writing the survey note'], reply: 'Survey done: 23 empty states in three kinds. The note is on the card.' },
-    'rel-1': { process: [['think', 'Collect what went into this version.'], ['tool', 'list_merged', 'since: 2.3.0\n31 changes']], reply: 'The 2.4.0 release notes are on the card. They go out once you have read them.' },
-    'rel-2': { process: [['think', 'Check the installers for all three platforms.'], ['tool', 'check_builds', 'macOS, Windows, Linux: ready']], reply: 'Installers for all three platforms are built. Say the word and I release.' },
-    'docs-1': { process: [['think', 'See which section is missing.'], ['tool', 'update_doc', 'page: Import guide']], reply: 'Added the missing section with three screenshots. It is on the card.' },
-    'docs-2': { process: [['tool', 'find_outdated', 'screenshots: 2']], reply: 'Replaced the two outdated screenshots.' },
-    'infra-1': { process: [['think', 'Check last night\'s backup.'], ['tool', 'check_backup', 'last: 03:00, ok']], reply: 'Last night\'s backup is complete. I test-restored it, all good.' },
-    'infra-2': { process: [['tool', 'disk_usage', 'used: 38%']], reply: 'The disk is 38% full, no need to grow it this month.' },
-    'blog-1': { process: [['think', 'Outline the topic, then write.'], ['tool', 'add_note', 'outline: 5 sections']], reply: 'First draft is done, 1,800 words, on the card.' },
-    'blog-2': { process: [['think', 'Think of some titles.']], reply: 'Three title options are on the card. I recommend the second.' },
-    'quote-1': { process: [['think', 'Recalculate with the new volumes.'], ['tool', 'recalc_quote', 'tiers: 3']], reply: 'Recalculated with the new volumes: the total is another 2% lower. It is on the card.' },
-    'quote-2': { process: [['tool', 'compare_versions', 'v3 vs v4']], reply: 'The differences between versions three and four are in a table on the card.' },
+    'rel-1': { process: ['$ git log --oneline v2.3.0..HEAD | wc -l', '      31', '<dim>31 changes, sorted into added, improved and fixed</dim>', 'Writing the release notes'], reply: 'The 2.4.0 release notes are on the card. They go out once you have read them.' },
+    'rel-2': { process: ['$ ls dist/', 'acme-2.4.0.dmg  acme-2.4.0.exe  acme-2.4.0.AppImage', '<dim>macOS, Windows and Linux are all here. Checking each signature</dim>', '<ok>3 signed</ok>'], reply: 'Installers for all three platforms are built. Say the word and I release.' },
+    'docs-1': { process: ['$ grep -n "^## " docs/import.md', '<dim>No section on checking the data after an import</dim>', 'Writing it, with three screenshots', '<ok>build passed</ok>'], reply: 'Added the missing section with three screenshots. It is on the card.' },
+    'docs-2': { process: ['$ npm run docs:screenshots -- --check', ' 2 outdated', 'Taking those two again'], reply: 'Replaced the two outdated screenshots.' },
+    'infra-1': { process: ['$ ./backup.sh --list | tail -1', '03:00  ok', '<dim>Test-restoring it into a scratch database</dim>', '$ ./backup.sh --restore latest --to scratch', '<ok>restored</ok>'], reply: 'Last night\'s backup is complete. I test-restored it, all good.' },
+    'infra-2': { process: ['$ df -h /data', '/dev/disk1   38%', '<dim>At the recent rate it will not fill up this month</dim>'], reply: 'The disk is 38% full, no need to grow it this month.' },
+    'blog-1': { process: ['<dim>Reading the topic card, outline first</dim>', '$ ls drafts/', 'outline.md', 'Writing the five sections', '$ wc -w drafts/post.md'], reply: 'First draft is done, 1,800 words, on the card.' },
+    'blog-2': { process: ['<dim>Reading the draft, thinking of titles</dim>', 'Writing them on the card with the one I recommend'], reply: 'Three title options are on the card. I recommend the second.' },
+    'quote-1': { reply: 'Recalculated with the new volumes: the total is another 2% lower. It is on the card.' },
+    'quote-2': { reply: 'The differences between versions three and four are in a table on the card.' },
     'export-flag': { process: ['$ git commit -m "export: behind the export-narrow flag"', '<ok>pushed</ok>'], reply: 'OK, behind a flag first. The flag is called export-narrow.' },
     'export-all': { process: ['$ git merge fix/export-narrow', '<ok>merged</ok>'], reply: 'OK, straight to everyone. It is merged into main.' },
     'settings-own': { process: ['<dim>Notifications as a group of its own, four groups</dim>'], reply: 'Four groups then, with Notifications on its own. The proposal on the card is updated.' },
     'settings-merge': { process: ['<dim>Notifications under Account, three groups</dim>'], reply: 'Three groups then, with Notifications under Account. The proposal on the card is updated.' },
-    'new-hello': { process: [['think', 'Just created, no job yet.']], reply: 'I am {name}, just created. You have not told me what I am responsible for yet. Tell me?' }
+    'new-hello': { process: ['<dim>Just created, no job yet</dim>', 'Saying hello and asking what I should look after'], reply: 'I am {name}, just created. You have not told me what I am responsible for yet. Tell me?' }
   }
 };
 
 /* now: the moment the page opened; H: date helpers from ui.js; R: the row constructor */
 function data(now, H, R) {
-  var dayT = function (back, rest) { return (back === 1 ? T.yesterday : T.date(H.inDays(-back))) + (rest ? ' · ' + rest : ''); };
   var lastMonth = MONTHS_LONG[H.monthsBack(1).getMonth()];
   var week = Math.ceil(now.getDate() / 7);
   var REL = '2.4.0';
   var MEMBERS = {
     me:     { name: 'You', kind: 'user', hue: 215 },
-    alfred: { name: 'Alfred', kind: 'agent', owner: 'me', hue: 0 },
-    dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220, cli: 'claude·opus', repo: 'acme/webapp' },
-    tester: { name: 'tester', kind: 'agent', owner: 'me', hue: 150 },
-    arch:   { name: 'designer', kind: 'agent', owner: 'me', hue: 265, cli: 'claude·sonnet', repo: 'acme/design-system' },
-    rel:    { name: 'release', kind: 'agent', owner: 'me', hue: 28, cli: 'codex', repo: 'acme/webapp' },
-    docs:   { name: 'docs', kind: 'agent', owner: 'me', hue: 190 },
-    infra:  { name: 'ops', kind: 'agent', owner: 'me', hue: 345 },
-    blog:   { name: 'writer', kind: 'agent', owner: 'me', hue: 60 },
+    alfred: { name: 'Alfred', kind: 'agent', owner: 'me', hue: 0, cli: 'claude·opus', dir: '~/alfred', direct: true,
+      desc: 'Butler: tell him anything, he remembers it and finds the right agent' },
+    dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220, cli: 'claude·opus', repo: 'acme/webapp', dir: '~/code/webapp',
+      desc: 'Writes code and fixes bugs, then opens a PR' },
+    tester: { name: 'tester', kind: 'agent', owner: 'me', hue: 150, cli: 'claude·sonnet', repo: 'acme/webapp', dir: '~/code/webapp',
+      desc: 'Runs regression and smoke tests, reports on the card' },
+    arch:   { name: 'designer', kind: 'agent', owner: 'me', hue: 265, cli: 'claude·sonnet', repo: 'acme/design-system', dir: '~/code/design-system',
+      desc: 'Interface proposals and sketches' },
+    rel:    { name: 'release', kind: 'agent', owner: 'me', hue: 28, cli: 'codex', repo: 'acme/webapp', dir: '~/code/webapp',
+      desc: 'Release notes and installer checks' },
+    docs:   { name: 'docs', kind: 'agent', owner: 'me', hue: 190, cli: 'claude·sonnet', repo: 'acme/docs', dir: '~/code/docs',
+      desc: 'Help pages and fresh screenshots' },
+    infra:  { name: 'ops', kind: 'agent', owner: 'me', hue: 345, cli: 'codex', repo: 'acme/infra', dir: '~/code/infra',
+      desc: 'Backups, disks and deploys' },
+    blog:   { name: 'writer', kind: 'agent', owner: 'me', hue: 60, cli: 'claude·opus', dir: '~/writing',
+      desc: 'Topics and first drafts of posts' },
     quote:  { name: 'Quote helper', kind: 'agent', owner: 'leo', hue: 300 },
     mia:    { name: 'Mia Chen', kind: 'user', hue: 340 },
     leo:    { name: 'Leo Park', kind: 'user', hue: 195 },
@@ -226,14 +233,15 @@ function data(now, H, R) {
   };
   var EXPORT = 'Export button hidden on small screens';
   var ROWS = [
-    R('a-today', T.today, null, 'me', ['me','alfred'], 2, ['me','Give the export card to dev, then have tester run the regression'], { day: true, source: 'In app and Telegram', answering: 'alfred', turnSec: 48,
-      msgs: [['me','Give the export card to dev, and once it is fixed have tester run the regression.'],['alfred','Handed to dev; it has started on your Mac. The tester regression is queued after it; I will tell you here when it is done.']] }),
-    R('a-yday', dayT(1, 'Expense receipts'), null, 'me', ['me','alfred'], H.agoAt(1, 18, 40), ['alfred','All seven receipts are filed under the ' + lastMonth + ' expense report'], { day: true, source: 'In app' }),
-    R('a-d2', dayT(2, 'Weekly update draft'), null, 'me', ['me','alfred'], H.agoAt(2, 17, 20), ['me','Make the second paragraph shorter'], { day: true, source: 'Telegram' }),
-    R('a-d3', dayT(3), null, 'me', ['me','alfred'], H.agoAt(3, 9, 5), ['alfred','Reminder set for Friday, 10 am'], { day: true, source: 'Telegram' }),
-    R('a-d4', dayT(4, 'Flight prices'), null, 'me', ['me','alfred'], H.agoAt(4, 15, 30), ['alfred','The price gap between the three flights is on the card'], { day: true, source: 'In app' }),
+    /* Alfred: one direct chat for good, never a new conversation. A message's third item is how many minutes ago it was said */
+    R('alfred', 'Alfred', null, 'me', ['me','alfred'], 2, ['alfred','Handed to dev; it has started on your Mac. The tester regression is queued after it; I will tell you here when it is done.'], { direct: true, answering: 'alfred', turnSec: 48,
+      msgs: [['me','Compare flight prices to Boston for next Wednesday.', H.agoAt(4, 15, 24)],['alfred','The price gap between the three flights is on the card. The noon one is cheapest.', H.agoAt(4, 15, 30)],
+        ['me','Remind me to file expenses on Friday at 10.', H.agoAt(3, 9, 4)],['alfred','Reminder set for Friday, 10 am.', H.agoAt(3, 9, 5)],
+        ['me','Make the second paragraph of the weekly update shorter.', H.agoAt(2, 17, 20)],['alfred','Down to two sentences. It is on the card.', H.agoAt(2, 17, 22)],
+        ['me','File these seven receipts.', H.agoAt(1, 18, 36)],['alfred','All seven receipts are filed under the ' + lastMonth + ' expense report.', H.agoAt(1, 18, 40)],
+        ['me','Give the export card to dev, and once it is fixed have tester run the regression.', 3],['alfred','Handed to dev; it has started on your Mac. The tester regression is queued after it; I will tell you here when it is done.', 2]] }),
     R('export', EXPORT, EXPORT, 'me', ['me','dev','tester'], 9, ['dev','Ready to ship. Behind a flag first, or straight to everyone?'], { needBy: 'dev',
-      sessions: [{ actor: 'dev', where: 'Your Mac', run: true, sec: 372, branch: 'fix/export-narrow' }, { actor: 'tester', where: 'Server', run: false, sec: 161 }],
+      sessions: [{ actor: 'dev', where: 'Your Mac', run: true, sec: 372, branch: 'fix/export-narrow' }, { actor: 'tester', where: 'Your Mac', run: false, sec: 161 }],
       msgs: [['me','@dev On narrow screens the bottom bar covers the export button. Please fix it, then have @tester run the regression.'],['dev','The bottom bar is position: fixed and sits on top of the button. The button now follows the content; the change is in PR 412.'],
         ['me','Leave the desktop layout alone, narrow screens only.'],['dev','Got it. It only applies below 480px, desktop styles are untouched.'],['me','Does the bottom bar still show up while scrolling?'],['dev','Only once you reach the bottom of the page, so it never covers the button on the way.'],['me','Check a 320px phone too.'],['dev','At 320 the label wrapped, so "Export as spreadsheet" becomes "Export"; the icon stays.'],['me','Fine. Keep the button border subtle in dark mode.'],['dev','Done, the border now uses the divider color.'],['me','Do not merge yet, wait for the regression.'],['dev','OK, PR 412 is labelled "waiting for regression".'],['tester','Starting the export regression. First confirming case 7 fails on the unfixed build.'],['me','Add 320px while you are at it.'],['tester','Added. Case 7 now covers 360 and 320.'],
         ['tester','Regression done: all 38 cases in [[card:Export regression cases]] pass. Case 7 failed before the fix and passes after it.'],['dev','Ready to ship. @You behind a flag first, or straight to everyone?']],
@@ -263,15 +271,15 @@ function data(now, H, R) {
   ];
   /* commands and their output are the same as in the Chinese file; only the <dim> commentary lines differ */
   var STREAMS = {
-    'export:dev': { kind: 'term', lines: ['$ git status --short', ' M src/components/export/ExportBar.tsx', ' M src/components/export/export-bar.css', '<dim>Reading ExportBar.tsx: the bottom bar is position: fixed, the button sits under it</dim>', 'The button now flows with the content; the bottom bar only appears at the end of the page', '$ npm run test -- export', ' PASS  src/components/export/__tests__/export-bar.test.tsx (7 tests)', '<ok>7 passed</ok>', '$ git commit -m "export: button follows content on narrow screens"', '[fix/export-narrow 3f2a91c] export: button follows content on narrow screens', 'Opened PR 412, waiting for the tester regression', '<dim>Regression passed. Asked on the card whether to ship behind a flag, waiting</dim>'], start: 12 },
-    'export:tester': { kind: 'log', items: [['think', 'Run case 7 on the unfixed build first to make sure it really fails, then run the fixed one.'], ['tool', 'run_tests', 'suite: export-regression\nbase: main@a41c0de\n38 cases, 37 passed, 1 failed (case 7: button hidden under bottom bar at 360px)'], ['tool', 'run_tests', 'suite: export-regression\nhead: fix/export-narrow@3f2a91c\n38 cases, 38 passed'], ['text', 'Regression done: all 38 cases pass. Case 7 failed before the fix and passes after it.'], ['end', 'Finished normally in 2:41']] },
-    'drag:dev': { kind: 'term', lines: ['$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok', ' run 3/10  <err>FAIL</err> card c-118 missing after drop', ' run 4/10  ok', ' run 5/10  ok', ' run 6/10  ok', ' run 7/10  <err>FAIL</err> card c-204 missing after drop', ' run 8/10  ok', '<dim>Both failures happen when the list refreshes mid-drag</dim>', '$ grep -n "refetch" src/pages/kanban/use-board.ts', '41:    refetch();  // on window focus', '<dim>Suspect: the refreshed stale list overwrites a drag that has not been saved yet</dim>', 'Adding logs and running ten more times to confirm', '$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok'], start: 9 },
-    'empty:arch': { kind: 'term', lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 empty states: 9 with an illustration, 14 with just a sentence</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>The 4 illustrations come in two styles: two line art, two flat color</dim>', 'Screenshotting every page, sorting into three kinds by whether there is a next step', 'Writing the survey note'], start: 5 },
-    'settings:arch': { kind: 'term', lines: ['$ ls design/settings/', 'groups-v1.fig  groups-v2.fig', '<dim>The four-group proposal is in the note on the card; waiting on where Notifications goes</dim>'] },
-    'rel:rel': { kind: 'term', lines: ['$ git log --oneline v2.3.0..HEAD | wc -l', '      31', '<dim>The release notes draft is on the card, waiting for your read</dim>'] }
+    'export:dev': { lines: ['$ git status --short', ' M src/components/export/ExportBar.tsx', ' M src/components/export/export-bar.css', '<dim>Reading ExportBar.tsx: the bottom bar is position: fixed, the button sits under it</dim>', 'The button now flows with the content; the bottom bar only appears at the end of the page', '$ npm run test -- export', ' PASS  src/components/export/__tests__/export-bar.test.tsx (7 tests)', '<ok>7 passed</ok>', '$ git commit -m "export: button follows content on narrow screens"', '[fix/export-narrow 3f2a91c] export: button follows content on narrow screens', 'Opened PR 412, waiting for the tester regression', '<dim>Regression passed. Asked on the card whether to ship behind a flag, waiting</dim>'], start: 12 },
+    'export:tester': { lines: ['<dim>Case 7 on the unfixed build first, to make sure it really fails</dim>', '$ git switch main && npm run test:export', ' 38 cases, 37 passed, <err>1 failed</err>', ' case 7: button hidden under bottom bar at 360px', '$ git switch fix/export-narrow && npm run test:export', '<ok>38 passed</ok>', 'Regression done: all 38 cases pass. Case 7 failed before the fix and passes after it'] },
+    'drag:dev': { lines: ['$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok', ' run 3/10  <err>FAIL</err> card c-118 missing after drop', ' run 4/10  ok', ' run 5/10  ok', ' run 6/10  ok', ' run 7/10  <err>FAIL</err> card c-204 missing after drop', ' run 8/10  ok', '<dim>Both failures happen when the list refreshes mid-drag</dim>', '$ grep -n "refetch" src/pages/kanban/use-board.ts', '41:    refetch();  // on window focus', '<dim>Suspect: the refreshed stale list overwrites a drag that has not been saved yet</dim>', 'Adding logs and running ten more times to confirm', '$ npm run e2e -- kanban-drag --repeat 10', ' run 1/10  ok', ' run 2/10  ok'], start: 9 },
+    'empty:arch': { lines: ['$ grep -rn "EmptyState" src --include=*.tsx | wc -l', '      23', '<dim>23 empty states: 9 with an illustration, 14 with just a sentence</dim>', '$ ls src/assets/empty/', 'board.svg  calendar.svg  files.svg  inbox.svg', '<dim>The 4 illustrations come in two styles: two line art, two flat color</dim>', 'Screenshotting every page, sorting into three kinds by whether there is a next step', 'Writing the survey note'], start: 5 },
+    'settings:arch': { lines: ['$ ls design/settings/', 'groups-v1.fig  groups-v2.fig', '<dim>The four-group proposal is in the note on the card; waiting on where Notifications goes</dim>'] },
+    'rel:rel': { lines: ['$ git log --oneline v2.3.0..HEAD | wc -l', '      31', '<dim>The release notes draft is on the card, waiting for your read</dim>'] }
   };
   var CARDS = {};
-  CARDS['Alfred · Ledger'] = { status: 'in-progress', due: '', tags: ['alfred'], desc: "Alfred's memory ledger. Your chats with Alfred, from every channel, are the threads under this card: one a day.", notes: [] };
+  CARDS['Alfred · Ledger'] = { status: 'in-progress', due: '', tags: ['alfred'], desc: "Alfred's memory ledger: what he remembers for you is written here.", notes: [] };
   CARDS[EXPORT] = { status: 'in-progress', due: H.inDays(1), tags: ['bug', 'export'], desc: 'At phone width (360px) the fixed bar at the bottom of the export page covers the "Export" button, so it cannot be tapped. Desktop is fine. Goal: the button can be reached at any width, desktop unchanged.', notes: [['dev', '9 min ago', 'Cause and fix: the position: fixed bottom bar covered the button; the button now flows with the content. PR 412.'], ['tester', '12 min ago', 'Regression report: 38 cases, case 7 failed before the fix, all pass after it.']] };
   CARDS['Export regression cases'] = { status: 'todo', due: '', tags: ['testing'], desc: 'The 38 regression cases for export, run after every change to export code. Case 7 checks the button can be tapped on narrow screens.', notes: [['tester', 'Yesterday', 'Case 7 now covers 360 and 320.']] };
   CARDS['Settings page regroup'] = { status: 'in-progress', due: H.inDays(5), tags: ['design'], desc: 'The settings page lists fourteen entries flat. Goal: four groups, the common ones first, one line explaining each group.', notes: [['designer', '14 min ago', 'Proposal: Account, Notifications, Appearance, Data; whether Notifications stands alone is open.']] };
@@ -300,7 +308,7 @@ function data(now, H, R) {
     START_PAGE: T.today, TAB3_PAGE: 'Settings page regroup', PAGE_AGENTS: 'Agents and machines', PAGE_SESSIONS: 'Sessions', SERVER: S.where.server,
     ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: 'Export regression cases',
     LINKS: [
-      { from: 'alfred', to: 'dev', card: EXPORT, conv: 'export', fromKey: 'a-today:alfred', toKey: 'export:dev', excerpt: '@dev the export button is hidden on small screens; once fixed, hand it to tester for regression', at: Date.now() - 12 * 60000 },
+      { from: 'alfred', to: 'dev', card: EXPORT, conv: 'export', fromKey: 'alfred:alfred', toKey: 'export:dev', excerpt: '@dev the export button is hidden on small screens; once fixed, hand it to tester for regression', at: Date.now() - 12 * 60000 },
       { from: 'dev', to: 'tester', card: EXPORT, conv: 'export', fromKey: 'export:dev', toKey: 'export:tester', excerpt: '@tester run the export regression, at both 360 and 320 wide', at: Date.now() - 6 * 60000 }
     ],
     BRANCHES: { 'B-dev': 'fix/import-line-200' }

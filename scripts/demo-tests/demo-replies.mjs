@@ -2,7 +2,7 @@
 // Browser check for the demo's replies (static/demo/engine.js; card a2f9b03c W2, acceptance 1, 2, 3, 4, 5, 7, 8).
 // Serves the demo at /demo/ on a free localhost port and drives it with Playwright's Chromium. Fails (exit 1) on:
 //   1 Alfred's six sentences not answered by six different scripts A, B, C, D, E, F1 (zh and en keywords)
-//   2 after the error sentence: no running conversation under dev, no "1 waiting on you" by ~9 s, no follow-up after an option
+//   2 after the error sentence: no running conversation of dev's, "waiting on you" not up by one by ~9 s, no follow-up after an option
 //   3 no "X is answering" before a reply; dev's session row not ticking or its terminal not writing; a reply not whole
 //     the first moment it is in the page (typed out)
 //   4 "stop" not ending it at once, or a reply arriving after it
@@ -13,14 +13,14 @@
 //   9 the newest message outside the list after a send or a reply, or a visitor who scrolled up being pulled down (1c630b3d)
 //   10 a card title or conversation name cut inside an English word or cut without an ellipsis; Chinese cut as before (c10ff898)
 //   11 the overview not following a run: dev's spawned session not appearing as a block and leaving again, or the sidebar's
-//      sessions count not equal to the working blocks on the board while it changes (card 4bc39a0c)
+//      running count not equal to the working blocks on the board while it changes (card 4bc39a0c)
 //      card 85aef998: the visitor zoomed in before the block came, and the redraw snapped the board back
 //   13 embedded on the homepage (embed=1, note 407c83e2 second correction): in WebKit, the wheel with the pointer on the
 //      overview not scrolling the homepage; at the 900 wide homepage's iframe (826 x 668) the board not starting at 70%,
 //      top left, or the percentage key not going back to the whole board (card 85aef998)
 //   12 "Send to" not deciding for one message only: with tester switched off, the message not naming dev, or the row not
 //      back to "send to all", folded, after the send; with every agent off, someone answering (card 85aef998)
-// Usage: [DEMO_ONLY=<check>,...] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
+// Usage: [DEMO_ONLY=<check>,...] [DEMO_LANG=zh|en] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
 // Not part of npm run test:demo (needs a browser and about two minutes); outside static/, never published.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -65,9 +65,7 @@ async function open(browser, lang, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error') fail(lang, `console error: ${m.text()}`); });
   page.on('request', (r) => { const u = new URL(r.url()); if (!u.pathname.startsWith('/demo/')) fail(lang, `request outside /demo/: ${r.url()}`); });
   await page.goto(`${base}?lang=${lang}&theme=dark`);
-  // the demo starts on the sessions overview with the sidebar on sessions (card 4d34dcff); these checks start where the
-  // demo used to: the sidebar on chats, tab 1 = Alfred's "today"
-  await page.click('.vtab[data-v="conv"]');
+  // the demo starts on the sessions overview (card 4d34dcff); these checks start in tab 1, Alfred's chat
   await page.click('.wtab-b[data-id="1"]');
   await page.waitForSelector('#reply-input');
   // every reply node: the text it had the first moment it was in the page, to compare with its final text (3: not typed out)
@@ -85,12 +83,12 @@ async function sendAndWait(page, text, where) {
   const before = await replyCount(page);
   await page.fill('#reply-input', text);
   await page.press('#reply-input', 'Enter');
-  // 3: the answering line, and the sidebar counting the agent as running, before the reply
+  // 3: the answering line, and the sidebar's sessions row counting it (three others run from the start), before the reply
   await page.waitForTimeout(150);
   const pend = await page.locator('#main .msgs > .pend').textContent().catch(() => '');
   if (!pend) fail(where, `no "answering" line after sending "${text}"`);
-  const running = await page.evaluate(() => [...document.querySelectorAll('.side .m-line')].some((l) => /个在跑|running/.test(l.textContent)));
-  if (!running) fail(where, 'no sidebar row says running while the reply is on its way');
+  const running = await page.evaluate(() => parseInt(document.querySelector('.sf-b .t').textContent, 10));
+  if (!(running >= 4)) fail(where, `the sessions row says ${running} running while the reply is on its way`);
   await page.waitForFunction((n) => document.querySelectorAll('#main .msgs [data-script]').length > n, before, { timeout: 12000 });
   if (await page.locator('#main .msgs > .pend').count()) fail(where, 'the answering line stayed after the reply');
   return lastScript(page);
@@ -114,23 +112,20 @@ async function alfredSix(browser, lang, sentences) {
 
 async function devHandoff(browser, lang, sentence) {
   const { ctx, page } = await open(browser, lang);
-  // dev starts with one conversation waiting on you (export, W1 data), so "about 9 s later" reads as the count going up by one
-  const waitN = () => page.evaluate(() => { const m = document.querySelector('.side [data-gid="dev"] .m-line').textContent.match(/(\d+) (条等你回|waiting on you)/); return m ? +m[1] : 0; });
+  // conversations wait on you from the start, so "about 9 s later" reads as the count going up by one
+  const waitN = () => page.evaluate(() => parseInt(document.querySelector('.needbtn').textContent, 10));
   const n0 = await waitN();
   const t0 = Date.now();
   await page.fill('#reply-input', sentence);
   await page.press('#reply-input', 'Enter');
-  await page.waitForSelector('.side [data-gid="dev"]');
-  await page.waitForFunction(() => /个在跑|running/.test(document.querySelector('.side [data-gid="dev"] .m-line').textContent), null, { timeout: 4000 });
-  ok(`${lang} 2`, `dev row running ${Date.now() - t0} ms after the send`);
-  await page.waitForFunction((n) => { const m = document.querySelector('.side [data-gid="dev"] .m-line').textContent.match(/(\d+) (条等你回|waiting on you)/); return m && +m[1] > n; }, n0, { timeout: 12000 });
+  await page.waitForSelector('.side .th-b[data-id^="spawn-"] .th-run', { timeout: 4000 });
+  ok(`${lang} 2`, `dev's conversation running ${Date.now() - t0} ms after the send`);
+  await page.waitForFunction((n) => parseInt(document.querySelector('.needbtn').textContent, 10) > n, n0, { timeout: 12000 });
   const at = Date.now() - t0;
   const n1 = await waitN();
-  if (at < 8000 || at > 10500) fail(`${lang} 2`, `dev waiting count ${n0} -> ${n1} after ${at} ms, want about 9000`); else ok(`${lang} 2`, `dev waiting on you ${n0} -> ${n1} after ${at} ms`);
+  if (at < 8000 || at > 10500) fail(`${lang} 2`, `waiting count ${n0} -> ${n1} after ${at} ms, want about 9000`); else ok(`${lang} 2`, `waiting on you ${n0} -> ${n1} after ${at} ms`);
   if (shotDir) await page.screenshot({ path: path.join(shotDir, `w2-${lang}-dev-waiting.png`) });
-  await page.click('.side [data-gid="dev"] .m-btn');
-  await page.waitForSelector('.side .c-row[data-id^="spawn-"]', { timeout: 3000 });
-  await page.click('.side .c-row[data-id^="spawn-"]');
+  await page.click('.side .th-b[data-id^="spawn-"]');
   await page.waitForSelector('#main .opts .opt');
   if (!(await page.locator('#main .msgs > .sess').count())) fail(`${lang} 2`, "no session row in dev's conversation");
   await page.click('#main .opts .opt >> nth=0');
@@ -143,9 +138,7 @@ async function devHandoff(browser, lang, sentence) {
 async function machineSession(browser, lang) {
   // dev in its "board drag" conversation: the session row ticks, the open terminal writes line by line
   const { ctx, page } = await open(browser, lang);
-  await page.click('.side [data-gid="dev"] .m-btn');
-  await page.waitForSelector('.side .c-row[data-id="drag"]');
-  await page.click('.side .c-row[data-id="drag"]');
+  await page.click('.side .th-b[data-id="drag"]');
   await page.click('#main .hbtn[data-act="stream"]');
   const said = lang === 'zh' ? '再跑一遍看看' : 'run it again please';
   const firstMsg = () => page.evaluate(() => document.querySelector('#main .msgs > .msg .body').textContent);
@@ -169,7 +162,11 @@ async function machineSession(browser, lang) {
 }
 
 async function stopIt(browser, lang) {
+  // in a conversation with dev: Alfred's chat has no stop
   const { ctx, page } = await open(browser, lang);
+  if (await page.locator('#main [data-act="stop"]').count()) fail(`${lang} 4`, "a stop key in Alfred's chat");
+  await page.click('.side .th-b[data-id="drag"]');
+  await page.waitForSelector('#main .msgs:not(.dchat .msgs)');
   await page.fill('#reply-input', lang === 'zh' ? '现在进度怎么样了' : 'any progress?');
   await page.press('#reply-input', 'Enter');
   await page.waitForTimeout(1200);
@@ -207,7 +204,7 @@ async function typingThrough(browser, lang) {
   value += '导入问题';
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => { const el = document.getElementById('reply-input'); return { same: el === window.__box, value: el.value, caret: el.selectionStart, focused: document.activeElement === el, comp: window.__comp }; });
-  const waits = await page.evaluate(() => /等你回|waiting on you/.test(document.querySelector('.side [data-gid="dev"] .m-line').textContent));
+  const waits = await page.evaluate(() => !!document.querySelector('.side .th-b[data-id^="spawn-"] .th-need'));
   if (!r.same) fail(`${lang} 5`, 'the reply box was rebuilt while replies arrived');
   if (r.value !== value) fail(`${lang} 5`, `text changed: ${JSON.stringify(r.value)} vs ${JSON.stringify(value)}`);
   if (r.caret !== value.length) fail(`${lang} 5`, `caret at ${r.caret}, want ${value.length}`);
@@ -221,9 +218,7 @@ async function typingThrough(browser, lang) {
 
 async function teammates(browser, lang) {
   const { ctx, page } = await open(browser, lang);
-  await page.click('.side [data-gid="mia"] .m-btn');
-  await page.waitForSelector('.side .c-row[data-id="demo"]');
-  await page.click('.side .c-row[data-id="demo"]');
+  await page.click('.side .th-b[data-id="demo"]');
   await page.fill('#reply-input', lang === 'zh' ? '好的，我来准备' : 'Sure, I will prepare them');
   await page.press('#reply-input', 'Enter');
   await page.waitForTimeout(200);
@@ -239,10 +234,10 @@ async function teammates(browser, lang) {
 
 async function fiveInARow(browser, lang) {
   const { ctx, page } = await open(browser, lang);
-  const before = await page.evaluate(() => [...document.querySelectorAll('#main .col > *')].map((e) => e.className).join('|'));
+  const before = await page.evaluate(() => [...document.querySelectorAll('#main .col > *')].map((e) => e.classList[0]).join('|'));
   for (let i = 0; i < 5; i++) { await page.fill('#reply-input', `${lang === 'zh' ? '第' : 'message '}${i + 1}${lang === 'zh' ? ' 条消息' : ''}`); await page.press('#reply-input', 'Enter'); await page.waitForTimeout(300); }
   await page.waitForTimeout(4500);
-  const after = await page.evaluate(() => [...document.querySelectorAll('#main .col > *')].map((e) => e.className).join('|'));
+  const after = await page.evaluate(() => [...document.querySelectorAll('#main .col > *')].map((e) => e.classList[0]).join('|'));
   if (before !== after) fail(`${lang} 8`, `the conversation column changed shape: ${before} -> ${after}`);
   const text = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[title],[aria-label],[placeholder]')].map((e) => e.getAttribute('title') + e.getAttribute('aria-label') + e.getAttribute('placeholder')).join(' '));
   const links = await page.locator('a[href]').count();
@@ -306,29 +301,30 @@ async function titles(browser, lang) {
   const title = zh ? '提醒我周五前把报价单发出去，别忘了 Le' : 'Remind me to send…';
   if (!reply.includes(title) || (zh && reply.includes('…'))) fail(`${lang} 10`, `card title in reply ${JSON.stringify(reply)}, want ${JSON.stringify(title)}`); else ok(`${lang} 10`, `card title ${title}`);
   await sendAndWait(page, zh ? '导入第 200 行开始报错，找人看看是怎么回事儿' : 'Import fails from row 200, get someone on it', `${lang} 10`);
-  await page.click('.side [data-gid="dev"] .m-btn');
-  expect('spawned conversation', await page.locator('.side .c-row[data-id^="spawn-"] .c-title').first().textContent(), zh ? '导入第 200 行开始报错，找人看看是怎' : 'Import fails from…');
+  expect('spawned conversation', await page.locator('.side .th-b[data-id^="spawn-"] .c-title').first().textContent(), zh ? '导入第 200 行开始报错，找人看看是怎' : 'Import fails from…');
   await page.click('[data-act="wnew"]'); // card 4bc39a0c: the tab strip's plus is the way to a new conversation
+  await page.click('.nt-tile[data-to="docs"]'); // to Alfred it would go into his one chat
   await page.fill('#compose-input', zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一下' : 'Summarise what is still open for next week');
   await page.press('#compose-input', 'Enter');
-  expect('new conversation', await page.locator('.side .c-row[data-id^="new-"] .c-title').first().textContent(), zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一...' : 'Summarise what is still…');
+  expect('new conversation', await page.locator('.side .th-b[data-id^="new-"] .c-title').first().textContent(), zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一...' : 'Summarise what is still…');
   await ctx.close();
 }
 
-// 11: send the error sentence in "today", watch the overview tab: dev's new session comes and goes, the tab count follows
+// 11: send the error sentence to Alfred, watch the overview tab: dev's new session comes and goes, the tab count follows
 async function overviewFollows(browser, lang, sentence) {
   const where = `${lang} 11`;
   const { ctx, page } = await open(browser, lang);
   await page.fill('#reply-input', sentence);
   await page.press('#reply-input', 'Enter');
   await page.click('.wtab-b[data-id="2"]');
+  await page.click('.vtab[data-v="tree"]'); // the conversations tab carries the running count only while another view is open
   // zoom in once first: a session appearing redraws the board, which must keep the visitor's view (card 85aef998)
   await page.click('[data-act="ovZoom"][data-d="1"]');
   const view0 = await page.evaluate(() => [document.querySelector('.ov-pct').textContent, document.querySelector('.ov-in').style.transform]);
   const read = () => page.evaluate(() => ({
     spawn: document.querySelectorAll('.ov-block[data-id^="spawn-"]').length,
     on: document.querySelectorAll('.ov-block.on').length,
-    badge: +((document.querySelector('.vtab[data-v="sess"] .vlive') || {}).textContent || 0),
+    badge: +((document.querySelector('.vtab[data-v="conv"] .vlive') || {}).textContent || 0),
   }));
   await page.waitForSelector('.ov-block[data-id^="spawn-"]', { timeout: 5000 }).catch(() => {});
   const a = await read();
@@ -431,7 +427,7 @@ try {
   for (const [lang, six, bug] of [
     ['zh', ['提醒我周五前把报价单发出去', '导入第 200 行开始报错', '现在进度怎么样了', '午饭花了 45 元', '你好', '今天天气不错啊'], '导入第 200 行开始报错，找人看看'],
     ['en', ['Remind me to send the quote by Friday', 'The import throws an error from row 200', 'Any progress on the export button?', 'I spent $45 on lunch', 'hello', 'The weather is nice today'], 'Import fails from row 200, get someone on it'],
-  ]) {
+  ].filter(([l]) => !process.env.DEMO_LANG || l === process.env.DEMO_LANG)) {
     const run = (f, ...a) => (!only || only.includes(f.name) ? f(browser, lang, ...a) : null);
     await run(alfredSix, six);
     await run(devHandoff, bug);

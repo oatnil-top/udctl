@@ -80,7 +80,9 @@ test('every script has its words in both languages, and every option leads to a 
     for (const [lang, L] of Object.entries(LANGS)) {
       const w = L.S.scripts[name];
       assert.ok(w && w.reply, `${lang} ${name}: no reply`);
-      assert.ok(Array.isArray(w.process) && w.process.length, `${lang} ${name}: no process`);
+      // a terminal has lines; Alfred and the quote helper show no process, so their scripts carry none
+      if (def.mode === 'term') assert.ok(w.process.length && w.process.every((p) => typeof p === 'string'), `${lang} ${name}: no terminal lines`);
+      else assert.equal(w.process, undefined, `${lang} ${name}: a process nobody can see`);
       if (def.go) assert.equal((w.choices || []).length, def.go.length, `${lang} ${name}: options`);
       if (def.spawn) assert.ok(w.handoff, `${lang} ${name}: handoff line`);
     }
@@ -98,14 +100,13 @@ test('expand: each script unfolds into pend, its process at the 5.2 rhythm, and 
     const at = (t) => steps.filter((s) => s.type === t);
     assert.deepEqual(steps.map((s) => s.at), steps.map((s) => s.at).slice().sort((a, b) => a - b), `${name}: steps in time order`);
     assert.deepEqual(steps[0], { type: 'pend', who: 'dev', mode: def.mode, at: 0 });
-    const proc = at(def.mode === 'term' ? 'term' : 'log').filter((s) => !(s.item && s.item[0] === 'text'));
-    const gap = def.mode === 'term' ? 800 : 1100;
-    assert.equal(proc.length, L.S.scripts[name].process.length);
-    proc.forEach((s, i) => assert.equal(s.at, 600 + i * gap, `${lang} ${name} process ${i}`));
-    assert.ok(proc[proc.length - 1].at < def.ms, `${lang} ${name}: the process runs past the reply`);
+    const proc = at('term');
+    assert.equal(proc.length, (L.S.scripts[name].process || []).length);
+    proc.forEach((s, i) => assert.equal(s.at, 600 + i * 800, `${lang} ${name} process ${i}`));
+    assert.ok(proc.every((s) => s.at < def.ms), `${lang} ${name}: the process runs past the reply`);
     assert.equal(at('session.start').length, def.mode === 'turn' ? 0 : 1);
     assert.equal(at('session.end').length, def.mode === 'turn' ? 0 : 1);
-    if (def.mode !== 'turn') assert.equal(at('session.start')[0].at, 600);
+    if (def.mode !== 'turn') assert.deepEqual([at('session.start')[0].at, at('session.start')[0].where], [600, L.S.where.mac]);
     const reply = at('reply');
     assert.equal(reply.length, 1);
     assert.equal(reply[0].at, def.ms);
@@ -117,6 +118,12 @@ test('expand: each script unfolds into pend, its process at the 5.2 rhythm, and 
     assert.equal(at('card.create').length, def.card ? 1 : 0);
     assert.equal(at('spawn').length, def.spawn ? 1 : 0);
   }
+});
+
+test('every agent of yours answers in a terminal; only Alfred and Leo\'s quote helper answer without a session', () => {
+  for (const a of AGENTS) for (const n of [1, 2]) assert.equal(SCRIPTS[`${a}-${n}`].mode, a === 'quote' ? 'turn' : 'term', `${a}-${n}`);
+  assert.equal(SCRIPTS['new-hello'].mode, 'term');
+  for (const n of ['A', 'B', 'C', 'D', 'E', 'F1', 'F2', 'F3', 'F2-dev', 'F2-keep']) assert.equal(SCRIPTS[n].mode, 'turn', n);
 });
 
 test('A names its card after the first 20 characters; D takes the first number', () => {

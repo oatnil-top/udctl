@@ -1,6 +1,6 @@
 // sessions.js of the homepage demo: the sidebar's session rows and the overview board (card 4bc39a0c, design note
 // ebe93e71 sections 3 to 5 and 11; redrawn after the product v0.205.0 by card 85aef998, note 407c83e2 sections 2 and 7,
-// width corrected to 1052 by note b09af2c3). Run: npm run test:demo
+// width corrected to 1052 by note b09af2c3; agents on your machine and the agent strip by card 20659489). Run: npm run test:demo
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sessions as SX, loadLang } from './load.mjs';
@@ -17,8 +17,8 @@ function workspace(lang) {
   };
   const R = (id, title, card, owner, parts, ago, last, extra) => ({ id, title, card, cardOwner: owner, parts, ago, last, status: 'open', ...(extra || {}) });
   const D = L.data(now, H, R);
-  const cardOf = (r) => (r.day ? D.ALFRED_CARD : r.shell || !r.card ? r.title : r.card);
-  const list = SX.sessionRows(D.ROWS, D.MEMBERS, { me: 'me', server: D.SERVER, cardOf });
+  const cardOf = (r) => (r.direct ? D.ALFRED_CARD : r.shell || !r.card ? r.title : r.card);
+  const list = SX.sessionRows(D.ROWS, D.MEMBERS, { me: 'me', mac: L.S.where.mac, cardOf });
   const agents = Object.keys(D.MEMBERS).filter((k) => D.MEMBERS[k].kind === 'agent' && D.MEMBERS[k].owner === 'me').map((k) => ({ id: k, name: D.MEMBERS[k].name }));
   return { L, D, list, agents };
 }
@@ -29,18 +29,39 @@ for (const lang of ['zh', 'en']) {
     assert.equal(SX.runningOf(list).length, 4);
     assert.equal(list.filter((x) => x.state === 'idle').length, 2);
     assert.equal(SX.workingAgents(list), 3);
-    // working first, shortest clock first: Alfred's turn on the server (48 s) leads
-    assert.deepEqual(list.map((x) => x.key), ['a-today:alfred', 'export:dev', 'drag:dev', 'empty:arch', 'settings:arch', 'rel:rel']);
-    assert.equal(list[0].server, true);
+    // working first, shortest clock first: Alfred's turn (48 s) leads
+    assert.deepEqual(list.map((x) => x.key), ['alfred:alfred', 'export:dev', 'drag:dev', 'empty:arch', 'settings:arch', 'rel:rel']);
     assert.equal(list[0].sec, 48);
   });
 
-  test(`${lang}: someone else's agent is not listed; every where is a machine or the server`, () => {
+  test(`${lang}: someone else's agent is not listed; every session is on a machine, none on the server`, () => {
     const { D, list } = workspace(lang);
     assert.ok(list.every((x) => D.MEMBERS[x.actor].owner === 'me'));
     assert.ok(!list.some((x) => x.actor === 'quote'));
-    const names = D.MACHINES.map((m) => m[0]).concat([D.SERVER]);
+    const names = D.MACHINES.map((m) => m[0]);
     for (const x of list) assert.ok(names.includes(x.where), `${x.key} runs on ${x.where}`);
+  });
+
+  test(`${lang}: Alfred is one conversation, addressed as a direct chat, with days in it`, () => {
+    const { L, D } = workspace(lang);
+    const his = D.ROWS.filter((r) => r.parts.includes('alfred'));
+    assert.deepEqual(his.map((r) => [r.id, r.direct]), [['alfred', true]]);
+    const ago = his[0].msgs.map((m) => m[2]);
+    assert.ok(ago.every((n) => typeof n === 'number'), 'each message says when');
+    assert.deepEqual(ago, ago.slice().sort((a, b) => b - a), 'oldest first');
+    assert.ok(ago[0] > 4 * 1440 - 720, 'it goes back several days');
+    assert.equal(L.S.suggest.length, 3);
+  });
+
+  test(`${lang}: every agent of yours has a one-sentence description, a command line and a directory`, () => {
+    const { D, agents } = workspace(lang);
+    assert.equal(agents.length, 8);
+    for (const a of agents) for (const k of ['desc', 'cli', 'dir']) assert.ok(D.MEMBERS[a.id][k], `${a.id} has no ${k}`);
+  });
+
+  test(`${lang}: working agents come first, on the strip and the tiles, the rest in their own order`, () => {
+    const { list, agents } = workspace(lang);
+    assert.deepEqual(SX.runningFirst(agents, list).map((a) => a.id), ['alfred', 'dev', 'arch', 'tester', 'rel', 'docs', 'infra', 'blog']);
   });
 
   const board = (lang) => { const w = workspace(lang); return { ...w, lay: SX.layout(w.list, w.D.MACHINES, w.agents, { server: w.D.SERVER, me: 'me', links: w.D.LINKS }) }; };
@@ -108,7 +129,9 @@ for (const lang of ['zh', 'en']) {
     assert.deepEqual([row('drag:dev').cwd, row('drag:dev').worktree, row('drag:dev').branch], ['wt-drag', true, 'fix/drag-drop-race']);
     assert.deepEqual([row('settings:arch').state, row('settings:arch').up], ['idle', 42]);
     assert.deepEqual([row('rel:rel').cli, row('rel:rel').up, row('rel:rel').branch], ['codex', 180, 'release/2.4.0']);
-    assert.deepEqual([row('a-today:alfred').server, row('a-today:alfred').cli], [true, null]);
+    // Alfred answers on your machine; no branch there, so the block names the directory he started in
+    assert.deepEqual([row('alfred:alfred').where, row('alfred:alfred').cli, row('alfred:alfred').branch, row('alfred:alfred').dir], [workspace(lang).L.S.where.mac, 'claude·opus', '', '~/alfred']);
+    assert.equal(lay.frames.find((f) => f.server).keys.length, 0, 'the server frame is drawn, and empty');
     // thread states: answering, waiting on you, quiet
     const th = (conv) => lay.cards.flatMap((c) => c.threads).find((t) => t.conv === conv);
     assert.deepEqual([th('export').state, th('settings').state, th('rel').state], ['on', 'you', 'quiet']);
@@ -152,6 +175,10 @@ test('folding: 8 items are all shown, 9 show 7 and a toggle; a picked tile past 
   assert.deepEqual(SX.visibleTiles(ids(9), 'a8').shown, ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a8']);
 });
 
+test('the agent strip: 46 px a face and the last cell is "add"; never fewer than two faces', () => {
+  assert.deepEqual([280, 240, 390, 560, 100].map(SX.stripFit), [4, 3, 6, 10, 2]);
+});
+
 test('a dispatch capsule: 「@派工 · 12m」, hours past 60 minutes, or the sender ended', () => {
   const ov = { capDispatch: (k, a) => k + ' · ' + a, dispComment: '@派工', capEnded: '派工 · 发起会话已结束' };
   const now = Date.now();
@@ -160,12 +187,12 @@ test('a dispatch capsule: 「@派工 · 12m」, hours past 60 minutes, or the se
   assert.equal(SX.capsuleText({ at: now }, false, now, ov), '派工 · 发起会话已结束');
 });
 
-test('three states: working, on standby, ended; a turn mode other than turn is not a server session', () => {
+test('three states: working, on standby, ended; only a turn mode of turn makes a row without a session', () => {
   assert.equal(SX.state({ run: true, idle: true }), 'run');
   assert.equal(SX.state({ run: false, idle: true }), 'idle');
   assert.equal(SX.state({ run: false }), 'ended');
   const members = { me: { kind: 'user' }, dev: { kind: 'agent', owner: 'me' } };
-  const opts = { me: 'me', server: 'Server', cardOf: (r) => r.title };
+  const opts = { me: 'me', mac: 'Your Mac', cardOf: (r) => r.title };
   assert.equal(SX.sessionRows([{ id: 'x', title: 'x', answering: 'dev', turnMode: 'term' }], members, opts).length, 0);
   assert.equal(SX.sessionRows([{ id: 'x', title: 'x', answering: 'dev', turnMode: 'turn' }], members, opts).length, 1);
 });

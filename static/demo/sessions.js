@@ -17,12 +17,13 @@
 function state(s) { return s.run ? 'run' : s.idle ? 'idle' : 'ended'; }
 
 /* The rows the sidebar's sessions view lists, which the board and the tab counts also read.
-   opts: { me, server: the server's name in this language, cardOf(row): the card a row's session sits on }.
-   One row per running or idle session of one of my agents; plus, for a conversation my agent is answering from the
-   server (engine.js mode 'turn', no session of its own), one running row on the server.
+   opts: { me, mac: your machine's name in this language, cardOf(row): the card a row's session sits on }.
+   One row per running or idle session of one of my agents; plus, while my agent answers with no session object of its
+   own (engine.js mode 'turn': Alfred), one running row on your machine, where agents answer since v0.210.
    Someone else's agent (the quote helper) is not listed: the product lists only what runs for you.
    Each row also carries what the board writes: its conversation (the thread row), whether that waits on you, how long
-   ago it moved, and the block's CLI, repository, branch, worktree directory and uptime. */
+   ago it moved, and the block's CLI, repository, branch, worktree directory, the
+   agent's own directory (written when there is no branch) and uptime. */
 function sessionRows(rows, members, opts) {
   var out = [];
   var mine = function (id) { var m = members[id]; return !!m && m.kind === 'agent' && m.owner === opts.me; };
@@ -32,16 +33,16 @@ function sessionRows(rows, members, opts) {
       var st = state(s), m = members[s.actor];
       if (st === 'ended' || !mine(s.actor)) return;
       var x = base(r, s.actor);
-      x.where = s.where; x.state = st; x.sec = s.sec; x.server = false;
-      x.cli = m.cli || null; x.repo = s.branch ? m.repo || '' : ''; x.branch = s.branch || ''; x.cwd = s.cwd || ''; x.worktree = !!s.worktree; x.up = s.up || 0;
+      x.where = s.where; x.state = st; x.sec = s.sec;
+      x.cli = m.cli || null; x.repo = s.branch ? m.repo || '' : ''; x.branch = s.branch || ''; x.cwd = s.cwd || ''; x.dir = m.dir || ''; x.worktree = !!s.worktree; x.up = s.up || 0;
       out.push(x);
     });
     var a = r.answering;
     var turn = a && mine(a) && (!r.turnMode || r.turnMode === 'turn') && !(r.sessions || []).some(function (s) { return s.actor === a && s.run; });
     if (turn) {
       var y = base(r, a);
-      y.where = opts.server; y.state = 'run'; y.sec = r.turnSec || 0; y.server = true;
-      y.cli = null; y.repo = ''; y.branch = ''; y.cwd = ''; y.worktree = false; y.up = 0;
+      y.where = opts.mac; y.state = 'run'; y.sec = r.turnSec || 0; y.cwd = ''; y.dir = members[a].dir || '';
+      y.cli = members[a].cli || null; y.repo = ''; y.branch = ''; y.worktree = false; y.up = 0; y.turn = true;
       out.push(y);
     }
   });
@@ -53,6 +54,11 @@ function runningOf(list) { return list.filter(function (x) { return x.state === 
 /* 「N 个 agent 在干活」: distinct agents among the working rows */
 function workingAgents(list) { var seen = {}; runningOf(list).forEach(function (x) { seen[x.actor] = 1; }); return Object.keys(seen).length; }
 function runningBy(list, actor) { return runningOf(list).filter(function (x) { return x.actor === actor; }).length; }
+
+/* the agent strip and the new tab's tiles list working agents first; a stable sort (product lib/agents running-first) */
+function runningFirst(agents, list) { return agents.filter(function (a) { return runningBy(list, a.id); }).concat(agents.filter(function (a) { return !runningBy(list, a.id); })); }
+/* how many faces the strip shows at this width: 46 px each, the last cell is 「add」 (product stripFit) */
+function stripFit(width) { return Math.max(2, Math.floor((width - 26) / 46) - 1); }
 
 /* One folding rule for long agent lists (product lib/fold-list.ts, card 549b1ec0): the new-conversation tiles and the
    overview's agent lists show the first `limit` (7) and fold the rest behind a "show all N" toggle; one item over the
@@ -440,7 +446,7 @@ function agoShort(at, now) { var m = Math.max(0, Math.floor((now - at) / 60000))
 /* 「@派工 · 12m」, or 「派工 · 发起会话已结束」 once the sending session has ended. ov: T.ov */
 function capsuleText(l, live, now, ov) { return !live ? ov.capEnded : ov.capDispatch(ov.dispComment, agoShort(l.at, now)); }
 
-var DemoSessions = { foldList: foldList, visibleTiles: visibleTiles, state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy,
+var DemoSessions = { foldList: foldList, visibleTiles: visibleTiles, state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy, runningFirst: runningFirst, stripFit: stripFit,
   nameWidth: nameWidth, ringPlaces: ringPlaces, spreadAngles: spreadAngles, arrowPolygon: arrowPolygon, nameBox: nameBox, layoutAgentGraph: layoutAgentGraph,
   boardGeometry: boardGeometry, widenAgentColumn: widenAgentColumn, layout: layout, edgePath: edgePath,
   stepFactor: stepFactor, fitScale: fitScale, clampView: clampView, fitView: fitView, embedStartView: embedStartView, EMBED_MIN: EMBED_MIN, zoomAt: zoomAt, panBy: panBy, agoShort: agoShort, capsuleText: capsuleText,

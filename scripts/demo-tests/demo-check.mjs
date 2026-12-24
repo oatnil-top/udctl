@@ -8,13 +8,14 @@
 //   - a request for anything outside /demo/ (8), a console error or page error
 //   - a clickable button that does nothing: no data-act, not a submit, not disabled (4.6)
 //   - text saying the data is invented or the replies prepared (criterion 9, note 4.9)
-//   - 390 wide: not starting on the sidebar's session list, back button not returning to the list,
-//     input font under 16px, expand arrow / plus hidden, long press not opening the pin menu (7.3)
+//   - 390 wide: not starting on the sidebar's conversations, back button not returning to the list,
+//     input font under 16px, a pin shown on a row that is not pinned, sideways overflow (card 20659489)
 //   - "reset" not returning to the starting screen (the sessions overview in tab 2, card 4d34dcff)
 //   - the auto tour (embed=1, card 4d34dcff note 8dc0db37 9): not moving by itself within 12 s at 1440 and 390, moving
 //     focus off <body>, going on after a real click, no "replay" after it; with reduced motion moving by itself, no
 //     "play", or the play key not giving exactly one loop
-// Usage: node scripts/demo-tests/demo-check.mjs [demo-dir]   (default: static/demo; build/demo works too)
+// Usage: node scripts/demo-tests/demo-check.mjs [demo-dir]   (default: static/demo; build/demo works too); DEMO_LANG=zh|en runs one language,
+//   so the two can run side by side
 // Outside static/, so it is never published. Screens it walks are listed in WALK below.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -80,14 +81,23 @@ async function click(page, sel, opts = {}) {
 
 // the screens of acceptance 2, in order; each step leaves the page on a screen that is then read
 const WALK = [
-  ['start', async () => {}],
+  ['start', (p) => expect(p, () => { const b = document.querySelector('.sf-ov'); return b.scrollWidth <= b.clientWidth + 1 && b.offsetHeight === 28; }, 'the overview key whole while the overview shows')],
   ['sidebar: folders', (p) => click(p, '.vtab[data-v="tree"]')],
   ['sidebar: folders expanded', (p) => openAll(p, '.tr[aria-expanded="false"]')],
   ['sidebar: pages', (p) => click(p, '.vtab[data-v="pages"]')],
   ['sidebar: pages blocks open', (p) => openAll(p, '.sb-t[aria-expanded="false"]')],
   ['sidebar: machines open', (p) => click(p, '.mach-hd')],
-  // card 4bc39a0c: the sessions view with standby open, and the overview (also with "only dev")
-  ['sidebar: sessions, standby open', async (p) => { await click(p, '.vtab[data-v="sess"]'); await click(p, '[data-act="idleOpen"]'); }],
+  // card 20659489: on another view the conversations tab carries what runs and what waits on you
+  ['sidebar: badges on the conversations tab', (p) => expect(p, () => { const t = document.querySelector('.vtab[data-v="conv"]'); return document.querySelectorAll('.vtab').length === 3 && t.querySelector('.vlive').textContent === '4' && t.querySelector('.pill').textContent === '3'; }, 'three tabs, 4 running, 3 waiting')],
+  ['sidebar: conversations', async (p) => { await click(p, '.vtab[data-v="conv"]'); await expect(p, () => !document.querySelector('.vlive') && document.querySelectorAll('.ag').length === 5 && document.querySelectorAll('.dc').length === 1 && !document.querySelector('.th-b[data-id="alfred"]'), 'five cells on the strip, one direct chat, Alfred not in the list'); }],
+  ['sidebar: sessions row open', async (p) => { await click(p, '.sf-b'); await expect(p, () => document.querySelectorAll('.sf-l .sv-row').length === 6, 'four running and two standby sessions'); }],
+  ['sidebar: a row pinned', async (p) => {
+    await click(p, '.th-pin[data-id="memo"]');
+    await expect(p, () => document.querySelector('.th-b').dataset.id === 'memo' && document.querySelectorAll('.th-b[data-id="memo"]').length === 1 && !!document.querySelector('.th-line'), 'memo first, once, with the line under it');
+    await click(p, '.th-pin[data-id="memo"]');
+    await expect(p, () => !document.querySelector('.th-line') && document.querySelector('.th-b').dataset.id !== 'memo', 'unpinned');
+  }],
+  ['sidebar: only what waits', async (p) => { await click(p, '.needbtn'); await expect(p, () => document.querySelectorAll('.side .th').length === 3, 'three rows'); await click(p, '.needbtn'); }],
   ['sessions overview', (p) => click(p, '.sv-ov')],
   ['sessions overview: only dev', async (p) => { await click(p, '.ov-agent[data-k="a:dev"]'); await expect(p, () => document.querySelectorAll('.ov-e.wire.show').length === 2, "dev's two lines to its sessions drawn"); }],
   // card 85aef998: a dispatch line's popover, then the zoom control and back to the whole board
@@ -107,20 +117,17 @@ const WALK = [
     await click(p, '.ov-pct');
     await expect(p, () => { const cv = document.querySelector('.ov-canvas').getBoundingClientRect(), b = document.querySelector('.ov-in').getBoundingClientRect(); return b.left >= cv.left && b.right <= cv.right + 0.5 && b.top >= cv.top && b.bottom <= cv.bottom + 0.5; }, 'whole board inside the canvas');
   }],
-  ['sidebar: conversations', (p) => click(p, '.vtab[data-v="conv"]')],
-  ['by member, all rows open', (p) => openAll(p, '.side .m-btn[aria-expanded="false"]', 700)],
-  ['more rows', (p) => openAll(p, '.side .more[data-act="more"]')],
-  ['by card', async (p) => { await click(p, '.vsw [data-m="card"]'); await openAll(p, '.side .m-btn[aria-expanded="false"]', 700); }],
-  ['rail by card', (p) => click(p, '[data-act="rail"]')],
-  ['rail card flyout', (p) => click(p, '.rcell[data-v^="c:"]')],
-  ['rail by member', async (p) => { await click(p, 'body', { position: { x: 1400, y: 880 } }); await click(p, '.rmode'); }],
+  // the key asks for the whole screen; granted or not, the board fills the page, and the key gives it back
+  ['sessions overview: fullscreen', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => { const r = document.querySelector('.ov-canvas').getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight; }, 'the board fills the page'); }],
+  ['sessions overview: fullscreen left', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => !document.fullscreenElement && document.querySelector('.ov-canvas').getBoundingClientRect().left > 200, 'the board is back in its place'); }],
+  ['rail', async (p) => { await click(p, '[data-act="rail"]'); await expect(p, () => document.querySelectorAll('.rscroll .rcell').length === 6 && document.querySelector('.rscroll .rcell').dataset.id === 'alfred' && document.querySelectorAll('.rend .cell').length === 2, 'six people, Alfred first, two cells at the end'); }],
   ['rail member flyout', (p) => click(p, '.rcell[data-v="m:dev"]')],
   ['side chat column', (p) => click(p, '.newchat')],
   ['side chat sent', async (p) => { await click(p, '[data-act="page"][data-p]', {}); }],
   ['rail folders flyout', async (p) => { await click(p, '[data-act="chatClose"]'); await click(p, '.rviews [data-v="tree"]'); }],
   ['rail pages flyout', (p) => click(p, '.rviews [data-v="pages"]')],
   ['rail back to sidebar', async (p) => { await click(p, 'body', { position: { x: 1400, y: 880 } }); await click(p, '.rviews [data-v="conv"]'); await click(p, '[data-act="rail"]'); await click(p, '.vtab[data-v="conv"]'); }],
-  ['side chat beside a page', async (p) => { await click(p, '.vsw [data-m="member"]'); await click(p, '.c-row[data-id="export"]'); }],
+  ['side chat beside a page', (p) => click(p, '.th-b[data-id="export"]')],
   ['conversation: export', async (p) => { await click(p, '[data-act="chatClose"]'); await click(p, '.wtab-b[data-id="3"]'); }],
   // card 85aef998: "Send to" opened (tester is unsubscribed, so only dev is offered), then dev switched off and on again
   ['send to: opened', async (p) => { await click(p, '.reply .st-sum'); await expect(p, () => [...document.querySelectorAll('.reply .sendto .rcp')].map((b) => b.dataset.p).join() === 'dev', 'only dev offered'); }],
@@ -137,8 +144,13 @@ const WALK = [
   ['participants popover', (p) => p.hover('.hd .pp').catch(() => {})],
   ['more menu', (p) => click(p, '[data-act="menu"]')],
   ['not-wired notice', (p) => click(p, '.menu [data-act="nyi"]', { wait: 200 })],
-  ['conversation with a running session', (p) => click(p, '.c-row[data-id="drag"]')],
-  ['server session (log)', async (p) => { await click(p, '.c-row[data-id="export"]'); await click(p, '.sess button:nth-child(2)'); }],
+  ['conversation with a running session', (p) => click(p, '.th-b[data-id="drag"]')],
+  ['an ended session', async (p) => { await click(p, '.th-b[data-id="export"]'); await click(p, '.sess button:nth-child(2)'); await expect(p, () => document.getElementById('term').textContent.includes('38 passed'), "tester's terminal"); }],
+  ["someone else's agent", async (p) => { await click(p, '.th-b[data-id="quote3"]'); await expect(p, () => !document.querySelector('.hbtn[data-act="stream"]'), 'no session key'); }],
+  // Alfred's one chat: from the direct row, no session, card, stop or end; three keys that say they are not in the demo
+  ["Alfred's chat", async (p) => { await click(p, '.dc[data-id="alfred"]'); await expect(p, () => document.querySelectorAll('#main .dhd [data-act="nyi"]').length === 3 && !document.querySelector('#main .hd [data-act="stop"], #main .hd [data-act="stream"], #main .hd [data-act="resolve"]') && document.querySelectorAll('.sugg .opt').length === 3 && document.querySelectorAll('#main .msg').length === 10, 'ten messages, three suggestions, three keys'); }],
+  ["Alfred's chat: not in the demo", (p) => click(p, '#main .dhd [data-act="nyi"]', { wait: 200 })],
+  ["Alfred's chat: the day while scrolling", async (p) => { await p.evaluate(() => { document.querySelector('#main .msgs').scrollTop = 0; }); await p.waitForTimeout(120); await expect(p, () => { const q = document.querySelector('.dpill'), m = document.querySelector('#main .msgs'); return m.scrollHeight <= m.clientHeight || (q.classList.contains('on') && !!q.textContent); }, 'the day pill'); }],
   ['new conversation', (p) => click(p, '[data-act="wnew"]')],
   ['new conversation: quick note', (p) => click(p, '[data-act="ntMode"][data-m="note"]')],
   ['new agent', (p) => click(p, '[data-act="addAgent"]')],
@@ -153,6 +165,12 @@ const WALK = [
   ['new conversation: nine agents folded', async (p) => {
     await click(p, '[data-act="addAgent"]'); await p.fill('#na-name', 'qa-agent'); await p.press('#na-name', 'Enter');
     await expect(p, () => document.querySelectorAll('.nt-tile[data-to]').length === 7 && /9/.test(document.querySelector('[data-act="ntMore"]').textContent) && document.querySelector('.nt-tile[aria-checked="true"]').textContent.includes('qa-agent'), '7 tiles, show all 9, qa-agent picked');
+  }],
+  // written to Alfred from a new tab, a message goes into his one chat and the unused tab is gone
+  ['new conversation: to Alfred', async (p) => {
+    await click(p, '.nt-tile[data-to="alfred"]'); await p.fill('#compose-input', 'hello'); await p.press('#compose-input', 'Enter'); await p.waitForTimeout(150);
+    await expect(p, () => !!document.querySelector('#main .dchat') && [...document.querySelectorAll('#main .msg.mine')].at(-1).textContent.includes('hello') && ![...document.querySelectorAll('.wtab .t')].some((t) => /新对话|New conversation/.test(t.textContent)), "in Alfred's chat, no new-conversation tab left");
+    await click(p, '[data-act="wnew"]');
   }],
   ['new conversation: all nine', async (p) => { await click(p, '[data-act="ntMore"]'); await expect(p, () => document.querySelectorAll('.nt-tile[data-to]').length === 9, 'nine tiles'); }],
 ];
@@ -189,9 +207,9 @@ async function walk(browser, lang, { clockAt } = {}) {
     for (const d of await deadButtons(page)) if (!seenDead.has(d)) { seenDead.add(d); fail(`${lang} ${name}`, `button with no action: ${d}`); }
   }
   if (page.isClosed()) { await ctx.close(); return; }
-  // reset returns to the starting screen: the sessions overview, in tab 2, the sidebar on sessions
+  // reset returns to the starting screen: the sessions overview, in tab 2, the sidebar on conversations, its sessions row folded
   await click(page, '[data-act="reset"]');
-  const atStart = await page.evaluate(() => !!document.querySelector('#main .ov-in') && !!document.querySelector('.wtab-b[data-id="2"][aria-selected="true"]') && !!document.querySelector('.vtab[data-v="sess"][aria-selected="true"]'));
+  const atStart = await page.evaluate(() => !!document.querySelector('#main .ov-in') && !!document.querySelector('.wtab-b[data-id="2"][aria-selected="true"]') && !!document.querySelector('.vtab[data-v="conv"][aria-selected="true"]') && !document.querySelector('.sf-l'));
   if (!atStart) fail(lang, 'reset did not return to the starting screen');
   await ctx.close();
 }
@@ -202,20 +220,18 @@ async function narrow(browser, lang) {
   page.on('pageerror', (e) => fail(`${lang} 390`, `page error: ${e.message}`));
   await page.goto(`${base}?lang=${lang}&theme=dark&embed=1`);
   await page.waitForSelector('#app > *', { state: 'attached' });
-  // starts on the sidebar's session list (card 4d34dcff note 8dc0db37 2: below 760 the product has no overview)
+  // starts on the sidebar's conversations (card 20659489; below 760 the product has no overview)
   const s0 = await page.evaluate(() => ({
-    list: getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none' && !!document.querySelector('.vtab[data-v="sess"][aria-selected="true"]') && !!document.querySelector('.sv-row'),
+    list: getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none' && !!document.querySelector('.vtab[data-v="conv"][aria-selected="true"]') && !!document.querySelector('.th'),
     tabs: !!document.querySelector('.wtab'),
     focused: document.activeElement && document.activeElement.tagName,
   }));
-  if (!s0.list) fail(`${lang} 390`, 'does not start on the session list');
+  if (!s0.list) fail(`${lang} 390`, 'does not start on the conversation list');
   if (s0.tabs) fail(`${lang} 390`, 'window tabs shown below 760');
   if (s0.focused === 'INPUT' || s0.focused === 'TEXTAREA') fail(`${lang} 390`, 'embed=1 focused an input on load');
-  // into a conversation the way a visitor gets there: the chats view, a row (side chat column), its expand key.
+  // into Alfred's chat the way a visitor gets there: his row, which takes the whole width.
   // The first tap is a real one, so the auto tour (embed=1) stops here and cannot move the page under this check.
-  await page.tap('.vtab[data-v="conv"]');
-  await page.tap('.c-row[data-id="a-today"]');
-  await page.tap('[data-act="chatExpand"]');
+  await page.tap('.dc[data-id="alfred"]');
   await page.waitForTimeout(150);
   const s = await page.evaluate(() => ({
     reply: !!document.getElementById('reply-input') && getComputedStyle(document.querySelector('.main')).display !== 'none',
@@ -229,23 +245,16 @@ async function narrow(browser, lang) {
   await page.waitForTimeout(150);
   const list = await page.evaluate(() => getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none');
   if (!list) fail(`${lang} 390`, 'back did not return to the list');
+  // no hover on a touch screen: only a pinned row shows its pin; nothing sticks out sideways, sessions row open or not
+  await page.tap('.sf-b');
   const vis = await page.evaluate(() => ({
-    add: getComputedStyle(document.querySelector('.m-row .add')).opacity,
-    chev: getComputedStyle(document.querySelector('.m-btn .chev')).opacity,
-    hints: [...document.querySelectorAll('.hint')].map((h) => h.textContent),
+    pins: [...document.querySelectorAll('.side .th-pin')].filter((b) => getComputedStyle(b).display !== 'none' && b.getAttribute('aria-pressed') !== 'true').length,
+    sessions: document.querySelectorAll('.sf-l .sv-row').length,
+    wide: document.documentElement.scrollWidth - innerWidth,
   }));
-  if (vis.add !== '1' || vis.chev !== '1') fail(`${lang} 390`, `plus opacity ${vis.add}, arrow opacity ${vis.chev}; both must show`);
-  // long press: a touch pointer held 600ms on a member row
-  const row = page.locator('.side [data-gid] .m-row').nth(1);
-  const box = await row.boundingBox();
-  const at = { x: box.x + 60, y: box.y + box.height / 2 };
-  await page.evaluate(({ x, y }) => {
-    const t = document.elementFromPoint(x, y);
-    t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: x, clientY: y }));
-  }, at);
-  await page.waitForTimeout(650);
-  await page.evaluate(({ x, y }) => { document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', clientX: x, clientY: y })); }, at);
-  if (!(await page.locator('.rowmenu [data-act="rowPin"]').count())) fail(`${lang} 390`, 'long press did not open the pin menu');
+  if (vis.pins) fail(`${lang} 390`, `${vis.pins} unpinned rows show a pin`);
+  if (vis.sessions !== 6) fail(`${lang} 390`, `the sessions row lists ${vis.sessions}, not 6`);
+  if (vis.wide > 0) fail(`${lang} 390`, `${vis.wide} px wider than the screen`);
   await ctx.close();
 }
 
@@ -253,7 +262,7 @@ async function narrow(browser, lang) {
 const screen = (page) => page.evaluate(() => {
   const vis = (q) => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; };
   return [(document.querySelector('.wtab.on .t') || {}).textContent, vis('.main') && vis('.side') ? 'both' : vis('.main') ? 'main' : 'side',
-    (document.querySelector('.vtab-w.on .vl') || {}).textContent, !!document.querySelector('.ov-in'), !!document.querySelector('.pane'),
+    (document.querySelector('.vtab-w.on .vl') || {}).textContent, !!document.querySelector('.ov-in'), !!document.querySelector('.pane'), !!document.querySelector('.sf-l'),
     !!document.querySelector('.chatcol'), (document.querySelector('#main .hd .t, #main h1') || {}).textContent].join('|');
 });
 const tourKey = (page) => page.evaluate(() => { const b = document.querySelector('[data-act="tourPlay"]'); return b ? b.textContent : null; });
@@ -308,7 +317,7 @@ async function tourReduced(browser, lang) {
 
 const browser = await chromium.launch();
 try {
-  for (const lang of ['en', 'zh']) {
+  for (const lang of process.env.DEMO_LANG ? [process.env.DEMO_LANG] : ['en', 'zh']) {
     await walk(browser, lang);
     // a date far from December: nothing may still read as December
     await walk(browser, lang, { clockAt: new Date(2027, 2, 15, 11, 0) });
@@ -328,4 +337,4 @@ if (failures.length) {
   process.exit(1);
 }
 if (process.env.DEMO_CHECK_VERBOSE) console.log('missed clicks:', missed.join(' | '));
-console.log(`demo-check: ok (${missed.length} click(s) found nothing; ${dir}; en+zh, ${WALK.length} screens each, now and 2027-03-15, 390 wide${process.env.DEMO_CHECK_NO_TOUR ? '' : ', auto tour 1440/390/reduced'})`);
+console.log(`demo-check: ok (${missed.length} click(s) found nothing; ${dir}; ${process.env.DEMO_LANG || 'en+zh'}, ${WALK.length} screens each, now and 2027-03-15, 390 wide${process.env.DEMO_CHECK_NO_TOUR ? '' : ', auto tour 1440/390/reduced'})`);

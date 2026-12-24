@@ -43,6 +43,44 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.210.0 (2026-12-24)
+
+**An agent can now keep a single conversation that everyone talks to, agents answer from your own machine instead of the server, and the calendar gets a 3-day view and drag across weeks and months.** Twelve database migrations run on the first start after the upgrade; they add columns and rebuild two indexes, and delete no data. Back up the database first.
+
+### New Features
+
+- **One conversation per agent ("keep a single session"):** turn it on for any agent and every message to it, from anyone, goes into the same conversation. Messages wait in a queue while it is busy and can be moved to the front; messages sent while its machine is offline are kept and handed over when it comes back. You can summarize and restart the conversation, and a restarted one starts with the summary and the last 20 messages. The web app has a conversation page for it: a row in the sidebar, search of earlier conversations, what it is carrying, and its status. In the CLI, `ud get comments --agent <name>` shows the history.
+- **Calendar rework (web and desktop):** a 3-day view; drag a block to the left or right edge to turn the page and drop it in another day or week, and in the month view drag items to another day or, at the top or bottom edge, to another month. Esc puts it back where the drag started. The grid opens on the hours you actually use, a status filter in the sidebar replaces "Show done", and items outside the visible hours get a marker at the edge.
+- **Resource details:** the details panel shows when a file was created and last updated, and the updated time refreshes as soon as you save.
+
+### Improvements
+
+- **Agents answer from your machine:** Alfred and every other agent are now answered by the machine you have connected (the `ud` daemon), not by the server. Without a connected machine you get a prompt to connect one, and messages from the app wait in the conversation until a machine is online. Server-side options and texts are hidden, and new agents default to your machine.
+- **Account lists show the server:** every row of the account menu, the Saved Accounts settings and the sign-in page shows which server the account is on, and the current account has a check mark.
+- **Boards fill the page:** the board, Backlog, Gantt and Reports views use the whole content area.
+- **Session window:** the divider can be dragged all the way left to show only the terminal; the choice is remembered, and a double click restores the default.
+- **Built-in skills** no longer require a card id in commit messages; they follow the repository's own convention.
+
+### Bug Fixes
+
+- **Checklists:** a code block indented under a checklist item now shows in the reading view and is no longer deleted when you tick the item.
+- **Resource details:** renaming a file no longer empties its linked references, and adding two tags in a row no longer loses the first.
+- **AI error logs** no longer include query strings or user names from the model endpoint's address, where keys can sit.
+- **Quick Note** with only an Antigravity CLI badge now starts its session.
+- **Desktop:** the window switcher shows which agent each row belongs to, the second Ctrl+Q selects the first row, and long names are shortened in the middle so the file extension stays visible.
+- **Attachments:** dragging an attachment from the right panel into the text works, an opened attachment no longer spins forever, and ticking a task box no longer saves image links that expire.
+- **Links** inside bold text and in the Ask Alfred window can be clicked.
+- **Messages to an agent** sent while its machine was switching connections are no longer lost.
+
+### Upgrade Notes
+
+- **Back up the database before upgrading.** Migrations `00166` to `00178` (there is no `00170`; `00167` is a one-time fill of existing chat threads) add columns and one index, and rebuild two existing indexes on sessions. No column or row is deleted.
+- **Server-side agents are off by default.** The server no longer calls a model to answer agents itself; answers come from a connected machine. If your self-hosted setup relied on the server answering, set `UD_SERVER_RUNTIME_ENABLED=true` and restart; nothing is deleted while it is off. A scheduled message saved with runtime `server` reports that it is off each time it runs: switch it to your machine in its settings.
+- Upgrade the server first, then the desktop app and the CLI.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.210.0`.
+
+---
+
 ## v0.209.0 (2026-12-19)
 
 **Attachments on a card now open right away, the desktop window switcher shows every row in full, and a busy server does less work.** One database migration runs on the first start after the upgrade: it reads the whole description history once, so the bigger your database, the longer that first start takes. Back up the database first.

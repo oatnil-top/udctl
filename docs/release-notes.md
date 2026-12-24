@@ -43,6 +43,24 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.210.1 (2026-12-24)
+
+**Fixes a desktop crash that could freeze the whole app, and carries everything in v0.210.0.** If you are coming from v0.209.0 or earlier, read the v0.210.0 section as well: its new features, its changes and its database migrations all apply to this upgrade. udctl's own hosted servers go from v0.209.0 straight to v0.210.1.
+
+### Bug Fixes
+
+- **Desktop:** resizing a session with long lines on screen, first narrower and then wider, could bring up an "Uncaught Exception" box, and the whole app stopped responding until the box was closed. This no longer happens. If a session's screen reader does fail, only that session's screen state is rebuilt; the app and the other sessions keep working.
+
+### Upgrade Notes
+
+- **From v0.210.0:** nothing to do besides installing the new version. There is no new migration and no new setting.
+- **From v0.209.0 or earlier: back up the database before upgrading.** Migrations `00166` to `00178` (there is no `00170`) run on the first start. They add columns and one index, and rebuild two existing indexes on sessions. No column or row is deleted.
+- **From v0.209.0 or earlier: server-side agents are off by default.** Answers come from a connected machine. If your self-hosted setup relied on the server answering, set `UD_SERVER_RUNTIME_ENABLED=true` and restart; nothing is deleted while it is off.
+- Upgrade the server first, then the desktop app and the CLI.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.210.1`.
+
+---
+
 ## v0.210.0 (2026-12-24)
 
 **An agent can now keep a single conversation that everyone talks to, agents answer from your own machine instead of the server, and the calendar gets a 3-day view and drag across weeks and months.** Twelve database migrations run on the first start after the upgrade; they add columns and rebuild two indexes, and delete no data. Back up the database first.

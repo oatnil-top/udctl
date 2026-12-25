@@ -289,6 +289,14 @@ const config: Config = {
               label: 'GitHub Discussions',
               href: 'https://github.com/oatnil-top/udctl/discussions',
             },
+            {
+              label: 'X',
+              href: 'https://x.com/UdOatnil',
+            },
+            {
+              label: 'YouTube',
+              href: 'https://www.youtube.com/@lintaoamons5712',
+            },
           ],
         },
         {

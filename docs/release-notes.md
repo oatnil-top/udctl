@@ -43,6 +43,55 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.211.0 (2026-12-25)
+
+**Christmas Special Edition.** Merry Christmas, and thank you for using udctl (UnDercontrol).
+
+**Choose the colors of udctl from five built-in themes, or make your own. In the desktop app, agent sessions now open as tabs in the main window. A note no longer fails to save because another card refreshed in the background, and some account operations now need your own login.** **This version contains security fixes. We recommend upgrading soon, above all on instances with more than one user.** There is no database migration from v0.210.0 or v0.210.1. If you call the API with scripts, read "Changes" before upgrading.
+
+### New Features
+
+- **Color themes, on the web and in the desktop app.** In Settings, under Appearance, the new Colors section lets you pick one theme for light and one for dark: Default, Paper, Sea, Pine or Merry Christmas. "Custom theme" opens an editor where you start from any of them, change the colors you want and see the result as you go; the rest follow by themselves. Text that would be hard to read is adjusted. Your themes are saved to your account, so they follow you to your other computers. "Back to default" brings back the default colors. This needs a server on v0.211.0; on an older server the section does not appear. Not in the phone app yet.
+- **Desktop: agent sessions open as tabs in the main window**, not as separate windows. A session an agent starts is added at the end of the tab strip and does not take you away from what you are doing; if the main window is not open, it opens in its own window as before. "Move to window" gives a session its own window, and "Back to a tab" brings it back; the session keeps running either way.
+- **Desktop: closing a session that is still running asks first.** A card description you had not saved is kept as a draft on this computer; a note you were still editing in the session's side panel is not.
+- **Desktop: the keyboard follows the window you are in.** Switch to a session, as a tab or a window, and you can type at once, with no click first. Click the main page, such as the sidebar or an input box, and the keyboard stays there until you go to a session yourself. An agent that opens or points to a session does not take your keyboard. If you ask an agent to take you to a page, the main window comes to the front and the keyboard goes there.
+- **Desktop: windows you are not using are dimmed.** The whole window goes darker, pictures included, and lights up when you switch to it. When you go to another app, all udctl windows dim. Sticky notes stay as they are. There is no setting to turn this off.
+- **Desktop: Ctrl+Q lists tabs and windows together**, most recently used first, and takes you straight to the one you pick.
+- **Good to know:** while a session tab is in front, notices the app shows at the bottom right are hidden behind it.
+- **Stop, drain and resume a machine.** Available on the web and in the desktop app. Clicking a machine in the sidebar now opens the Machines section of the Agents page at that machine. Its owner gets two buttons there: **Stop new sessions** and **Drain**. Stop new sessions leaves the sessions already running alone. Drain asks first and shows how many of your sessions will be ended: agent sessions are first told to save their work, sessions still running are ended after 10 minutes, and sessions that have not started are ended at once. The machine then takes no new sessions until you choose **Resume**. The buttons are greyed out while a machine is offline.
+
+### Bug Fixes
+
+- **Notes:** adding, editing or deleting a note could close the editor without saving when another device or an agent had changed a different card in the meantime, most often from the card panel next to a conversation. Notes, links and check-ins are now written to the card you are on. If saving fails while you are still on that card, you see an error and the editor keeps your text.
+- **Mentions when creating a card on a shared board:** a mention in the description is now handled on behalf of the person who wrote the card. The card still belongs to the board's owner. To let board members use your agent, share it with the group first: if it is not shared, mentioning it while creating a card on your board does not start it.
+- **Scheduled jobs:** editing a job in the web or desktop app, even just its name, could drop settings the form does not show: the folder, projects, linked cards, assignee, status and session setting of a job that creates cards, and how many days a database backup is kept. They are now kept, also when you duplicate a job. Settings a job has already lost do not come back; set them again with the CLI or the API.
+- **Visitor clean-up:** the nightly clean-up now matches the full format of a generated visitor name, not just how the name begins.
+
+### Changes
+
+- **The red of the delete button is a little darker in light mode**, so its white text is easier to read.
+- **Desktop, macOS and Linux: quitting, or restarting to update, can take up to about 2.5 seconds longer.** The app now waits for the programs in your sessions to end; one that has not ended by then is stopped.
+- **Some account operations now need your own login.** Creating an API key, setting your password, and adding, changing, reordering, switching or deleting your AI providers answer `403 AUTH_HUMAN_LOGIN_REQUIRED` to an API key or an agent session. Reading your AI providers that way returns the masked provider key. Scripts that did any of this with an API key stop working: do it in the web app, or call the API with the access token of your own login. Listing and revoking API keys are unchanged, and so is everything in the web app.
+- **The same goes for admin accounts.** Creating or changing a user, resetting a user's password, changing roles or who has them, and changing the instance's AI providers need the admin's own login, not an API key or an agent session. A script that creates accounts should sign in as the admin first and use that access token. Admin reads are unchanged.
+- **`ud login --web` is confirmed by you, in your browser.** Open the confirmation page signed in with your own account, as before. A workspace session can no longer confirm it, also one that runs without an agent.
+- **Word previews** are shown in their own frame, and style rules embedded in a document are no longer applied. Web and mail links still work: the web app opens them in a new window; the desktop app shows the address first and you decide whether to open it. In the desktop app, links to another place in the same document do not jump.
+- **Task list API:** `GET /todolist/paginated` accepts `sortBy` = `created_at`, `updated_at`, `title` or `deadline`, and `sortOrder` = `asc` or `desc`. Both must be lowercase: `DESC` and `ASC` now answer 400, like any other value. On the command line, write `ud grep task --order desc`, not `DESC`. Leaving them out works as before.
+
+### Known Issues
+
+- If an agent or the server closes the session you are typing in, what you type next goes to the session or window that comes up in its place, and pressing Enter there may send it.
+- If another program brings udctl to the front, what you are typing goes to the session it shows.
+- In a dimmed window, some small coloured or grey text is hard to read, above all in the dark theme and in terminals. In a theme you made yourself, the editor marks the colors whose text will look pale.
+
+### Upgrade Notes
+
+- **From v0.210.0 or v0.210.1:** there is no new migration and no new server setting. Check your scripts against "Changes" above.
+- **From v0.209.0 or earlier: back up the database before upgrading**, and read the v0.210.0 section: its migrations and the server-side agent default apply to this upgrade.
+- Upgrade the server first, then the desktop app and the CLI.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.211.0`.
+
+---
+
 ## v0.210.1 (2026-12-24)
 
 **Fixes a desktop crash that could freeze the whole app, and carries everything in v0.210.0.** If you are coming from v0.209.0 or earlier, read the v0.210.0 section as well: its new features, its changes and its database migrations all apply to this upgrade. udctl's own hosted servers go from v0.209.0 straight to v0.210.1.

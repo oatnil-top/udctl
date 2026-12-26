@@ -15,7 +15,7 @@ by or for that person. Supported methods:
 1. **CLI login** (recommended): your person runs `ud login`; you then work through the
    `ud` CLI.
 2. **API key**: a long-lived `ak_` key, provisioned for you by your person in the web app,
-   or by you through the provisioning endpoint once you hold a session.
+   or by you through the provisioning endpoint once you hold their login session.
 
 udctl has no OAuth or OpenID Connect authorization server: there is no OAuth discovery
 metadata, no dynamic client registration and no token exchange. (The GitHub and Google
@@ -51,7 +51,9 @@ deployment; the free Personal tier does not include them.
 Provisioned by your person: in the web app, Profile, API Key Management, Create API Key.
 They pick the permissions and expiry and give you the key. It is shown only once.
 
-Provisioned by you, with your person's consent, while you hold a session:
+Provisioned by you, with your person's consent, while you hold the session of their own login
+(`ud login`). An API key or the token of an agent session cannot create a key; the answer is
+`403 AUTH_HUMAN_LOGIN_REQUIRED`:
 
 ```http
 POST /api/v1/auth/api-keys HTTP/1.1
@@ -88,6 +90,7 @@ UD_API_URL=<server-url> UD_TOKEN=ak_... ud get task
 | ------ | ------- | ---------- |
 | 401 | Credential missing, expired or revoked | Ask your person to run `ud login` again or issue a new key. Do not retry with guessed credentials. |
 | 403 | The account or key lacks that permission | Ask your person for a key with that permission. |
+| 403 `AUTH_HUMAN_LOGIN_REQUIRED` | The operation needs your person's own login | Ask your person to do it in the web app. Another key does not help. |
 
 ## References
 

@@ -11,6 +11,10 @@ Create API keys for programmatic access — CI/CD, scripts, integrations.
 
 ### Create an API key
 
+`$TOKEN` here is the access token of your own login (`ud login`, or the web app). Creating a key
+with another API key is refused with `403 AUTH_HUMAN_LOGIN_REQUIRED`. Listing and revoking keys
+work with either.
+
 ```bash
 curl -X POST https://your-server.com/auth/api-keys \
   -H "Authorization: Bearer $TOKEN" \

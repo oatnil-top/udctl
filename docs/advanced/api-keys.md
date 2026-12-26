@@ -86,7 +86,20 @@ Use the key as a Bearer token in the Authorization header:
 Authorization: Bearer ak_your_key_here
 ```
 
-The key works with any API endpoint that your key's permissions allow.
+The key works with any API endpoint that your key's permissions allow, except the ones below.
+
+### What needs your own login
+
+These need you to be signed in yourself. An API key or an agent session gets
+`403 AUTH_HUMAN_LOGIN_REQUIRED`, whatever its permissions:
+
+- creating an API key
+- setting or changing your password
+- adding, changing, reordering, switching on or off, or deleting your AI providers
+- as an admin: creating or changing a user, resetting a user's password, changing roles or
+  who has them, and changing the instance's AI providers
+
+Reading your AI providers with an API key works and returns the masked provider key only.
 
 ## Managing Your Keys
 
@@ -127,7 +140,7 @@ The CLI uses API keys for authentication, allowing you to manage tasks, expenses
 API keys use the same permission system as regular authentication. The permissions you select at creation determine exactly what the key can access.
 
 ### With All API Endpoints
-API keys work with any endpoint that the key's permissions cover - tasks, expenses, budgets, accounts, files, and AI features.
+API keys work with any endpoint that the key's permissions cover - tasks, expenses, budgets, accounts, files, and AI features - except [what needs your own login](#what-needs-your-own-login).
 
 ## Getting Started
 

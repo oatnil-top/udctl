@@ -32,14 +32,14 @@ A workspace session is **not** a local "click a terminal icon and a window opens
 
 ```
 start a session from a task
-  → backend POST /workspace/init   (the backend resolves cwd/tmux — it is the single
+  → backend POST /workspace/init   (the backend resolves the cwd — it is the single
                                      source of truth, SST)
   → an SSE workspace_init event is pushed to the target daemon
   → the daemon (desktop app main process) calls createWorkspaceWindow + spawns the PTY
 ```
 
 - **Register the device as a daemon**: after registering on the Workspaces page, the desktop app connects to the backend over SSE and waits for instructions.
-- **Backend resolves cwd / tmux (SST)**: cwd, tmux session name, and the launch command are resolved by the backend and delivered with the `workspace_init` event — the daemon does **not** read board metadata locally.
+- **Backend resolves cwd and launch command (SST)**: both are resolved by the backend and delivered with the `workspace_init` event — the daemon does **not** read board metadata locally.
 
 ### Which machine a session lands on
 
@@ -91,28 +91,6 @@ Sessions start in the directory of a linked **Project**: the task's own project 
 
 If nothing resolves, the session falls back to `~/.undercontrol/workspace` (a dedicated sandbox).
 
-### Tmux Session
-
-Optional, per task. Set the task's `metadata.tmuxSession`:
-
-```bash
-ud patch task <task-id> --set tmuxSession=<name>
-```
-
-When set, the launch command is wrapped in a named tmux session. The actual session name is `<name>-<task-slug>` (a task slug is appended so different tasks don't share a session):
-
-```bash
-tmux new-session -As <name>-<task-slug> '<agent launch command>'
-```
-
-**Behavior**:
-- If the session already exists: attaches to it
-- If the session doesn't exist: creates it and runs the agent
-- Closing the workspace window does NOT kill the tmux session — it continues in the background
-- Reopening the workspace reattaches to the running session
-
-This is useful for long-running implementations where you want the agent session to persist even if you close the window.
-
 ## CWD Resolution
 
 The cwd is resolved by the **backend** (single source of truth) and delivered with the `workspace_init` event. The daemon only expands `~` and applies the fallback when it's empty:
@@ -130,7 +108,7 @@ fallback: ~/.undercontrol/workspace   (a dedicated sandbox that limits the agent
 | Component | Location | Role |
 |-----------|----------|------|
 | Workspaces page / session controls | Vite app | Register daemons; start a session on a task (`POST /workspace/init`) |
-| Backend workspace handler | Go backend | Resolves cwd/tmux/command (SST); pushes `workspace_init` over SSE |
+| Backend workspace handler | Go backend | Resolves cwd/command (SST); pushes `workspace_init` over SSE |
 | `daemon-connector.js` | Electron main | Receives `workspace_init` over SSE; calls `createWorkspaceWindow` |
 | `workspace-manager.js` | Electron main | Spawns the BrowserWindow + PTY per session |
 | `preload/index.js` | Electron preload | Exposes `workspaceApi` (PTY I/O, window control) via contextBridge |
@@ -141,7 +119,7 @@ fallback: ~/.undercontrol/workspace   (a dedicated sandbox that limits the agent
 ```
 Start session (Vite app)
   → POST /workspace/init { task_id, daemon_id }
-  → backend resolves cwd / tmux / launch command (SST)
+  → backend resolves cwd / launch command (SST)
   → SSE 'workspace_init' → target daemon (Electron main)
   → daemon-connector → workspace-manager.createWorkspaceWindow
   → BrowserWindow + PTY spawned; agent launched with the delivered command
@@ -195,12 +173,6 @@ After the agent exits, the shell remains alive so you can run additional command
 **Problem**: Error like "NODE_MODULE_VERSION mismatch" in the console.
 
 **Solution**: Run `npx electron-rebuild` in the `ud-electron-vite` directory to rebuild native modules for the current Electron version. This is needed after Electron or Node.js version changes.
-
-### Tmux session not persisting
-
-**Problem**: Closing the workspace window kills the agent session.
-
-**Solution**: Set the task's `metadata.tmuxSession` (`ud patch task <task-id> --set tmuxSession=<name>`) before starting the session. Without it, closing the window kills the PTY's whole process group, agent included. With tmux, only the tmux client goes away — the tmux session continues in the background.
 
 ### Window opens but terminal is blank
 

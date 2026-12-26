@@ -61,7 +61,7 @@ Agent 没有指定 CLI 时，会话按 claude、codex、gemini、opencode、copi
 
 ## 会话配置
 
-会话在哪个目录运行、是否包进 tmux，配置在**任务**和它关联的 **Project** 上，不在看板上。后端在解析会话参数时读取这些配置。
+会话在哪个目录运行，配置在**任务**和它关联的 **Project** 上，不在看板上。后端在解析会话参数时读取这些配置。
 
 ### 工作目录
 
@@ -70,28 +70,6 @@ Agent 没有指定 CLI 时，会话按 claude、codex、gemini、opencode、copi
 **示例**：把看板关联到目录为 `/Users/me/projects/my-app` 的 Project，该看板上任务的会话都会在这个目录下运行，Agent 可以访问你的项目文件。
 
 如果都没有解析出目录，会话回退到 `~/.undercontrol/workspace`（一个专用沙箱）。
-
-### Tmux 会话
-
-可选，按任务配置。设置任务的 `metadata.tmuxSession`：
-
-```bash
-ud patch task <task-id> --set tmuxSession=<会话名>
-```
-
-设置后，启动命令会被包装在指定名称的 tmux 会话中。实际会话名是 `<会话名>-<task-slug>`（追加任务 slug，避免不同任务共用一个会话）：
-
-```bash
-tmux new-session -As <会话名>-<task-slug> '<agent 启动命令>'
-```
-
-**行为说明**：
-- 如果会话已存在：自动附加到该会话
-- 如果会话不存在：创建新会话并运行 Claude Code
-- 关闭工作区窗口不会终止 tmux 会话，它会在后台继续运行
-- 重新打开工作区会重新附加到运行中的会话
-
-适用于长时间运行的实现工作，即使关闭窗口也希望 Claude Code 会话保持运行。
 
 ## 配置解析链
 
@@ -103,8 +81,6 @@ cwd 由**后端**统一解析（单一事实来源），随 `workspace_init` 事
 回退：~/.undercontrol/workspace（专用沙箱，限制 Agent 的访问范围）
 ```
 
-tmux 会话名只读任务的 `metadata.tmuxSession`，未设置则不使用 tmux。
-
 ## 架构
 
 ### 组件
@@ -112,7 +88,7 @@ tmux 会话名只读任务的 `metadata.tmuxSession`，未设置则不使用 tmu
 | 组件 | 位置 | 职责 |
 |------|------|------|
 | Workspaces 页面 / 会话控件 | Vite 应用 | 注册 daemon；在任务上启动会话（`POST /workspace/init`） |
-| 后端工作区处理器 | Go 后端 | 解析 cwd / tmux / 启动命令（单一事实来源）；通过 SSE 推送 `workspace_init` |
+| 后端工作区处理器 | Go 后端 | 解析 cwd / 启动命令（单一事实来源）；通过 SSE 推送 `workspace_init` |
 | `daemon-connector.js` | Electron 主进程 | 通过 SSE 接收 `workspace_init`；调用 `createWorkspaceWindow` |
 | `workspace-manager.js` | Electron 主进程 | 为每个会话创建 BrowserWindow + PTY |
 | `preload/index.js` | Electron 预加载脚本 | 通过 contextBridge 暴露 `workspaceApi`（PTY 读写、窗口控制） |
@@ -123,7 +99,7 @@ tmux 会话名只读任务的 `metadata.tmuxSession`，未设置则不使用 tmu
 ```
 启动会话（Vite 应用）
   → POST /workspace/init { task_id, daemon_id }
-  → 后端解析 cwd / tmux / 启动命令（单一事实来源）
+  → 后端解析 cwd / 启动命令（单一事实来源）
   → SSE 'workspace_init' → 目标 daemon（Electron 主进程）
   → daemon-connector → workspace-manager.createWorkspaceWindow
   → 创建 BrowserWindow + 启动 PTY；用下发的命令启动 Agent
@@ -177,12 +153,6 @@ Agent 退出后，shell 保持活跃，可以继续运行其他命令。
 **问题**：控制台出现 "NODE_MODULE_VERSION mismatch" 之类的错误。
 
 **解决方案**：在 `ud-electron-vite` 目录下运行 `npx electron-rebuild` 重新编译原生模块。Electron 或 Node.js 版本变更后需要执行此操作。
-
-### Tmux 会话未持久化
-
-**问题**：关闭工作区窗口后 Claude Code 会话被终止。
-
-**解决方案**：启动会话前设置任务的 `metadata.tmuxSession`（`ud patch task <task-id> --set tmuxSession=<会话名>`）。未设置时，关闭窗口会终止 PTY 的整个进程组，Agent 一并退出。设置了 tmux 后，关闭窗口只是断开 tmux 客户端，tmux 会话在后台继续运行。
 
 ### 窗口打开但终端空白
 

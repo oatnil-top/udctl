@@ -101,6 +101,9 @@ These need you to be signed in yourself. An API key or an agent session gets
 
 Reading your AI providers with an API key works and returns the masked provider key only.
 
+Listing or revoking API keys with an API key also gets `403 AUTH_HUMAN_LOGIN_REQUIRED`, and a key
+cannot revoke itself. Sign in yourself to do it.
+
 ## Managing Your Keys
 
 ### Viewing Keys
@@ -116,6 +119,8 @@ To revoke a key:
 1. Find the key in your API Key Management section
 2. Click **Delete**
 3. Confirm the deletion
+
+If a key leaks, sign in yourself and revoke it here.
 
 The key stops working immediately. This cannot be undone - you'll need to create a new key if you need access again.
 

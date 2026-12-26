@@ -66,7 +66,8 @@ Content-Type: application/json
 
 The response carries the key once; store it, do not log it. A key can never hold more
 permissions than the account that created it. `GET /api/v1/auth/api-keys` lists keys and
-`DELETE /api/v1/auth/api-keys/{keyId}` revokes one immediately.
+`DELETE /api/v1/auth/api-keys/{keyId}` revokes one immediately; both need the session of your
+person's own login, and an API key gets `403 AUTH_HUMAN_LOGIN_REQUIRED`.
 
 ## Using the credential
 

@@ -43,6 +43,57 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.212.0 (2026-12-27)
+
+**Your conversations are now sorted by agent: pick an agent in the sidebar and the conversation opens in the main page, on the phone too. Editors ask before you close them with unsaved changes. In the desktop app, one stuck session no longer holds up the others.** This version adds two small database migrations. If a script lists or revokes API keys, or you use Codex, read "Changes" and "Upgrade Notes" before upgrading.
+
+### New Features
+
+- **The sidebar lists your agents.** Each agent has one row, with the last thing said and what is waiting on you or running. Alfred is always first, then the agents you pinned. Click one to open its conversation in the main page. In a phone browser or a narrow window, this list is the first page.
+- **The title of a conversation is how you switch.** Click it to see all your conversations with that agent, search them by title or card, or start a new one. Conversations with people only have a row of their own, "Without an agent".
+- **Ask Alfred opens Alfred's conversation in the main page.** Press Ctrl+J, or select some text and choose "Ask Alfred". The card you were reading moves to the right, and the text you selected goes along as a quote. This replaces the chat in the sidebar and the small floating chat window.
+- **Editors ask before closing with unsaved changes**: text, tables, mind maps, diagrams and slides, when you click X, close the browser tab, or close the window in the desktop app. If nothing changed, they just close.
+- **Choose your own global shortcut for Ask Alfred (desktop).** No shortcut is set by default. The first-run guide asks whether you want one, and you can set, change or clear it later in Settings, Keyboard Shortcuts. Option+Space and symbol keys such as the period can now be recorded. If another app uses the shortcut, udctl tells you and does not pick a different one.
+- **Sessions know their own id.** Programs in a session can read it from the `UD_SESSION_ID` environment variable, for example to note which session made a commit. It is for your records only and grants no access.
+
+### Bug Fixes
+
+- **Saving while you are still typing** in a table, mind map or slide now saves those words too. If saving a text file fails, you see an error and the window stays open.
+- **"Alfred is answering"** no longer stays on when nobody is answering.
+- **Desktop: an internal error no longer stops the whole app with a dialog.** Your sessions keep running, a bar at the top of the main window tells you, and the details are in a log on your computer. Nothing is sent anywhere.
+- **A session that does not read its input no longer holds up the others on a machine that runs the `ud` command-line daemon.** Starting, stopping and messaging other sessions carries on.
+- **"Resend Init"** no longer presses Enter on a permission question, and is not sent while the agent is waiting for you to answer a question in the terminal. You see why.
+- **`ud push`** now deletes a synced item on the server only when it is nowhere in your sync folder. Files that push skips (`.udignore`, dot names, conflict copies), that you moved, or that sit in an unreadable or linked folder are kept; moving a file to a trash folder still deletes it. Upgrade the CLI to get the fix and the corrected guide; if you saved the guide locally, export it again with `ud describe skill ud-pull-push -o skill > <your SKILL.md>`.
+- **Shared machines:** sessions that other members run on a machine you share now show their real state. A member who loses access to the machine can only stop their session there. Draining a shared machine ends other members' sessions too, and the question says so.
+- **Mentioning an agent** while many other changes are being processed: the mention now waits in a queue of its own, so other changes no longer push it out.
+
+### Changes
+
+- **Listing and revoking API keys now need your own login**, as creating one already does. An API key can no longer list or revoke keys, itself included, and answers `403 AUTH_HUMAN_LOGIN_REQUIRED`. If a key leaks, sign in and revoke it under Profile, API Key Management. Scripts that list or revoke keys with an API key stop working. Revoking a key does not end sessions already started with it; end those sessions too.
+- **Threads in which only agents spoke now close after one quiet day**, even if a session is still open, unless an agent is still working on it or owes a reply. Closing deletes nothing, you can open a thread again, and a new reply opens it by itself. After the upgrade, older threads close in batches.
+- **The tmux session name on a card no longer does anything**: closing the window ends the session. If you want tmux, put it in your own launch command; stopping that session and which identity it runs under are then up to you.
+- **Your server now keeps a record of what agents do in a session**, such as creating or changing a card. It stays in the database of the server you use and is not shown in the app yet.
+
+### Known Issues
+
+- When an agent asks you to choose an option, the sidebar says it is waiting on you only if the agent also mentioned you.
+- If you close an agent's session and write again in that conversation, Alfred answers, not that agent.
+- Quitting the whole desktop app does not ask about unsaved editors. In a dataflow diagram, a sticky note you are still typing in is not saved until you click outside it.
+- If your account uses the dark theme, the first time you open udctl in a new browser the page shows in light colors for a moment before it turns dark, and so may a mermaid diagram on it. The final diagram and the downloaded files are correct.
+- Shared machines: with the desktop app, we tested two people on one machine only without visible windows. The desktop app of this version was not run on real Windows or Linux computers, and the new conversation pages were not yet tried on a real iPhone.
+
+### Upgrade Notes
+
+- **Back up the database before upgrading.** From v0.211.0 there are two new migrations: `00179` adds four columns and `00180` adds one empty table. They run by themselves at start and change no existing data. To go back, run the v0.211.0 image on the same database and leave the migrations in place.
+- **From v0.209.0 or earlier**, also read the v0.210.0 and v0.211.0 sections.
+- **Codex.** On new accounts, Codex sessions now post as the agent itself. On an existing account, switch once: open "Agents & machines", click Codex under "Agent CLI", click "View differences", then "Overwrite with the system default". If you added your own options to that command, add them again afterwards. Until you switch, an agent's comments may still be recorded as yours. If you added your own Codex commands, add `--no-daemon` to them by hand. Requires Codex 0.156 or later.
+- **Shared machines.** After upgrading the server, update the ud command-line tool on every machine you share with a group, then restart it once. This clears sessions left over from before. All sessions running on that machine will end, including your own. Please update the desktop app. For about half a minute after ud restarts, a message sent to a session from before the restart may not arrive, and no notice is shown. If nothing happens, send it again.
+- **Global shortcut.** If you never set a shortcut for Ask Alfred yourself, set it once after updating the desktop app.
+- Upgrade the server first, then the desktop app and the CLI.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead (do not mix the two). Then confirm `ud --version` prints `udctl version 0.212.0`.
+
+---
+
 ## v0.211.0 (2026-12-25)
 
 **Christmas Special Edition.** Merry Christmas, and thank you for using udctl (UnDercontrol).

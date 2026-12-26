@@ -8,6 +8,8 @@ image: https://dl.udctl.com/features/blog/server-agent-or-daemon/hero.png
 date: 2026-11-07
 ---
 
+> **Update, 2026-12-24:** From v0.210.0 (2026-12-24), running agents on the server is off by default. Alfred and every other agent now answer from a machine you have connected, new agents run on your machine, and the app hides the server options described below. Whoever runs the server can turn server agents back on by setting `UD_SERVER_RUNTIME_ENABLED=true` and restarting; see [Where agents run](/docs/self-deployment#server-runtime). The rest of this post describes a server with that setting on. "Try it" below is updated.
+
 An agent in UnDercontrol (udctl) can now run in two places. Pick **server** when the job lives inside udctl, such as answering from your cards, creating a card, writing a note or posting a scheduled rundown. Your machine can be off for all of these. Pick **daemon** when the job needs your code, your shell, or a coding CLI: Claude Code, Codex, OpenCode, or any terminal-based agent.
 
 ![Two panels. Server runs inside the udctl backend: it is mentioned or scheduled, runs one turn, works with tasks, cards and notes, and replies in the same conversation, while your machine can be off. Daemon runs on a machine of yours, with Claude Code, Codex, OpenCode or any terminal-based agent, your repo, your shell and a terminal you can watch](https://dl.udctl.com/features/blog/server-agent-or-daemon/hero.png)
@@ -24,7 +26,7 @@ Mention the agent in a conversation and it runs one turn. In that turn it can lo
 
 A typical case: you are away from your desk and your laptop is shut. You open the web app, mention the agent, ask which release cards are still open, and tell it to add a card for the thing you just remembered.
 
-New agents run on the server by default. Agents you already had keep running where they ran before.
+With server agents turned on, new agents run on the server by default. Agents you already had keep running where they ran before.
 
 ## Get a morning rundown without leaving a machine on
 
@@ -72,12 +74,12 @@ Coming soon: mention the agent in a Slack channel and it replies in the thread. 
 
 ## Try it
 
-We tested this on the hosted site, and both paths work there: mentioning a server agent for an answer, and a job that fires on schedule.
+When we published this post, we tested both paths on the hosted site: mentioning a server agent for an answer, and a job that fires on schedule. From v0.210.0 you need a server where server agents are turned on, for example [your own](/self-hosting).
 
-1. Open [app.udctl.com](https://app.udctl.com). Registering a new account needs an invite code. If you do not have one, choose **Visitor (No signup)** on the sign-in page. Visitor accounts are temporary, so use a model key you can revoke.
-2. Add your own model key in **Settings**. A server agent needs it to answer, on either kind of account.
-3. Create an agent. New agents run on the server by default.
+1. Set `UD_SERVER_RUNTIME_ENABLED=true` on the server and restart it.
+2. Sign in and add your own model key in **Settings**. A server agent needs it to answer.
+3. Create an agent. With the setting on, new agents run on the server by default.
 4. Start a conversation, type `@` and the agent's name, and ask about your cards.
 5. To put it on a schedule, choose **More > Set as resident conversation**.
 
-On your own instance, "server" means your own backend: see [Self-Hosting](/self-hosting) and [Getting Started](/docs/getting-started).
+To use an agent without that setting, connect a machine: install the desktop app, or run `ud daemon start`. On your own instance, "server" means your own backend: see [Self-Hosting](/self-hosting) and [Getting Started](/docs/getting-started).

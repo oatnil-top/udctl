@@ -250,10 +250,42 @@ server reads — with an interactive config builder and boot preview — see the
 | `IM_MAX_BYO_BOTS` | No | `20` | How many user-owned messenger bots this instance will run at once. Each holds one long-polling connection. |
 | `AI_DAILY_FREE_QUOTA` | No | `10` | Free AI actions per user per day (resets at UTC midnight) on the server's shared AI providers; anything a user runs on their **own** API key is never counted. **`0` means no free quota at all — every shared-provider AI action is refused; `-1` means unlimited.** These two are easy to guess backwards, so set them deliberately. When someone hits the limit: chat requests fail with a quota error, and a quick capture shows up as a "For You" bell notification explaining the refusal plus a **Failed** row on the Queue Tasks page. |
 | `CRON_ENABLED` | No | `true` | Runs scheduled jobs (cleanup, backups, scheduled-task processing, agent wake-ups). Set it to `false` before starting a server whose database came from somewhere else — see below. Applied at boot only. |
+| `UD_SERVER_RUNTIME_ENABLED` | No | `false` | Lets agents answer inside the server. **Off by default since v0.210.0**: Alfred and every other agent answer from a connected machine. See [Where agents run](#server-runtime). Environment variable only (no CLI flag), applied at boot. |
 
 On/off variables accept `true/false`, `1/0`, `yes/no`, `on/off` and `enabled/disabled`,
 in any case. A value the server cannot read is **not** silently replaced by the default:
 it refuses to start and tells you which variable, what it received, and what is accepted.
+
+### Where agents run: your machine or the server {#server-runtime}
+
+From v0.210.0, Alfred and every other agent answer from a machine a user has connected: the
+desktop app, or `ud daemon start` on any computer. The server stores the conversation and
+passes messages on; it does not call an AI model to answer them. Without a connected machine,
+the app asks the user to connect one.
+
+Before v0.210.0, agents could also answer inside the server. That is now off by default. To
+turn it back on, set the variable and restart:
+
+```bash
+UD_SERVER_RUNTIME_ENABLED=true
+```
+
+| | Off (default) | On |
+|---|---|---|
+| Where an agent answers | On a connected machine | On a connected machine or in the server, as each agent's **Where it can run** setting says |
+| A new agent | Runs on your machine | Runs on the server unless you choose otherwise |
+| A conversation message that names no agent | Alfred answers, on your machine | The server's AI model answers |
+| AI model in udctl | Not needed for agents | Needed for answers the server writes: the user's own provider, or one the admin set up |
+| Server options in the app | Hidden | Shown |
+
+Nothing is deleted while it is off:
+
+- An agent saved to run on the server keeps that setting, runs on a connected machine in the
+  meantime, and goes back to the server when you turn the variable on.
+- A scheduled message saved with runtime `server` reports that server agents are off each time
+  it runs. Switch it to your machine in the job's settings.
+- An agent session that was still open on the server when you upgraded takes no new messages.
+  The conversation says how to end it.
 
 ### Starting a server from a copied database
 
@@ -289,7 +321,8 @@ environment variables:
 ### Optional: Telegram messenger for Alfred
 
 Alfred is the built-in butler agent. Users talk to him by mentioning `@alfred` in any comment
-on the web, and that works on every instance with no configuration at all. The messenger
+on the web. The server needs no configuration for that, but he answers from a
+[connected machine](#server-runtime), so one has to be connected first. The messenger
 channel adds the phone: each user connects **their own Telegram bot** and messages Alfred
 from anywhere.
 
@@ -452,8 +485,9 @@ which requests leave your network, here is exactly what this one does.
 - **From where**: the daemon's machine, through the web-fetch tool of the agent CLI the
   daemon runs. The udctl server and the desktop, web and mobile apps send no request
   to udctl.com for this.
-- **Server runtime**: an Alfred session that runs on the server cannot reach the internet
-  at all. It says it cannot read the docs, answers only what it is sure of, and links
+- **Server runtime** (off by default from v0.210.0, see [Where agents run](#server-runtime)):
+  an Alfred session that runs on the server cannot reach the internet at all. It says it
+  cannot read the docs, answers only what it is sure of, and links
   `https://udctl.com/docs/intro/`.
 - **Existing accounts**: an Alfred created before v0.188.0 keeps its old prompt and does
   not do this until its prompt is restored to the default on the agent's page.

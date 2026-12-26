@@ -54,11 +54,43 @@ on, then whatever is online. Pinning an agent to a specific daemon in the agent 
 overrides the preference — on a multi-user instance that pin applies to everyone, which the
 setting says next to the field.
 
-If none of your machines is online, nothing is lost. The message stays in its thread, and the
-bot replies with how to bring one back — open the desktop app, which connects on launch, or run
-`ud daemon start` on any machine you use. Your next message after that starts the session, and
-it reads the thread it is bound to, so it sees everything said while nobody was listening.
-There is no queue to drain and nothing replays.
+If none of your machines is online, your message is saved. What happens next depends on where
+you wrote it:
+
+- **In your conversation with an agent that keeps one session** (Alfred does, see
+  [below](#one-session)): the message waits there and is handed over when a machine comes online.
+  You do not need to send it again.
+- **On a card, or in any other conversation**: a reply in the thread says how to bring a machine
+  back. Open the desktop app, which connects on launch, or run `ud daemon start` on any machine
+  you use. Then send your next message: it starts the session, which reads the thread it is bound
+  to, so it sees what was said before.
+
+From v0.210.0 the server does not answer in a machine's place unless its operator turns that on;
+see [Where agents run](./self-deployment.md#server-runtime).
+
+### Keep one conversation with an agent {#one-session}
+
+By default an agent starts a separate session for each card it is mentioned on. From v0.210.0 you
+can switch any agent to **Keep only one session**, so that everything you send it goes into the
+same conversation. The switch is in the agent's settings, under **Runtime**. Alfred has it on
+from the start.
+
+- **One conversation per person.** If several people use the agent, each has their own.
+- **One thing at a time.** Messages you send while it is busy wait in line. **Do this first** on a
+  waiting message makes the agent pause, answer that message, then carry on.
+- **Its own folder.** The session starts in the folder of the agent's own home card, not of the
+  card you mention it on. Leave the switch off for an agent that works on several cards at once or
+  needs each card's folder.
+- **Where to find it.** The agent is listed under **Direct chats** at the top of the sidebar's
+  conversation list. Its page has **Find earlier** to search what was said, and **What it carries**
+  to read or edit its summary.
+- **Start afresh.** **More → Have it start afresh** ends the session and starts a new one with the
+  summary and the newest 20 messages. The earlier messages stay in the conversation.
+- **From the CLI.** `ud get comments --agent <name>` prints your conversation with it; add
+  `--grep <text>` to search or `--day YYYY-MM-DD` to start from a day.
+
+Changing the switch affects everyone who uses the agent: its running sessions are told to save
+their progress and stop after 10 minutes. The app lists what will stop before you confirm.
 
 ## Default agent CLIs
 

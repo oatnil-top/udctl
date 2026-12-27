@@ -9,7 +9,7 @@
 //   - a clickable button that does nothing: no data-act, not a submit, not disabled (4.6)
 //   - text saying the data is invented or the replies prepared (criterion 9, note 4.9)
 //   - 390 wide: not starting on the sidebar's conversations, back button not returning to the list,
-//     input font under 16px, a pin shown on a row that is not pinned, sideways overflow (card 20659489)
+//     input font under 16px, a pin shown on a row that is not pinned, sideways overflow, the title's list off the screen (card 20659489)
 //   - "reset" not returning to the starting screen (the sessions overview in tab 2, card 4d34dcff)
 //   - the auto tour (embed=1, card 4d34dcff note 8dc0db37 9): not moving by itself within 12 s at 1440 and 390, moving
 //     focus off <body>, going on after a real click, no "replay" after it; with reduced motion moving by itself, no
@@ -89,15 +89,15 @@ const WALK = [
   ['sidebar: machines open', (p) => click(p, '.mach-hd')],
   // card 20659489: on another view the conversations tab carries what runs and what waits on you
   ['sidebar: badges on the conversations tab', (p) => expect(p, () => { const t = document.querySelector('.vtab[data-v="conv"]'); return document.querySelectorAll('.vtab').length === 3 && t.querySelector('.vlive').textContent === '4' && t.querySelector('.pill').textContent === '3'; }, 'three tabs, 4 running, 3 waiting')],
-  ['sidebar: conversations', async (p) => { await click(p, '.vtab[data-v="conv"]'); await expect(p, () => !document.querySelector('.vlive') && document.querySelectorAll('.ag').length === 5 && document.querySelectorAll('.dc').length === 1 && !document.querySelector('.th-b[data-id="alfred"]'), 'five cells on the strip, one direct chat, Alfred not in the list'); }],
+  ['sidebar: conversations', async (p) => { await click(p, '.vtab[data-v="conv"]'); await expect(p, () => !document.querySelector('.vlive') && [...document.querySelectorAll('.side .al-b')].map((b) => b.dataset.id).join() === 'alfred,dev,arch,tester,quote,rel,docs,infra,blog,none' && !document.querySelector('.side .th-b, .ags'), 'one row per agent, Alfred first, the ones without an agent last'); }],
   ['sidebar: sessions row open', async (p) => { await click(p, '.sf-b'); await expect(p, () => document.querySelectorAll('.sf-l .sv-row').length === 6, 'four running and two standby sessions'); }],
-  ['sidebar: a row pinned', async (p) => {
-    await click(p, '.th-pin[data-id="memo"]');
-    await expect(p, () => document.querySelector('.th-b').dataset.id === 'memo' && document.querySelectorAll('.th-b[data-id="memo"]').length === 1 && !!document.querySelector('.th-line'), 'memo first, once, with the line under it');
-    await click(p, '.th-pin[data-id="memo"]');
-    await expect(p, () => !document.querySelector('.th-line') && document.querySelector('.th-b').dataset.id !== 'memo', 'unpinned');
+  ['sidebar: an agent pinned', async (p) => {
+    await click(p, '.al-pin[data-id="blog"]');
+    await expect(p, () => [...document.querySelectorAll('.side .al-b')].slice(0, 3).map((b) => b.dataset.id).join() === 'alfred,blog,dev', 'writer right after Alfred');
+    await click(p, '.al-pin[data-id="blog"]');
+    await expect(p, () => [...document.querySelectorAll('.side .al-b')][1].dataset.id === 'dev', 'unpinned');
   }],
-  ['sidebar: only what waits', async (p) => { await click(p, '.needbtn'); await expect(p, () => document.querySelectorAll('.side .th').length === 3, 'three rows'); await click(p, '.needbtn'); }],
+  ['sidebar: only who waits', async (p) => { await click(p, '.needbtn'); await expect(p, () => [...document.querySelectorAll('.side .al-b')].map((b) => b.dataset.id).join() === 'dev,arch,none', 'three rows'); await click(p, '.needbtn'); }],
   ['sessions overview', (p) => click(p, '.sv-ov')],
   ['sessions overview: only dev', async (p) => { await click(p, '.ov-agent[data-k="a:dev"]'); await expect(p, () => document.querySelectorAll('.ov-e.wire.show').length === 2, "dev's two lines to its sessions drawn"); }],
   // card 85aef998: a dispatch line's popover, then the zoom control and back to the whole board
@@ -120,15 +120,21 @@ const WALK = [
   // the key asks for the whole screen; granted or not, the board fills the page, and the key gives it back
   ['sessions overview: fullscreen', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => { const r = document.querySelector('.ov-canvas').getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight; }, 'the board fills the page'); }],
   ['sessions overview: fullscreen left', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => !document.fullscreenElement && document.querySelector('.ov-canvas').getBoundingClientRect().left > 200, 'the board is back in its place'); }],
-  ['rail', async (p) => { await click(p, '[data-act="rail"]'); await expect(p, () => document.querySelectorAll('.rscroll .rcell').length === 6 && document.querySelector('.rscroll .rcell').dataset.id === 'alfred' && document.querySelectorAll('.rend .cell').length === 2, 'six people, Alfred first, two cells at the end'); }],
-  ['rail member flyout', (p) => click(p, '.rcell[data-v="m:dev"]')],
-  ['side chat column', (p) => click(p, '.newchat')],
-  ['side chat sent', async (p) => { await click(p, '[data-act="page"][data-p]', {}); }],
-  ['rail folders flyout', async (p) => { await click(p, '[data-act="chatClose"]'); await click(p, '.rviews [data-v="tree"]'); }],
+  ['rail', async (p) => { await click(p, '[data-act="rail"]'); await expect(p, () => [...document.querySelectorAll('.rscroll .rcell')].map((b) => b.dataset.id).join() === 'alfred,dev,arch,tester,quote,rel,docs,infra,blog,none' && document.querySelectorAll('.rscroll .cell').length === 2 && /dev.*(1|等你回|Waiting).*2/.test(document.querySelector('.rcell[data-id="dev"]').dataset.tip), 'the same ten, in the same order, then the Agent page and the overview'); }],
+  ['rail: an agent', async (p) => { await click(p, '.rcell[data-id="arch"]'); await expect(p, () => document.querySelector('.rcell.here').dataset.id === 'arch' && !!document.querySelector('#main .msgs') && !document.querySelector('.peek'), "designer's conversation, no flyout"); }],
+  ['rail folders flyout', (p) => click(p, '.rviews [data-v="tree"]')],
   ['rail pages flyout', (p) => click(p, '.rviews [data-v="pages"]')],
-  ['rail back to sidebar', async (p) => { await click(p, 'body', { position: { x: 1400, y: 880 } }); await click(p, '.rviews [data-v="conv"]'); await click(p, '[data-act="rail"]'); await click(p, '.vtab[data-v="conv"]'); }],
-  ['side chat beside a page', (p) => click(p, '.th-b[data-id="export"]')],
-  ['conversation: export', async (p) => { await click(p, '[data-act="chatClose"]'); await click(p, '.wtab-b[data-id="3"]'); }],
+  ['rail conversations flyout', async (p) => { await click(p, 'body', { position: { x: 1400, y: 880 } }); await click(p, '.rviews [data-v="conv"]'); await expect(p, () => document.querySelectorAll('.peek .al-b').length === 10, 'the whole list in the flyout'); }],
+  ['rail back to sidebar', async (p) => { await click(p, '[data-act="rail"]'); await click(p, '.vtab[data-v="conv"]'); }],
+  ['conversation: export', async (p) => { await click(p, '.al-b[data-id="dev"]'); await expect(p, () => document.querySelector('.al-b[aria-current]').dataset.id === 'dev' && !document.querySelector('.hd-wait'), 'dev is the current row, nothing else of dev waits'); }],
+  // card 20659489: the title is the way between one agent's conversations
+  ['title: the list', async (p) => { await click(p, '.sw-b'); await expect(p, () => [...document.querySelectorAll('.sw-r')].map((b) => b.dataset.id).join() === 'export,drag,export2' && document.querySelectorAll('.sw-m').length > 1 && document.activeElement.id === 'sw-q', 'three rows, folded months, the caret in the search box'); }],
+  ['title: a month unfolded', async (p) => { await click(p, '.sw-m'); await expect(p, () => document.querySelector('.sw-m').getAttribute('aria-expanded') === 'true' && document.querySelectorAll('.sw-r').length > 3, 'its conversations listed'); }],
+  ['title: searched', async (p) => { await p.fill('#sw-q', 'csv zz'); await expect(p, () => !!document.querySelector('.sw-l [role="status"]'), 'nothing found'); await p.fill('#sw-q', '2'); await p.fill('#sw-q', ''); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await expect(p, () => document.activeElement.dataset.id === 'drag', 'the down key walks the rows'); }],
+  ['title: switched', async (p) => { await p.keyboard.press('Enter'); await p.waitForTimeout(120); await expect(p, () => !document.querySelector('.sw') && /拖拽|dragged/.test(document.querySelector('#main .hd h1').textContent) && document.querySelector('.al-b[aria-current]').dataset.id === 'dev' && !!document.querySelector('.hd-wait'), 'the drag conversation, one more of dev waiting'); }],
+  ['title: to the one waiting', async (p) => { await click(p, '.hd-wait'); await expect(p, () => !document.querySelector('.hd-wait') && document.querySelectorAll('#main .opts .opt').length === 2, 'the export question'); await click(p, '.sw-b'); await p.keyboard.press('Escape'); await expect(p, () => !document.querySelector('.sw'), 'Esc closes the list'); }],
+  ["opened from tester's row", async (p) => { await click(p, '.al-b[data-id="tester"]'); await expect(p, () => document.querySelector('.al-b[aria-current]').dataset.id === 'tester' && document.querySelector('.hd-ag').textContent === 'tester' && document.querySelectorAll('#main .opts .opt').length === 2, 'the same conversation, tester current'); await click(p, '.al-b[data-id="dev"]'); }],
+  ['without an agent', async (p) => { await click(p, '.al-b[data-id="none"]'); await expect(p, () => !document.querySelector('.hd-new, .hbtn[data-act="stream"]') && !!document.querySelector('.sw-b'), 'no new-conversation key, no session key, a list'); await click(p, '.al-b[data-id="dev"]'); }],
   // card 85aef998: "Send to" opened (tester is unsubscribed, so only dev is offered), then dev switched off and on again
   ['send to: opened', async (p) => { await click(p, '.reply .st-sum'); await expect(p, () => [...document.querySelectorAll('.reply .sendto .rcp')].map((b) => b.dataset.p).join() === 'dev', 'only dev offered'); }],
   ['send to: dev off', async (p) => { await click(p, '.reply .rcp[data-p="dev"]'); await expect(p, () => document.querySelector('.reply .rcp[data-p="dev"]').getAttribute('aria-pressed') === 'false', 'dev switched off'); await click(p, '.reply .rcp[data-p="dev"]'); }],
@@ -144,13 +150,27 @@ const WALK = [
   ['participants popover', (p) => p.hover('.hd .pp').catch(() => {})],
   ['more menu', (p) => click(p, '[data-act="menu"]')],
   ['not-wired notice', (p) => click(p, '.menu [data-act="nyi"]', { wait: 200 })],
-  ['conversation with a running session', (p) => click(p, '.th-b[data-id="drag"]')],
-  ['an ended session', async (p) => { await click(p, '.th-b[data-id="export"]'); await click(p, '.sess button:nth-child(2)'); await expect(p, () => document.getElementById('term').textContent.includes('38 passed'), "tester's terminal"); }],
-  ["someone else's agent", async (p) => { await click(p, '.th-b[data-id="quote3"]'); await expect(p, () => !document.querySelector('.hbtn[data-act="stream"]'), 'no session key'); }],
-  // Alfred's one chat: from the direct row, no session, card, stop or end; three keys that say they are not in the demo
-  ["Alfred's chat", async (p) => { await click(p, '.dc[data-id="alfred"]'); await expect(p, () => document.querySelectorAll('#main .dhd [data-act="nyi"]').length === 3 && !document.querySelector('#main .hd [data-act="stop"], #main .hd [data-act="stream"], #main .hd [data-act="resolve"]') && document.querySelectorAll('.sugg .opt').length === 3 && document.querySelectorAll('#main .msg').length === 10, 'ten messages, three suggestions, three keys'); }],
+  ['conversation with a running session', async (p) => { await click(p, '.sw-b'); await click(p, '.sw-r[data-id="drag"]'); }],
+  ['an ended session', async (p) => { await click(p, '.al-b[data-id="dev"]'); await click(p, '.sess button:nth-child(2)'); await expect(p, () => document.getElementById('term').textContent.includes('38 passed'), "tester's terminal"); }],
+  ["someone else's agent", async (p) => { await click(p, '.al-b[data-id="quote"]'); await expect(p, () => !document.querySelector('.hbtn[data-act="stream"]') && /Leo/.test(document.querySelector('.al-b[data-id="quote"] .al-o').textContent), 'no session key, "Leo\'s" on the row'); }],
+  // Alfred's one chat: from his row, no session, card, stop or end; three keys that say they are not in the demo
+  ["Alfred's chat", async (p) => { await click(p, '.al-b[data-id="alfred"]'); await expect(p, () => document.querySelectorAll('#main .dhd [data-act="nyi"]').length === 3 && !document.querySelector('#main .hd [data-act="stop"], #main .hd [data-act="stream"], #main .hd [data-act="resolve"]') && document.querySelectorAll('.sugg .opt').length === 3 && document.querySelectorAll('#main .msg').length === 10, 'ten messages, three suggestions, three keys'); }],
   ["Alfred's chat: not in the demo", (p) => click(p, '#main .dhd [data-act="nyi"]', { wait: 200 })],
   ["Alfred's chat: the day while scrolling", async (p) => { await p.evaluate(() => { document.querySelector('#main .msgs').scrollTop = 0; }); await p.waitForTimeout(120); await expect(p, () => { const q = document.querySelector('.dpill'), m = document.querySelector('#main .msgs'); return m.scrollHeight <= m.clientHeight || (q.classList.contains('on') && !!q.textContent); }, 'the day pill'); }],
+  // card 20659489: sessions as tabs, in windows, and what closing one asks
+  ['session tab', async (p) => { await click(p, '.stab .wtab-b'); await expect(p, () => document.querySelectorAll('.wtab.stab').length === 3 && document.querySelectorAll('.stab .spin').length === 2 && document.querySelectorAll('.stab-m.idle').length === 1 && document.querySelector('.wtab.on').dataset.k === 'export:dev' && document.querySelector('.sp .term').textContent.includes('412') && !!document.querySelector('.sp-c h2'), 'two rings, one waiting mark; card left, terminal right'); }],
+  ['session tab: a line typed into it', async (p) => { await p.fill('.sp .ctl input', 'status?'); await p.press('.sp .ctl input', 'Enter'); await p.waitForTimeout(120); await expect(p, () => document.querySelector('.sp .term').textContent.includes('status?'), 'the line in the terminal'); }],
+  ['session tab: menu', async (p) => { await p.click('.stab[data-k="settings:arch"]', { button: 'right' }); await p.waitForTimeout(80); await expect(p, () => document.querySelectorAll('.tmenu button').length === 2 && document.querySelector('.wtab.on').dataset.k === 'export:dev', 'two entries, the tab not opened'); }],
+  ['session in a window', async (p) => { await click(p, '.tmenu button'); await expect(p, () => !document.querySelector('.tmenu') && document.querySelectorAll('.wtab.stab').length === 2 && document.querySelector('.swin').dataset.k === 'settings:arch' && /放回标签页|Back to a tab/.test(document.querySelector('.swin .sp-place').textContent), 'a small window, two tabs left'); }],
+  ['session in a window: moved', async (p) => { const a = await p.locator('.swin').boundingBox(); await p.mouse.move(a.x + 300, a.y + 12); await p.mouse.down(); await p.mouse.move(a.x + 240, a.y + 72, { steps: 4 }); await p.mouse.up(); const b = await p.locator('.swin').boundingBox(); if (Math.round(a.x - b.x) !== 60 || Math.round(b.y - a.y) !== 60) throw new Error(`moved ${a.x - b.x}, ${b.y - a.y}`); }],
+  ['session back in a tab', async (p) => { await click(p, '.swin .sp-place'); await expect(p, () => !document.querySelector('.swin') && document.querySelector('.wtab.on').dataset.k === 'settings:arch', 'its tab again, in front'); }],
+  ['closing a session asks', async (p) => { await p.click('.stab[data-k="empty:arch"]', { button: 'middle' }); await expect(p, () => !!document.querySelector('.ask [data-act="askEnd"]'), 'the question'); await click(p, '[data-act="askNo"]'); await expect(p, () => !document.querySelector('.ask') && document.querySelectorAll('.wtab.stab').length === 3, 'kept'); }],
+  ['a session ended', async (p) => { const n = () => p.evaluate(() => parseInt(document.querySelector('.sf-b .t').textContent, 10)); const n0 = await n(); await p.hover('.stab[data-k="empty:arch"]'); await click(p, '.stab[data-k="empty:arch"] .wtab-x'); await click(p, '[data-act="askEnd"]'); await expect(p, () => document.querySelectorAll('.wtab.stab').length === 2, 'its tab gone'); if ((await n()) !== n0 - 1) throw new Error(`running ${n0} -> ${await n()}`); }],
+  ['back to a page tab', async (p) => { await click(p, '.wtab-b[data-id="1"]'); await expect(p, () => !document.querySelector('.sp') && !!document.querySelector('#main .dchat') && document.querySelector('.wtab.on .wtab-b').dataset.id === '1', "Alfred's chat"); }],
+  // one line to Alfred from anywhere, into his one chat
+  ['ask Alfred', async (p) => { await click(p, '.al-b[data-id="dev"]'); await click(p, '.brand [data-act="quick"]', { wait: 200 }); await expect(p, () => document.querySelectorAll('.aq-m .aq-i').length >= 1 && document.activeElement.id === 'aq-input', "today's messages, the caret in the box"); }],
+  ['ask Alfred: sent', async (p) => { await p.fill('#aq-input', 'hello'); await p.press('#aq-input', 'Enter'); await p.waitForTimeout(150); await expect(p, () => /hello/.test(document.querySelector('.aq-m').textContent) && document.getElementById('aq-input').value === '' && !document.querySelector('#main .dchat'), 'the message in the window, the page behind it unchanged'); }],
+  ['ask Alfred: the full conversation', async (p) => { await click(p, '[data-act="quickFull"]'); await expect(p, () => !document.querySelector('.aq') && [...document.querySelectorAll('#main .dchat .msg.mine')].at(-1).textContent.includes('hello'), 'the same message in his chat'); }],
   ['new conversation', (p) => click(p, '[data-act="wnew"]')],
   ['new conversation: quick note', (p) => click(p, '[data-act="ntMode"][data-m="note"]')],
   ['new agent', (p) => click(p, '[data-act="addAgent"]')],
@@ -222,7 +242,7 @@ async function narrow(browser, lang) {
   await page.waitForSelector('#app > *', { state: 'attached' });
   // starts on the sidebar's conversations (card 20659489; below 760 the product has no overview)
   const s0 = await page.evaluate(() => ({
-    list: getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none' && !!document.querySelector('.vtab[data-v="conv"][aria-selected="true"]') && !!document.querySelector('.th'),
+    list: getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none' && !!document.querySelector('.vtab[data-v="conv"][aria-selected="true"]') && !!document.querySelector('.al-r'),
     tabs: !!document.querySelector('.wtab'),
     focused: document.activeElement && document.activeElement.tagName,
   }));
@@ -231,7 +251,7 @@ async function narrow(browser, lang) {
   if (s0.focused === 'INPUT' || s0.focused === 'TEXTAREA') fail(`${lang} 390`, 'embed=1 focused an input on load');
   // into Alfred's chat the way a visitor gets there: his row, which takes the whole width.
   // The first tap is a real one, so the auto tour (embed=1) stops here and cannot move the page under this check.
-  await page.tap('.dc[data-id="alfred"]');
+  await page.tap('.al-b[data-id="alfred"]');
   await page.waitForTimeout(150);
   const s = await page.evaluate(() => ({
     reply: !!document.getElementById('reply-input') && getComputedStyle(document.querySelector('.main')).display !== 'none',
@@ -248,13 +268,27 @@ async function narrow(browser, lang) {
   // no hover on a touch screen: only a pinned row shows its pin; nothing sticks out sideways, sessions row open or not
   await page.tap('.sf-b');
   const vis = await page.evaluate(() => ({
-    pins: [...document.querySelectorAll('.side .th-pin')].filter((b) => getComputedStyle(b).display !== 'none' && b.getAttribute('aria-pressed') !== 'true').length,
+    pins: [...document.querySelectorAll('.side .al-pin')].filter((b) => getComputedStyle(b).display !== 'none' && b.getAttribute('aria-pressed') !== 'true').length,
     sessions: document.querySelectorAll('.sf-l .sv-row').length,
     wide: document.documentElement.scrollWidth - innerWidth,
   }));
   if (vis.pins) fail(`${lang} 390`, `${vis.pins} unpinned rows show a pin`);
   if (vis.sessions !== 6) fail(`${lang} 390`, `the sessions row lists ${vis.sessions}, not 6`);
   if (vis.wide > 0) fail(`${lang} 390`, `${vis.wide} px wider than the screen`);
+  // card 20659489: the title's list fits the phone, opening it does not raise the keyboard
+  await page.tap('.al-b[data-id="dev"]'); await page.tap('.sw-b');
+  await page.waitForTimeout(150);
+  const sw = await page.evaluate(() => { const r = document.querySelector('.sw').getBoundingClientRect(); return { in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, focus: document.activeElement.id, end: getComputedStyle(document.querySelector('.hd-end')).display }; });
+  if (!sw.in) fail(`${lang} 390`, "the title's list does not fit the screen");
+  if (sw.focus === 'sw-q') fail(`${lang} 390`, 'opening the title raised the keyboard');
+  if (sw.end !== 'none') fail(`${lang} 390`, 'the end key still in the narrow header');
+  await page.tap('.sw-r >> nth=1');
+  // a page tapped in the sidebar shows, and back returns to the list
+  await page.tap('.back'); await page.tap('.al-all');
+  await page.waitForTimeout(150);
+  if (!(await page.evaluate(() => getComputedStyle(document.querySelector('.main')).display !== 'none'))) fail(`${lang} 390`, 'the Agent page did not open from the list');
+  await page.tap('.back');
+  if (await page.evaluate(() => getComputedStyle(document.querySelector('.side')).display === 'none')) fail(`${lang} 390`, 'back from the Agent page did not return to the list');
   await ctx.close();
 }
 
@@ -263,7 +297,7 @@ const screen = (page) => page.evaluate(() => {
   const vis = (q) => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; };
   return [(document.querySelector('.wtab.on .t') || {}).textContent, vis('.main') && vis('.side') ? 'both' : vis('.main') ? 'main' : 'side',
     (document.querySelector('.vtab-w.on .vl') || {}).textContent, !!document.querySelector('.ov-in'), !!document.querySelector('.pane'), !!document.querySelector('.sf-l'),
-    !!document.querySelector('.chatcol'), (document.querySelector('#main .hd .t, #main h1') || {}).textContent].join('|');
+    !!document.querySelector('.sp'), (document.querySelector('#main .hd .t, #main h1') || {}).textContent].join('|');
 });
 const tourKey = (page) => page.evaluate(() => { const b = document.querySelector('[data-act="tourPlay"]'); return b ? b.textContent : null; });
 async function tour(browser, lang, w, h) {

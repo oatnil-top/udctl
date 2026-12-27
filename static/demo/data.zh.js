@@ -16,7 +16,7 @@ var T = {
   due: function (d) { return '截止 ' + T.date(d); },
   sep: '，', semi: '；',
   /* people */
-  you: '你', youShort: '你', onlyYou: '只有你',
+  youShort: '你', onlyYou: '只有你',
   owns: function (n) { return n + ' 的'; },
   participants: function (names) { return '参与者：' + names.join('、'); },
   unsubscribed: '已退订', sub: '订阅', unsub: '退订',
@@ -24,14 +24,11 @@ var T = {
   waitN: function (n) { return n + ' 条等你回'; },
   runN: function (n) { return n + ' 个在跑'; },
   waitingChip: function (n) { return n + ' 条等你'; },
-  newWith: function (n) { return '和 ' + n + ' 开新对话'; },
-  chatWith: function (n) { return '和 ' + n + ' 聊一句'; },
-  withCard: function (c) { return '带上「' + c + '」'; },
   pinnedPrefix: function (c) { return '置顶：' + c; },
   folderPrefix: function (f) { return '文件夹：' + f; },
   ended: '已结束', noneWaiting: '没有等你回的对话', noConvs: '还没有对话',
-  addAgent: '新增 agent', openAllPage: '打开全部对话页',
-  showAll: '显示全部', onlyWaiting: '只看等你回的',
+  openAllPage: '打开全部对话页',
+  showAll: '显示全部',
   conv: '对话', newConv: '新对话', allConvs: '全部对话',
   vConv: '对话', vTree: '文件夹', vPages: '页面',
   expandSide: '展开侧栏', foldSide: '收起侧栏', search: '搜索', searchK: '搜索 (Ctrl K)', quickNote: '快速笔记',
@@ -45,15 +42,23 @@ var T = {
   unfiledTip: '没有路径的东西都在这里，不分类型。拖进文件夹就离开这里；它不是文件夹，不能删除或改名。',
   minimize: '最小化', maximize: '最大化', restore: '还原', close: '关闭', startWriting: '开始写作...', clear: '清除', save: '保存',
   searchPh: '搜索卡片、对话、文件', backToList: '回到列表',
-  hints: { agents: '点一个头像，和这个 agent 开新对话。点「全部」进 Agent 页。', rail: '点右上角的收起键，这些人会留在左边一列' },
-  /* card 20659489: the words of the agent strip, the sessions row, a conversation row and Alfred's chat, copied from the product */
-  strip: { title: 'Agent', all: function (n) { return '全部 ' + n + ' 个'; }, open: '打开 Agent 页：全部 agent、它们的设置、机器', newWith: function (n, d) { return '和 ' + n + ' 开新对话' + (d ? '：' + d : ''); },
-    running: function (n) { return '（现在有 ' + n + ' 个会话在跑）'; }, add: '新增', addTip: '新增一个 agent', page: 'Agent 页' },
+  hints: { rail: '点右上角的收起键，这些 agent 会留在左边一列' },
+  /* the words of the sessions row, a conversation row and Alfred's chat, copied from the product */
   foldRow: { running: function (n) { return n ? n + ' 个会话在跑' : '没有会话在跑'; }, idle: function (n) { return n + ' 个待命'; }, open: '展开：逐个列出在跑和待命的会话', close: '收起会话列表',
     overview: '全景图', overviewTip: '全景图：谁在哪台机器上干什么', railTip: function (n) { return n ? '全景图：' + n + ' 个会话在跑' : '全景图'; } },
   row: { waiting: '等你回', running: function (n) { return n + ' 在跑'; }, runningN: function (n) { return n + ' 个在跑'; }, last: function (n, x) { return n + ' · ' + x; }, pin: function (c) { return '置顶：' + c; }, unpin: function (c) { return '取消置顶：' + c; } },
   chat: { section: '直接对话', mine: function (x) { return '你：' + x; }, online: '在线', busy: '在忙', only: '只有这一个会话', answering: '正在回答', find: '找以前的', carries: '它带着什么', more: '更多',
     since: function (d) { return '从 ' + d + ' 开始，这是第一句'; }, banner: '它在忙。你发的会排在后面。', ph: function (n) { return '对 ' + n + ' 说'; }, direct: function (n) { return '直接发给 ' + n; } },
+  /* card 20659489: copied from the product v0.212.0, never written here. al = common.json nav.sidebarView.agents (the agent list),
+     sw = pages.json conversations.switch (the title switcher), tab = sessionTabs, workspace and main/index.js (session tabs), aq = alfredQuick */
+  al: { title: 'Agent', all: function (n) { return '全部 ' + n + ' 个'; }, openPage: '打开 Agent 页：全部 agent、它们的设置、机器', page: 'Agent 页', add: '新增 agent',
+    onlyWaiting: '只看在等你的', noneWaiting: '没有在等你的', waitingMany: function (n) { return n + ' 段等你'; }, running: '在跑', runningMany: function (n) { return n + ' 段在跑'; },
+    said: function (n, x) { return n + '：' + x; }, none: '没有 agent 的对话', never: '还没说过话' },
+  sw: { hint: '点开换一段，或找以前的', label: function (n) { return '和 ' + n + ' 的对话'; }, waitingMore: function (n) { return '还有 ' + n + ' 段等你'; }, goTo: function (c) { return '去「' + c + '」'; }, newWith: function (n) { return '和 ' + n + ' 开新对话'; },
+    month: function (d, n, now) { return (d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '年') + (d.getMonth() + 1) + '月，' + n + ' 段'; }, search: '按标题或卡名找', none: function (q) { return '没有找到「' + q + '」'; } },
+  tab: { waiting: '等你', newWindow: '移到新窗口', toWindow: '移到窗口', toTab: '放回标签页', switchTask: '切换任务', board: '去看板', mainWindow: '在主窗口打开',
+    askTitle: '结束这个会话？', askText: function (c) { return '「' + c + '」还没结束，关掉就停了。'; }, askEnd: '结束会话', askNo: '取消' },
+  aq: { title: '问 Alfred', ph: '给 Alfred 发消息...', open: '打开完整对话', empty: '今天还没有对话。输入一句，或在跟进里点「就这条问」。' },
   gotIt: '知道了',
   /* all-conversations page and new conversation */
   fOpen: '没结束的', fNeed: '等你的', fAll: '全部',
@@ -71,7 +76,6 @@ var T = {
   addTag: '标签', addTagPh: '添加标签', removeTag: function (t) { return '移除标签 ' + t; },
   changeStatus: function (s) { return '更改任务状态。当前状态：' + s; },
   defaultCardDesc: '这张卡在演示里没有正文。',
-  cardPageTip: '把侧栏折起来，点左边轨道上 dev 的头像，再点「和 dev 聊一句」：对话开在轨道旁边的一栏里，这张卡不动。',
   /* conversation page */
   session: '会话', expand: '展开', unexpand: '收回侧边',
   thisTurn: function (n) { return n + ' · 这一轮'; }, thisConv: '这段对话',
@@ -87,27 +91,19 @@ var T = {
   sessionsHere: '这段对话里的会话',
   openedSession: function (n, t) { return n + ' 开了会话：' + t; }, view: '查看',
   answering: function (n) { return n + ' 正在回答'; }, recommended: '推荐',
-  reply: '回复', replyEnter: '回复，回车发送', noAgentHere: '这段对话里没有 agent',
+  reply: '回复', noAgentHere: '这段对话里没有 agent',
   /* the 「发给」 row under the reply box, product pages.json conversations.page (ThreadReplyComposer.tsx, send-to-mentions.ts) */
   st: { lead: '发给', some: '这一条只发给', none: '这一条不发给任何 agent', all: '发给全部', allMuted: '这段对话里的 agent 都已退订',
     names: function (n) { return '发给 ' + n; }, sep: '、', more: function (n, count) { return n + ' 等 ' + count + ' 个'; },
     toggle: '只管这一条：点一下决定这条发不发给它，发出后恢复。不改订阅', summaryTip: '点开可以只为这一条选人。想让谁一直收不到，在页头退订' },
   attach: '添加附件', enterToSend: '回车发送', send: '发送',
   nyi: '演示里这一项没有接上',
-  /* side chat column */
-  backToConvs: '回到对话列表', newChatWith: function (n) { return '和 ' + n + ' 的新对话'; },
-  openInMain: '在主区打开这段对话', collapseEsc: '收起 (Esc)', collapse: '收起',
-  sessRunning: function (n) { return '会话 · ' + n + ' 个在跑'; }, sessEnded: function (n) { return '会话 · ' + n + ' 个已结束'; },
-  seeInMain: '在主区查看', chatFirst: '第一句话发出去，这里就是这段对话。',
-  chatCtxNote: function (c) { return '带着「' + c + '」发，只是在这句话后面附上这张卡的链接，对话不会挂到这张卡上。'; },
-  ctxOn: '点一下带上', ctxOff: '点一下不带', withoutCard: '不带当前这张卡',
-  swapTo: function (c) { return '现在看的是「' + c + '」，换成它'; }, say: '说点什么',
   /* tabs */
   backTab: '后退(这一个标签页自己的历史)', back: '后退', forward: '前进', closeTab: '关闭标签页', newTab: '新标签页',
   noCard: '没挂在卡上',
   /* sessions (card 4bc39a0c, then 85aef998). Words copied from the product v0.205.0, never written here:
      sv = pages.json sessionsView, ov = common.json workspaceViewer.overview, nt = common.json conversations.newTab */
-  idle: '待命', sessIdle: function (n) { return '会话 · ' + n + ' 个待命'; },
+  idle: '待命',
   /* the auto tour (card 4d34dcff, note 8dc0db37 6): the label beside the fake pointer, and the footer's text key */
   tour: { label: '自动演示 · 点一下自己试', labelTouch: '自动演示 · 点一下自己试', replay: '重播演示', play: '播放演示' },
   sv: { running: '在跑', idle: '待命', ended: '结束了的会话' },
@@ -227,7 +223,7 @@ function data(now, H, R) {
     alfred: { name: 'Alfred', kind: 'agent', owner: 'me', hue: 0, cli: 'claude·opus', dir: '~/alfred', direct: true,
       desc: '管家：说什么都行，它记着，再交给合适的 agent' },
     /* cli, repo, dir: what a session block on the overview writes on its lines 1 and 3 (card 85aef998); dir, where its
-       sessions start, is written when there is no branch. desc: the agent strip's and the new tab's one sentence */
+       sessions start, is written when there is no branch. desc: the new tab's one sentence, and an agent's row before anything was said */
     dev:    { name: 'dev', kind: 'agent', owner: 'me', hue: 220, cli: 'claude·opus', repo: 'acme/webapp', dir: '~/code/webapp',
       desc: '写代码、修缺陷，改完开合并请求' },
     tester: { name: 'tester', kind: 'agent', owner: 'me', hue: 150, cli: 'claude·sonnet', repo: 'acme/webapp', dir: '~/code/webapp',
@@ -265,6 +261,12 @@ function data(now, H, R) {
     R('export2', '导出的文件名要不要带日期', '导出按钮在窄屏上被遮住', 'me', ['me','mia','dev'], 400, ['mia','带日期更好找，按天归档时不用再改名']),
     R('drag', '看板拖拽偶发丢卡', '看板拖拽偶发丢卡', 'me', ['me','dev'], 31, ['dev','能复现了，十次里两次，正在缩小范围'], { answering: 'dev', sessions: [{ actor: 'dev', where: '办公室 Mac mini', run: true, sec: 1085, branch: 'fix/drag-drop-race', cwd: 'wt-drag', worktree: true }] }),
     R('dev-old', '登录后跳回首页', '登录后跳回首页', 'me', ['me','dev'], 4000, ['dev','已合并'], { status: 'resolved' }),
+    /* finished long ago: the title switcher keeps them folded by month, behind its search box */
+    R('dev-lag', '列表滚动时掉帧', '列表滚动掉帧', 'me', ['me','dev'], 26 * 1440, ['dev','长列表改成只画看得见的行，滚动不掉帧了'], { status: 'resolved' }),
+    R('dev-copy', '复制链接没有提示', '复制链接加提示', 'me', ['me','dev'], 33 * 1440, ['dev','点了之后按钮会变成「已复制」'], { status: 'resolved' }),
+    R('dev-tz', '日历跨时区差一天', '日历跨时区差一天', 'me', ['me','dev'], 58 * 1440, ['dev','按日期存，不再带时区，差一天的问题没了'], { status: 'resolved' }),
+    R('dev-csv', '表格导入支持逗号分隔', '表格导入', 'me', ['me','dev'], 66 * 1440, ['dev','逗号和制表符都认，样例文件在卡上'], { status: 'resolved' }),
+    R('dev-dark', '深色模式下图表看不清', '深色模式图表', 'me', ['me','dev'], 71 * 1440, ['dev','坐标线和文字换成浅色，两种模式都看过了'], { status: 'resolved' }),
     R('settings', '设置页信息架构', '设置页重排', 'me', ['me','arch'], 14, ['arch','「通知」单独成组，还是并进「账户」？'], { needBy: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', idle: true, sec: 0, branch: 'settings-ia', up: 42 }],
       msgs: [['me','@designer 设置页现在十四个入口平铺，重排一下。'],['arch','方案写在这张卡的 note 里：十四个入口收成四组。@你 「通知」单独成组，还是并进「账户」？']],
       choices: [['单独成组', true], ['并进账户', false]] }),
@@ -324,7 +326,7 @@ function data(now, H, R) {
     SEARCH_RESULTS: ['导出按钮在窄屏上被遮住', '设置页重排', '报价单第三版.xlsx'],
     TREE_PINS: ['发布 ' + REL, '设置页重排'],
     NEW_TAB_PAGES: ['文件夹', '日历', '搜索', '账户'],
-    START_PAGE: T.today, TAB3_PAGE: '设置页重排', PAGE_AGENTS: 'Agent 与机器', PAGE_SESSIONS: '会话', SERVER: S.where.server,
+    SESSION_TABS: ['export:dev', 'empty:arch', 'settings:arch'], PAGE_AGENTS: 'Agent 与机器', PAGE_SESSIONS: '会话', SERVER: S.where.server,
     ALFRED_CARD: 'Alfred · Ledger', SUGGEST_CARD: '导出回归用例',
     /* the overview's dispatch lines between agents (card 85aef998, note 407c83e2 section 2): who handed work to whom,
        from a comment on which card, in which conversation, the words, when. A script that opens another agent's

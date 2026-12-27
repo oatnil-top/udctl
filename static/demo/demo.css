@@ -1,6 +1,6 @@
 /* udctl homepage demo stylesheet. Forked verbatim from the conversation-sidebar POC, artifact
  T7hd3kAx9DW8DmLzj2GjhE version 1796580012-b502; everything the demo adds is at the end, after "demo additions". */
-/* layout: app shell = sidebar (agent strip, direct chat, sessions row, conversations) + main (page / thread / composer) */
+/* layout: app shell = sidebar (sessions row, one row per agent) + main (page / thread / composer / session) */
 :root{
   --bg:#ffffff; --panel:#ffffff; --ink:#0f1115; --muted:#5f6570; --line:#e4e6ea; --hover:#f3f4f6;
   --live:#0b8f60; --mine:#e9f1ff; --shadow:0 10px 30px rgba(15,17,21,.14);
@@ -196,13 +196,6 @@ button.cpill:hover,button.cpill[aria-expanded="true"]{background:var(--hover)}
 .rlive{position:absolute;right:5px;bottom:4px;width:8px;height:8px;border-radius:50%;background:var(--live);border:2px solid var(--panel)}
 .rmach{display:flex;gap:3px;padding:8px 0}
 .peek{left:66px}
-.chatcol{width:340px;flex-shrink:0;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
-.chatcol .msgs{gap:14px}
-.newchat{flex-shrink:0;display:flex;align-items:center;gap:8px;margin:8px 10px 10px;padding:0 10px;height:34px;border:1px solid var(--line);border-radius:8px;font-size:12px;min-width:0}
-.newchat:hover{background:var(--hover);border-color:var(--ink)}
-.ctxchip{display:inline-flex;align-items:center;gap:5px;max-width:100%;height:22px;padding:0 7px;border-radius:6px;border:1px dashed var(--line);font-size:11px;color:var(--muted)}
-.ctxchip[aria-pressed="true"]{border-style:solid;border-color:var(--ink);color:var(--ink);background:var(--hover)}
-@media (max-width:1000px){.chatcol{position:absolute;left:60px;top:0;bottom:0;z-index:6;box-shadow:var(--shadow)}}
 .foldkey{width:28px;height:28px;flex-shrink:0;position:relative;display:flex;border-radius:7px}
 .foldkey .ar{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:7px;background:var(--hover);color:var(--ink);opacity:0;transition:opacity .12s}
 .foldkey .mk{transition:opacity .12s}
@@ -225,7 +218,6 @@ button.cpill:hover,button.cpill[aria-expanded="true"]{background:var(--hover)}
 .rscroll>*{flex-shrink:0}
 .thist{display:flex;align-items:center;height:30px;margin-right:4px;opacity:.45}
 #tip{position:fixed;z-index:50;pointer-events:none;padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:12px;white-space:nowrap;display:none}
-.chatcol.in{width:auto;flex:1;border-right:0;position:static;box-shadow:none}
 .av.muted{position:relative;filter:grayscale(1) brightness(.55)}
 .av.muted:after{content:"";position:absolute;left:-2px;right:-2px;top:50%;border-top:2px solid #fff;transform:rotate(-45deg);box-shadow:0 0 0 1px var(--bg)}
 .hint{display:flex;align-items:flex-start;gap:8px;margin:6px 10px;padding:7px 10px;border-radius:8px;background:var(--hover);font-size:12px;line-height:1.45;color:var(--ink);flex-shrink:0}
@@ -253,8 +245,6 @@ button.cpill:hover,button.cpill[aria-expanded="true"]{background:var(--hover)}
 .sgrip{position:absolute;top:0;bottom:0;right:-3px;width:6px;cursor:col-resize;z-index:7}
 .sgrip:hover,.sgrip.on{background:var(--line)}
 @media (max-width:760px){.sgrip{display:none}}
-.sessline{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:12px;text-align:left}
-.sessline:hover{background:var(--hover)}
 .pp-item{width:100%}
 .pp-act{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:1px 7px;border:1px solid var(--line);border-radius:5px;font-size:11px;color:var(--ink);white-space:nowrap}
 .pp-act:hover{background:var(--hover)}
@@ -469,20 +459,9 @@ button.ov-fh:hover{background:var(--hover)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ov-links{color:#60a5fa}:root:not([data-theme="light"]) .ov-cap{border-color:#60a5fa;color:#93c5fd}:root:not([data-theme="light"]) .ov-th.you .ov-ts{color:#60a5fa}}
 :root[data-theme="dark"] .ov-links{color:#60a5fa}:root[data-theme="dark"] .ov-cap{border-color:#60a5fa;color:#93c5fd}:root[data-theme="dark"] .ov-th.you .ov-ts{color:#60a5fa}
 /* ---------- card 20659489: the sidebar after v0.210 and Alfred's chat ---------- */
-/* the agent strip: one line of faces that never scrolls with the list */
-.ags{flex-shrink:0;padding:6px 10px 8px;border-bottom:1px solid var(--line)}
-.ags-h{display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 2px 4px 12px;font-size:12px;color:var(--muted)}
-.ags-h:hover{color:var(--ink)}.ags-all{display:inline-flex;align-items:center;gap:2px;font-size:11px}
-.ags-r{display:flex;padding:0 3px;overflow:hidden}
-.ag{flex:0 0 46px;width:46px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;border-radius:7px}
-.ag-f{position:relative;display:flex}.ag-f .rlive{right:-3px;top:-3px}
-.ag-n{max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:13px;color:var(--muted)}
 .av.add{background:none;border:1px dashed var(--line);box-sizing:border-box;color:var(--muted)}
-.ags .hint{margin:4px 0 0}
-/* the direct chat row and the sessions row */
-.dc{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:6px 12px 8px 20px;border-left:2px solid transparent;text-align:left}
-.dc[aria-current="page"],.th-b[aria-current="page"]{border-left-color:var(--ink);background:var(--hover)}
-.dc-n{font-weight:500}
+/* the sessions row */
+.th-b[aria-current="page"]{border-left-color:var(--ink);background:var(--hover)}
 .sf{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .sf-b{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:28px;padding:0 6px 0 10px;border-radius:6px;font-size:12px;text-align:left}
 .sf-b[aria-expanded="true"] .chev{transform:rotate(90deg)}
@@ -502,7 +481,6 @@ button.ov-fh:hover{background:var(--hover)}
 .pinned .c-title{padding-right:20px}
 .th-line{margin:4px 14px;border-top:1px solid var(--line)}
 @media (hover:none){.th-pin[aria-pressed="false"]{display:none}}
-.rend{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:4px}
 .nt-d{font-size:11px;font-weight:400;color:var(--muted)}
 /* Alfred's chat: the list, the busy line and the box share one centred column */
 .dchat{position:relative}
@@ -517,3 +495,80 @@ button.ov-fh:hover{background:var(--hover)}
 @media (max-width:760px){.dchat .msgs{padding:18px 16px}.dchat .reply{padding:10px 16px 16px}.dban{padding:8px 16px}}
 /* the overview filling the whole page (its fullscreen key) */
 .ov-canvas.full{position:fixed;inset:0;z-index:50;background:var(--bg);border:0;border-radius:0;margin:0}
+/* ---------- card 20659489, product v0.212.0: agent list, title switcher, session tabs and windows, the Alfred window ---------- */
+/* one agent, one row (AgentList.tsx): on hover the pin takes the time's place */
+.al-r{position:relative}
+.al-b{position:relative;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:8px 14px 8px 20px;border-left:2px solid transparent;text-align:left}
+.al-b:hover{background:var(--hover)}.al-b[aria-current="page"]{border-left-color:var(--ink);background:var(--hover)}
+.al-b .c-dot{position:absolute;left:7px;top:50%;margin:-3px 0 0}
+.al-1{display:flex;align-items:baseline;gap:6px;min-width:0}.al-n{flex:0 1 auto}.al-o{font-size:11px;color:var(--muted);flex:0 1 auto}
+.al-t{margin-left:auto;padding-left:6px}
+.al-b.need .al-n,.al-b[aria-current="page"] .al-n{font-weight:700}
+.al-b .c-sub{white-space:nowrap}.al-need{flex-shrink:0;font-size:11px;font-weight:600;color:var(--ink)}
+.al-run{flex-shrink:0;display:inline-flex;align-items:center;gap:4px}
+.al-pin{position:absolute;right:8px;top:5px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:5px;color:var(--muted);opacity:0}
+.al-r:hover .al-pin,.al-pin:focus-visible,.al-b:focus-visible+.al-pin{opacity:1}
+.al-r:hover .al-b:has(+.al-pin) .al-t,.al-b:focus-visible:has(+.al-pin) .al-t{visibility:hidden}
+.al-pin:hover{color:var(--ink)}.al-pin[aria-pressed="true"]{opacity:1;color:var(--ink)}.al-pin[aria-pressed="true"] svg{fill:currentColor}
+.al-r.pinned .al-t{visibility:hidden}
+.al-all{margin-left:auto;display:inline-flex;align-items:center;gap:2px;min-width:0;font-size:12px;color:var(--muted)}.al-all:hover{color:var(--ink)}
+.al-new{margin-right:-6px}
+.al-add{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:8px 14px 8px 22px;font-size:12px;color:var(--muted)}.al-add:hover{background:var(--hover);color:var(--ink)}
+.av.noag{background:var(--hover);color:var(--muted)}
+@media (hover:none){.al-pin[aria-pressed="false"]{display:none}.al-r:not(.pinned) .al-t{visibility:visible!important}}
+/* the conversation header: its own width decides what it gives up, in the product's order (agent-switch.ts headerFit) */
+.col{container-type:inline-size;position:relative}
+.hd h1{display:flex;align-items:baseline;gap:8px;min-width:0}
+.hd-ag{max-width:160px;flex-shrink:0}.hd-sub .cardbtn{flex:0 1 auto}
+.hd-wait{color:var(--ink);font-weight:500}.nd{width:6px;height:6px;border-radius:50%;background:var(--ink);flex-shrink:0}
+.sw-dot,.hn,.m-end{display:none}
+@container (max-width:720px){.hd-wait{display:none}.sw-dot{display:block}}
+@container (max-width:620px){.hd-new .hl{display:none}}
+@container (max-width:480px){.hs{display:none}.hn{display:inline}.hd-end{display:none}.menu .m-end{display:block}.hd-ag{max-width:80px}}
+.dbtn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:6px;font-size:12px;white-space:nowrap;flex-shrink:0}.dbtn:hover{background:var(--hover)}
+@media (max-width:760px){.wide-only{display:none}}
+/* the title's list of conversations */
+.sw-b{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin-left:-6px;padding:1px 6px;border-radius:6px;font-weight:500}
+.sw-b:hover,.sw-b[aria-expanded="true"]{background:var(--hover)}.sw-b svg{flex-shrink:0;color:var(--muted)}
+.sw{position:absolute;z-index:30;left:16px;top:54px;width:min(480px,calc(100% - 16px));max-height:min(560px,66vh);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);overflow:hidden}
+@container (max-width:496px){.sw{left:8px}}
+.sw-s{flex-shrink:0;padding:8px 10px;border-bottom:1px solid var(--line)}
+.sw-s input{width:100%;height:30px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:13px}
+.sw-l{flex:1;min-height:0;overflow-y:auto;padding:4px 0}
+.sw-r{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:36px;padding:6px 14px 6px 12px;border-left:2px solid transparent;text-align:left}
+.sw-r:hover,.sw-m:hover{background:var(--hover)}.sw-r[aria-current="page"]{border-left-color:var(--ink);background:var(--hover);font-weight:600}
+.sw-r .b{font-weight:600}.sw-c{font-size:11px;font-weight:400;color:var(--muted)}.sw-p{display:flex;color:var(--muted)}
+.sw-m{display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;padding:8px 14px;font-size:12px;color:var(--muted)}.sw-m[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.sw :focus-visible{outline-offset:-2px}
+/* the tab strip: the open tab has the ink bar on top; past its narrowest the strip scrolls and the plus stays */
+.tabs{overflow:visible}
+.tabs-s{display:flex;align-items:flex-end;gap:2px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:36px}.tabs-s::-webkit-scrollbar{display:none}
+.wtab{min-width:124px;border-radius:0}.wtab.on{border-top-color:transparent}
+.wtab.on:before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:2px;background:var(--ink)}
+.stab-m{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;opacity:.6}.stab-m.idle{background:#d97706;opacity:1}
+/* a session's page */
+.sp{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.sp-top{height:36px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 8px 0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.sp-top .ic{width:26px;height:26px}.sp-n{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;margin-left:6px;font:12px/1.2 var(--mono);color:var(--muted)}.sp-id{font-size:9px;opacity:.7}
+.sp-place{height:26px}
+.sp-b{flex:1;min-height:0;display:flex}
+.sp-c{width:35%;flex-shrink:0;box-sizing:border-box;overflow-y:auto;padding:16px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.sp-c h2{margin:0;font-size:16px;font-weight:600}.sp-c p{margin:0;line-height:1.65}
+.sp-t{flex:1;min-width:0;display:flex;flex-direction:column}
+/* the same page in a small window of its own, moved by its title bar */
+.swin{position:absolute;z-index:44;width:min(620px,calc(100% - 24px));height:min(380px,calc(100% - 90px));display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.swin-t{height:28px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--hover);font-size:12px;font-weight:500;cursor:move;touch-action:none;user-select:none}
+.swin-x{width:12px;height:12px;border-radius:50%;background:#ec6a5e;color:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0}.swin-x:hover{color:#4d0000}
+.tmenu{position:fixed;right:auto;z-index:60;min-width:150px}
+.veil{position:absolute;inset:0;z-index:58;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.35)}
+.ask{width:min(360px,100%);box-sizing:border-box;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.ask p{margin:6px 0 16px;color:var(--muted);line-height:1.6}.ask>div{display:flex;justify-content:flex-end;gap:8px}
+.btn.fill{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* one line to Alfred, over whatever is open */
+.aq{position:absolute;z-index:46;left:50%;top:12%;transform:translateX(-50%);width:min(760px,calc(100% - 32px));max-height:76%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.aq-h{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}.aq-h .av{width:22px;height:22px;font-size:10px}.aq-h .lnk{margin-left:auto;font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+.aq-m{flex:1;min-height:60px;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.aq-i{display:flex;flex-direction:column;gap:2px;line-height:1.6}.aq-i.cont{margin-top:-8px}.aq-i .body{padding-left:25px}.aq-w{display:flex;align-items:center;gap:7px;font-size:12px}.aq-w .av{width:18px;height:18px;font-size:9px}
+.aq-f{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-top:1px solid var(--line)}.aq-f input{flex:1;min-width:0;height:30px;border:0;outline:none;background:transparent;font-size:14px}
+@media (max-width:760px){.swin{display:none}.aq-f input,.sw-s input{font-size:16px}.aq{top:8px;max-height:calc(100% - 16px)}}
+.cardbtn svg{flex-shrink:0}

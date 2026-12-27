@@ -1,27 +1,9 @@
 // sessions.js of the homepage demo: the sidebar's session rows and the overview board (card 4bc39a0c, design note
 // ebe93e71 sections 3 to 5 and 11; redrawn after the product v0.205.0 by card 85aef998, note 407c83e2 sections 2 and 7,
-// width corrected to 1052 by note b09af2c3; agents on your machine and the agent strip by card 20659489). Run: npm run test:demo
+// width corrected to 1052 by note b09af2c3; agents on your machine by card 20659489). Run: npm run test:demo
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sessions as SX, loadLang } from './load.mjs';
-
-// the starting workspace of one language, built the way ui.js boot() builds it (fixed clock, no browser)
-function workspace(lang) {
-  const L = loadLang(lang), now = new Date(2026, 11, 8, 10, 0);
-  const day = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
-  const H = {
-    agoAt: (back, h, m) => { const d = day(now); d.setDate(d.getDate() - back); d.setHours(h, m); return Math.max(1, Math.round((now - d) / 60000)); },
-    ago: (min) => new Date(now - min * 60000),
-    inDays: (n) => { const d = day(now); d.setDate(d.getDate() + n); return d; },
-    monthsBack: (n) => { const d = day(now); d.setDate(1); d.setMonth(d.getMonth() - n); return d; },
-  };
-  const R = (id, title, card, owner, parts, ago, last, extra) => ({ id, title, card, cardOwner: owner, parts, ago, last, status: 'open', ...(extra || {}) });
-  const D = L.data(now, H, R);
-  const cardOf = (r) => (r.direct ? D.ALFRED_CARD : r.shell || !r.card ? r.title : r.card);
-  const list = SX.sessionRows(D.ROWS, D.MEMBERS, { me: 'me', mac: L.S.where.mac, cardOf });
-  const agents = Object.keys(D.MEMBERS).filter((k) => D.MEMBERS[k].kind === 'agent' && D.MEMBERS[k].owner === 'me').map((k) => ({ id: k, name: D.MEMBERS[k].name }));
-  return { L, D, list, agents };
-}
+import { sessions as SX, workspace } from './load.mjs';
 
 for (const lang of ['zh', 'en']) {
   test(`${lang}: the starting data gives 4 working, 2 on standby, 3 agents at work`, () => {
@@ -59,7 +41,7 @@ for (const lang of ['zh', 'en']) {
     for (const a of agents) for (const k of ['desc', 'cli', 'dir']) assert.ok(D.MEMBERS[a.id][k], `${a.id} has no ${k}`);
   });
 
-  test(`${lang}: working agents come first, on the strip and the tiles, the rest in their own order`, () => {
+  test(`${lang}: working agents come first on the tiles, the rest in their own order`, () => {
     const { list, agents } = workspace(lang);
     assert.deepEqual(SX.runningFirst(agents, list).map((a) => a.id), ['alfred', 'dev', 'arch', 'tester', 'rel', 'docs', 'infra', 'blog']);
   });
@@ -173,10 +155,6 @@ test('folding: 8 items are all shown, 9 show 7 and a toggle; a picked tile past 
   assert.deepEqual([f.shown.length, f.hidden, f.foldable], [7, 2, true]);
   assert.equal(SX.foldList(ids(9), true).shown.length, 9);
   assert.deepEqual(SX.visibleTiles(ids(9), 'a8').shown, ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a8']);
-});
-
-test('the agent strip: 46 px a face and the last cell is "add"; never fewer than two faces', () => {
-  assert.deepEqual([280, 240, 390, 560, 100].map(SX.stripFit), [4, 3, 6, 10, 2]);
 });
 
 test('a dispatch capsule: 「@派工 · 12m」, hours past 60 minutes, or the sender ended', () => {

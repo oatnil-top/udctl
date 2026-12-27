@@ -29,7 +29,7 @@ var NARROW = [
   { sel: '.sv-row[data-id="drag"]', move: 600, hold: 0, stay: 5000 },
   { sel: '[data-act="paneClose"]', move: 600, hold: 0, stay: 1800 },
   { sel: '.back', move: 500, hold: 0, stay: 1200 },
-  { sel: '.dc[data-id="alfred"]', move: 600, hold: 0, stay: 2000 },
+  { sel: '.al-b[data-id="alfred"]', move: 600, hold: 0, stay: 2000 },
   { sel: '.opt[data-act="suggest"][data-i="1"]', move: 600, hold: 0, stay: 1100, send: true },
   { sel: '.back', move: 500, hold: 0, stay: 9000, arrive: true }
 ];

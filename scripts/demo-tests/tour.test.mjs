@@ -41,8 +41,8 @@ test('note 3: wide loop is 28.5 s the first time, 27.5 s after', () => {
   assert.equal(TR.timeline(TR.WIDE, TR.LEAD_NEXT).total, 27500);
 });
 
-test('narrow: through the sessions row and the direct chat, and the last look at the list outlasts dev\'s session', () => {
-  assert.deepEqual(TR.NARROW.map((s) => s.sel), ['.sf-b', '.sv-row[data-id="drag"]', '[data-act="paneClose"]', '.back', '.dc[data-id="alfred"]', '.opt[data-act="suggest"][data-i="1"]', '.back']);
+test('narrow: through the sessions row and Alfred\'s row, and the last look at the list outlasts dev\'s session', () => {
+  assert.deepEqual(TR.NARROW.map((s) => s.sel), ['.sf-b', '.sv-row[data-id="drag"]', '[data-act="paneClose"]', '.back', '.al-b[data-id="alfred"]', '.opt[data-act="suggest"][data-i="1"]', '.back']);
   const { appear, gone } = devTimes(), tl = TR.timeline(TR.NARROW, TR.LEAD_NEXT);
   const sent = tl.steps[TR.NARROW.findIndex((s) => s.send)].click, there = tl.steps[TR.NARROW.findIndex((s) => s.arrive)].click;
   assert.ok(there - sent <= appear - 200, `back ${there - sent} ms after the send, session at ${appear}`);

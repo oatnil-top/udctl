@@ -77,6 +77,15 @@ async function open(browser, lang, opts = {}) {
   });
   return { ctx, page };
 }
+// a conversation is reached the way a visitor does it: the agent's row, then its title's list (card 20659489)
+async function openConv(page, agent, id) {
+  await page.click(`.side .al-b[data-id="${agent}"]`);
+  if (!id) return;
+  await page.click('#main .sw-b');
+  await page.click(`#main .sw-r[data-id="${id}"]`);
+  await page.waitForSelector('#main .sw', { state: 'detached' });
+}
+const rowNumber = (page, agent, part) => page.evaluate(([a, p]) => { const e = document.querySelector(`.side .al-b[data-id="${a}"] ${p}`); return e ? parseInt(e.textContent, 10) || 1 : 0; }, [agent, part]);
 const lastScript = (page) => page.evaluate(() => { const r = [...document.querySelectorAll('#main .msgs [data-script]')].pop(); return r ? r.getAttribute('data-script') : null; });
 const replyCount = (page) => page.locator('#main .msgs [data-script]').count();
 async function sendAndWait(page, text, where) {
@@ -118,14 +127,17 @@ async function devHandoff(browser, lang, sentence) {
   const t0 = Date.now();
   await page.fill('#reply-input', sentence);
   await page.press('#reply-input', 'Enter');
-  await page.waitForSelector('.side .th-b[data-id^="spawn-"] .th-run', { timeout: 4000 });
+  // dev has two at work from the start; its row says three
+  await page.waitForFunction(() => parseInt(document.querySelector('.side .al-b[data-id="dev"] .al-run').textContent, 10) === 3, null, { timeout: 4000 });
   ok(`${lang} 2`, `dev's conversation running ${Date.now() - t0} ms after the send`);
   await page.waitForFunction((n) => parseInt(document.querySelector('.needbtn').textContent, 10) > n, n0, { timeout: 12000 });
   const at = Date.now() - t0;
   const n1 = await waitN();
   if (at < 8000 || at > 10500) fail(`${lang} 2`, `waiting count ${n0} -> ${n1} after ${at} ms, want about 9000`); else ok(`${lang} 2`, `waiting on you ${n0} -> ${n1} after ${at} ms`);
   if (shotDir) await page.screenshot({ path: path.join(shotDir, `w2-${lang}-dev-waiting.png`) });
-  await page.click('.side .th-b[data-id^="spawn-"]');
+  // dev's row leads to the newest one waiting; its header says how many more of dev's wait
+  await openConv(page, 'dev');
+  if (!(await page.locator('#main .hd-wait').count())) fail(`${lang} 2`, "no '1 more waiting' in the header of dev's new conversation");
   await page.waitForSelector('#main .opts .opt');
   if (!(await page.locator('#main .msgs > .sess').count())) fail(`${lang} 2`, "no session row in dev's conversation");
   await page.click('#main .opts .opt >> nth=0');
@@ -138,7 +150,7 @@ async function devHandoff(browser, lang, sentence) {
 async function machineSession(browser, lang) {
   // dev in its "board drag" conversation: the session row ticks, the open terminal writes line by line
   const { ctx, page } = await open(browser, lang);
-  await page.click('.side .th-b[data-id="drag"]');
+  await openConv(page, 'dev', 'drag');
   await page.click('#main .hbtn[data-act="stream"]');
   const said = lang === 'zh' ? '再跑一遍看看' : 'run it again please';
   const firstMsg = () => page.evaluate(() => document.querySelector('#main .msgs > .msg .body').textContent);
@@ -165,7 +177,7 @@ async function stopIt(browser, lang) {
   // in a conversation with dev: Alfred's chat has no stop
   const { ctx, page } = await open(browser, lang);
   if (await page.locator('#main [data-act="stop"]').count()) fail(`${lang} 4`, "a stop key in Alfred's chat");
-  await page.click('.side .th-b[data-id="drag"]');
+  await openConv(page, 'dev', 'drag');
   await page.waitForSelector('#main .msgs:not(.dchat .msgs)');
   await page.fill('#reply-input', lang === 'zh' ? '现在进度怎么样了' : 'any progress?');
   await page.press('#reply-input', 'Enter');
@@ -204,7 +216,7 @@ async function typingThrough(browser, lang) {
   value += '导入问题';
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => { const el = document.getElementById('reply-input'); return { same: el === window.__box, value: el.value, caret: el.selectionStart, focused: document.activeElement === el, comp: window.__comp }; });
-  const waits = await page.evaluate(() => !!document.querySelector('.side .th-b[data-id^="spawn-"] .th-need'));
+  const waits = (await rowNumber(page, 'dev', '.al-need')) === 2; // one from the start, and the one that just landed
   if (!r.same) fail(`${lang} 5`, 'the reply box was rebuilt while replies arrived');
   if (r.value !== value) fail(`${lang} 5`, `text changed: ${JSON.stringify(r.value)} vs ${JSON.stringify(value)}`);
   if (r.caret !== value.length) fail(`${lang} 5`, `caret at ${r.caret}, want ${value.length}`);
@@ -218,7 +230,7 @@ async function typingThrough(browser, lang) {
 
 async function teammates(browser, lang) {
   const { ctx, page } = await open(browser, lang);
-  await page.click('.side .th-b[data-id="demo"]');
+  await openConv(page, 'none');
   await page.fill('#reply-input', lang === 'zh' ? '好的，我来准备' : 'Sure, I will prepare them');
   await page.press('#reply-input', 'Enter');
   await page.waitForTimeout(200);
@@ -301,12 +313,17 @@ async function titles(browser, lang) {
   const title = zh ? '提醒我周五前把报价单发出去，别忘了 Le' : 'Remind me to send…';
   if (!reply.includes(title) || (zh && reply.includes('…'))) fail(`${lang} 10`, `card title in reply ${JSON.stringify(reply)}, want ${JSON.stringify(title)}`); else ok(`${lang} 10`, `card title ${title}`);
   await sendAndWait(page, zh ? '导入第 200 行开始报错，找人看看是怎么回事儿' : 'Import fails from row 200, get someone on it', `${lang} 10`);
-  expect('spawned conversation', await page.locator('.side .th-b[data-id^="spawn-"] .c-title').first().textContent(), zh ? '导入第 200 行开始报错，找人看看是怎' : 'Import fails from…');
+  // it does not wait on anyone yet, so dev's row leads elsewhere: read its name in the title's list
+  await openConv(page, 'dev');
+  await page.click('#main .sw-b');
+  const spawned = await page.locator('#main .sw-r[data-id^="spawn-"] .c-main .t').first().textContent();
+  await page.keyboard.press('Escape');
+  expect('spawned conversation', spawned, zh ? '导入第 200 行开始报错，找人看看是怎' : 'Import fails from…');
   await page.click('[data-act="wnew"]'); // card 4bc39a0c: the tab strip's plus is the way to a new conversation
   await page.click('.nt-tile[data-to="docs"]'); // to Alfred it would go into his one chat
   await page.fill('#compose-input', zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一下' : 'Summarise what is still open for next week');
   await page.press('#compose-input', 'Enter');
-  expect('new conversation', await page.locator('.side .th-b[data-id^="new-"] .c-title').first().textContent(), zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一...' : 'Summarise what is still…');
+  expect('new conversation', await page.locator('#main .hd h1 .t').textContent(), zh ? '帮我看看下周的发布计划还有哪些事情没有做完，列一...' : 'Summarise what is still…');
   await ctx.close();
 }
 
@@ -346,7 +363,7 @@ async function overviewFollows(browser, lang, sentence) {
 async function sendToOnce(browser, lang) {
   const where = `${lang} 12`, zh = lang === 'zh';
   const { ctx, page } = await open(browser, lang);
-  await page.click('.wtab-b[data-id="3"]'); // export: dev and tester, tester unsubscribed in the header
+  await openConv(page, 'dev'); // export: dev and tester, tester unsubscribed in the header
   await page.waitForSelector('#reply-input');
   const row = () => page.evaluate(() => { const s = document.querySelector('.reply .st-sum'); return { text: s.textContent, open: s.getAttribute('aria-expanded'), pills: [...document.querySelectorAll('.reply .sendto .rcp')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')) }; });
   const a = await row();

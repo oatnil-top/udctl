@@ -55,10 +55,8 @@ function runningOf(list) { return list.filter(function (x) { return x.state === 
 function workingAgents(list) { var seen = {}; runningOf(list).forEach(function (x) { seen[x.actor] = 1; }); return Object.keys(seen).length; }
 function runningBy(list, actor) { return runningOf(list).filter(function (x) { return x.actor === actor; }).length; }
 
-/* the agent strip and the new tab's tiles list working agents first; a stable sort (product lib/agents running-first) */
+/* the new tab's tiles list working agents first; a stable sort (product lib/agents running-first) */
 function runningFirst(agents, list) { return agents.filter(function (a) { return runningBy(list, a.id); }).concat(agents.filter(function (a) { return !runningBy(list, a.id); })); }
-/* how many faces the strip shows at this width: 46 px each, the last cell is 「add」 (product stripFit) */
-function stripFit(width) { return Math.max(2, Math.floor((width - 26) / 46) - 1); }
 
 /* One folding rule for long agent lists (product lib/fold-list.ts, card 549b1ec0): the new-conversation tiles and the
    overview's agent lists show the first `limit` (7) and fold the rest behind a "show all N" toggle; one item over the
@@ -446,7 +444,7 @@ function agoShort(at, now) { var m = Math.max(0, Math.floor((now - at) / 60000))
 /* 「@派工 · 12m」, or 「派工 · 发起会话已结束」 once the sending session has ended. ov: T.ov */
 function capsuleText(l, live, now, ov) { return !live ? ov.capEnded : ov.capDispatch(ov.dispComment, agoShort(l.at, now)); }
 
-var DemoSessions = { foldList: foldList, visibleTiles: visibleTiles, state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy, runningFirst: runningFirst, stripFit: stripFit,
+var DemoSessions = { foldList: foldList, visibleTiles: visibleTiles, state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy, runningFirst: runningFirst,
   nameWidth: nameWidth, ringPlaces: ringPlaces, spreadAngles: spreadAngles, arrowPolygon: arrowPolygon, nameBox: nameBox, layoutAgentGraph: layoutAgentGraph,
   boardGeometry: boardGeometry, widenAgentColumn: widenAgentColumn, layout: layout, edgePath: edgePath,
   stepFactor: stepFactor, fitScale: fitScale, clampView: clampView, fitView: fitView, embedStartView: embedStartView, EMBED_MIN: EMBED_MIN, zoomAt: zoomAt, panBy: panBy, agoShort: agoShort, capsuleText: capsuleText,

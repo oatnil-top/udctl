@@ -8,6 +8,7 @@
      data.en.js    the same shape, the same stories rewritten in English (not a line-by-line translation)
      engine.js     what happens after a message is sent; W2 puts the replies there
      sessions.js   the sidebar's session rows and the overview board, pure (card 4bc39a0c)
+     agents.js     the sidebar's agent list and the title switcher, pure (card 20659489)
      tour.js       the auto tour's step tables and state machine, pure (card 4d34dcff); executed near the end of this file
      ui.js         this file: state, drawing, events. Holds no user-facing text of its own: every
                    visible string comes from T, every row/card/member from D, so a stray Chinese line
@@ -17,6 +18,7 @@
 'use strict';
 var L = window.DEMO, T = L.T;
 var SX = window.DemoSessions; /* sessions.js: sidebar session rows and the overview board, pure (card 4bc39a0c) */
+var AG = window.DemoAgents; /* agents.js: the agent list and the title switcher, pure (card 20659489) */
 var PARAMS = new URLSearchParams(location.search);
 var EMBED = PARAMS.get('embed') === '1'; /* inside the homepage iframe: never move focus on load (note 4.8) */
 
@@ -52,11 +54,14 @@ function R(id, title, card, owner, parts, ago, last, extra) {
   return r;
 }
 function initialState() {
-  return { note: 'closed', noteMax: false, noteText: '', hints: { agents: true, rail: true }, sideUsed: false, newAgent: false, pins: [], mute: { 'export:tester': true }, sendOff: {}, sendOpen: {}, stMenu: null, tagAdd: null, ntMore: false, tabs: [], tabId: 2, tabSeq: 4, sessOpen: false, ovOnly: null, ovView: null, ovFull: false, ovRest: false, ovLone: false, ntMode: 'chat', flash: null, chat: null, sv: 'conv', page: D.PAGE_SESSIONS, blk: { boards: true }, fold: {}, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, dismissed: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false, 
+  return { note: 'closed', noteMax: false, noteText: '', hints: { rail: true }, sideUsed: false, newAgent: false, pins: [], apins: [], swOpen: false, swMonths: {}, swQ: '', mute: { 'export:tester': true }, sendOff: {}, sendOpen: {}, stMenu: null, tagAdd: null, ntMore: false, tabs: [], tabId: 2, tabSeq: 2,
+    /* sessions open as tabs after the page tabs, by key (conversation:agent); stab = the one showing; swins = moved into a small
+       window; ask = the one whose closing is being asked about; tmenu = a session tab's right-click menu */
+    stabs: D.SESSION_TABS.slice(), stab: null, swins: [], ask: null, tmenu: null, quick: false, mob: false, sessOpen: false, ovOnly: null, ovView: null, ovFull: false, ovRest: false, ovLone: false, ntMode: 'chat', flash: null, sv: 'conv', page: D.PAGE_SESSIONS, blk: { boards: true }, fold: {}, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, dismissed: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
     /* starting screen (card 20659489): the sessions overview in tab 2, the sidebar on conversations with its sessions
        row folded; at 760 and below the same state shows only the sidebar (the product has no overview there).
        conv stays 'alfred' for "back to a conversation" */
-    view: 'home', conv: 'alfred', to: null, order: [], picked: {} };
+    view: 'home', conv: 'alfred', under: null, to: null, order: [], picked: {} };
 }
 function boot() {
   NOW = new Date();
@@ -65,8 +70,6 @@ function boot() {
   /* a session has no name of its own: it shows the title of the thread it is on */
   ROWS.forEach(function (r) { (r.sessions || []).forEach(function (x) { x.name = r.title; }); });
   var sw = S && S.sw; S = initialState(); S.sw = sw; /* the width the visitor dragged outlives a reset */
-  /* working agents first, taken once: the faces do not change places while you look (product agent-strip.ts) */
-  S.strip = SX.runningFirst(myAgents(), sessList()).map(function (a) { return a.id; });
   refreshOrder();
 }
 /* desktop (tabs) above 760, web (no tabs, saves 36px) at 760 and below; replaces the POC's footer toggle (note 4.2) */
@@ -107,8 +110,8 @@ function clock(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ':'
 /* a session's mark in every list: spinning ring = working, hollow circle = on standby, tick = ended (sessions.js state) */
 function sessMark(s, n) { var st = SX.state(s); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, n) + '</span>' : st === 'idle' ? '<span class="idlem" style="display:flex">' + svg(I.circle, n) + '</span>' : svg(I.check, n); }
 function sessWord(s) { var st = SX.state(s); return st === 'run' ? T.running : st === 'idle' ? T.idle : T.ended; }
-/* ---------- the conversation list: flat, one row per conversation (card 20659489; product ThreadList.tsx, ThreadRow.tsx) ---------- */
-/* Alfred's chat (row.direct) is not in it: it has its own row under 「direct chats」 */
+/* ---------- the page of all conversations: flat, one row per conversation (card 20659489; product ThreadList.tsx, ThreadRow.tsx) ---------- */
+/* Alfred's chat (row.direct) is not in it: his row in the agent list is the way there */
 function threads() { return ROWS.filter(function (r) { return !r.direct; }); }
 function runners(row) {
   var out = (row.sessions || []).filter(function (s) { return s.run; }).map(function (s) { return s.actor; });
@@ -147,36 +150,49 @@ function threadRows(filter, avMax) {
   if (!l.pinned.length && !l.rest.length) return '<div class="mu" style="padding:10px 20px;font-size:12px">' + esc(filter === 'need' ? T.noneWaiting : T.noConvs) + '</div>';
   return l.pinned.map(draw1).join('') + (l.pinned.length && l.rest.length ? '<div class="th-line"></div>' : '') + l.rest.map(draw1).join('');
 }
-function threadList() {
-  var n = needTotal();
-  return '<div class="blk"><span class="mu" style="flex-shrink:0">' + esc(T.vConv) + '</span>'
-    + (n || S.sideNeed ? '<button class="needbtn" data-act="sideNeed" aria-pressed="' + S.sideNeed + '" title="' + esc(S.sideNeed ? T.showAll : T.onlyWaiting) + '"><span class="nd"></span>' + esc(T.waitingChip(n)) + '</button>' : '')
-    /* with a tab strip the plus there opens a new conversation, so this one is drawn only without it (product ConversationTree) */
-    + (isWeb() ? '<button class="ic" style="flex-shrink:0;width:24px;height:24px;margin:0 -4px 0 auto" data-act="compose" data-to="" title="' + esc(T.newConv) + '" aria-label="' + esc(T.newConv) + '">' + svg(I.plus, 14) + '</button>' : '') + '</div>'
-    + threadRows(S.sideNeed ? 'need' : 'open', 4)
-    + '<button class="more" style="padding-left:20px" data-act="all">' + esc(T.openAllPage) + '</button>';
+/* ---------- the agent list (card 20659489; product components/sidebar/AgentList.tsx, agent-rows.ts): one agent, one row ---------- */
+function W() { return { rows: ROWS, members: MEMBERS, me: ME, runners: runners }; }
+function agentName(id) { return id === AG.NONE ? T.al.none : MEMBERS[id].name; }
+function agentAv(id, dot) { return id === AG.NONE ? '<span class="av agent noag">' + svg(I.chat, 14) + (dot ? '<span class="dot"></span>' : '') + '</span>' : avatar(id, dot); }
+/* whose conversation the main area shows: the agent it was opened from, else the conversation's own */
+function curAgent() {
+  if (S.view === 'compose') return S.to;
+  if (S.view !== 'thread') return null;
+  var r = curRow(); return S.under && AG.isUnder(W(), r, S.under) ? S.under : AG.agentOf(W(), r);
 }
-/* ---------- above the list: the agent strip, the direct chat, the sessions row ---------- */
-/* a click on Alfred always leads to his one chat; on any other agent, to a new conversation with it */
-function agentTo(id) { return MEMBERS[id].direct ? ' data-act="open" data-id="' + id + '"' : ' data-act="compose" data-to="' + id + '"'; }
-function sideWidth() { return isWeb() ? window.innerWidth : S.sw || 280; }
-/* the sidebar's width changed: as many faces as fit now */
-function fitStrip() { var g = document.querySelector('.ags'); if (g) g.outerHTML = agentStrip(); }
-function agentStrip() {
-  var list = sessList(), ids = myAgents().map(function (a) { return a.id; });
-  var order = S.strip.concat(ids.filter(function (id) { return S.strip.indexOf(id) < 0; }));
-  return '<div class="ags"><button class="ags-h" data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '" title="' + esc(T.strip.open) + '"><span>' + esc(T.strip.title) + '</span><span class="ags-all">' + esc(T.strip.all(ids.length)) + svg(I.chev, 11) + '</span></button><div class="ags-r">'
-    + order.slice(0, SX.stripFit(sideWidth())).map(function (id) {
-      var m = MEMBERS[id], r = SX.runningBy(list, id), tip = (m.direct ? T.chat.direct(m.name) : T.strip.newWith(m.name, m.desc)) + (r ? T.strip.running(r) : '');
-      return '<button class="ag hov"' + agentTo(id) + ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"><span class="ag-f">' + avatar(id, false) + (r ? '<span class="rlive top"></span>' : '') + '</span><span class="ag-n">' + esc(m.name) + '</span></button>'; }).join('')
-    + '<button class="ag hov" data-act="addAgent" title="' + esc(T.strip.addTip) + '" aria-label="' + esc(T.strip.addTip) + '"><span class="ag-f"><span class="av agent add">' + svg(I.plus, 13) + '</span></span><span class="ag-n">' + esc(T.strip.add) + '</span></button></div>'
-    + hintBox('agents') + '</div>';
+function needWords(r) { return !r.needs ? '' : r.needs === 1 ? T.row.waiting : T.al.waitingMany(r.needs); }
+/* the last thing said, by whom when it was not this agent; its description when nothing was */
+function lastWords(r) {
+  if (!r.last) return MEMBERS[r.id].desc || T.al.never;
+  var who = r.last.last[0], text = r.last.last[1];
+  return who === r.id ? text : who === ME ? T.chat.mine(text) : T.al.said(MEMBERS[who].name, text);
 }
-function directChats() {
-  return '<div class="blk"><span class="mu">' + esc(T.chat.section) + '</span></div>' + ROWS.filter(function (r) { return r.direct; }).map(function (r) {
-    var cur = S.view === 'thread' && S.conv === r.id, who = othersOf(r)[0];
-    return '<button class="dc hov" data-act="open" data-id="' + r.id + '"' + (cur ? ' aria-current="page"' : '') + '>' + avatar(who, false) + '<span class="c-main"><span class="dc-n">' + esc(r.title) + '</span><span class="c-sub"><span class="t">' + esc(r.last[0] === ME ? T.chat.mine(r.last[1]) : r.last[1]) + '</span></span></span></button>';
-  }).join('');
+function agentRow(r, cur) {
+  var m = MEMBERS[r.id], none = r.id === AG.NONE, need = needWords(r), here = cur === r.id, name = agentName(r.id), pinTip = r.pinned ? T.row.unpin(name) : T.row.pin(name);
+  return '<div class="al-r' + (r.pinned ? ' pinned' : '') + '"><button class="al-b' + (need ? ' need' : '') + '" data-act="agent" data-id="' + esc(r.id) + '"' + (here ? ' aria-current="page"' : '') + '>'
+    + (need ? '<span class="c-dot"></span>' : '') + agentAv(r.id)
+    + '<span class="c-main"><span class="al-1"><span class="t al-n">' + esc(name) + '</span>' + (!none && m.owner !== ME ? '<span class="t al-o">' + esc(T.owns(firstName(m.owner))) + '</span>' : '')
+    + '<span class="mono al-t">' + esc(r.last ? r.last.when : '') + '</span></span>'
+    + '<span class="c-sub">' + (need ? '<span class="al-need">' + esc(need) + '</span>' : '')
+    + (r.running ? '<span class="al-run"><span class="live"></span>' + esc(r.running > 1 ? T.al.runningMany(r.running) : T.al.running) + '</span>' : '')
+    + '<span class="t al-w">' + esc(lastWords(r)) + '</span></span></span></button>'
+    + (none ? '' : '<button class="al-pin" data-act="agentPin" data-id="' + esc(r.id) + '" aria-pressed="' + r.pinned + '" title="' + esc(pinTip) + '" aria-label="' + esc(pinTip) + '">' + svg(I2.pin, 13) + '</button>') + '</div>';
+}
+function agentList() {
+  var rows = AG.agentRows(W(), S.apins), n = needTotal(), cur = curAgent(), shown = S.sideNeed ? rows.filter(function (r) { return r.needs; }) : rows;
+  return '<div class="blk"><span class="mu" style="flex-shrink:0">' + esc(T.al.title) + '</span>'
+    + (n || S.sideNeed ? '<button class="needbtn" data-act="sideNeed" aria-pressed="' + S.sideNeed + '" title="' + esc(S.sideNeed ? T.showAll : T.al.onlyWaiting) + '"><span class="nd"></span>' + esc(T.waitingChip(n)) + '</button>' : '')
+    + '<button class="al-all" data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '" title="' + esc(T.al.openPage) + '"><span class="t">' + esc(T.al.all(myAgents().length)) + '</span>' + svg(I.chev, 11) + '</button>'
+    /* with a tab strip the plus there opens a new conversation, so this one is drawn only without it */
+    + (isWeb() ? '<button class="ic al-new" data-act="compose" data-to="" title="' + esc(T.newConv) + '" aria-label="' + esc(T.newConv) + '">' + svg(I.plus, 14) + '</button>' : '') + '</div>'
+    + shown.map(function (r) { return agentRow(r, cur); }).join('')
+    + (S.sideNeed ? (shown.length ? '' : '<div class="mu" style="padding:10px 20px;font-size:12px">' + esc(T.al.noneWaiting) + '</div>')
+      : '<button class="al-add" data-act="addAgent"><span class="av agent add">' + svg(I.plus, 13) + '</span>' + esc(T.al.add) + '</button><button class="more" style="padding-left:20px" data-act="all">' + esc(T.openAllPage) + '</button>');
+}
+/* where a click on an agent goes, as arguments of go() / openBg() */
+function agentDest(id) {
+  var t = AG.target(W(), id);
+  return t.conv ? ['thread', { conv: t.conv, under: id, pane: null, full: false, menu: false }] : t.compose ? ['compose', { to: t.compose }] : ['all'];
 }
 /* one row; opened, it lists the sessions in place. Folded again on every load (product SessionsFold.tsx) */
 function sessFold() {
@@ -190,8 +206,8 @@ function sessFold() {
 /* one sidebar, three views switched in place: conversations, folders, pages. Nothing opens a second column. */
 function viewBody(v) {
   if (v === 'tree') return treeBody();
-  if (v === 'pages') return '<div class="scroll"><div class="pages">' + PAGES.map(function (p) { return navRow(p[0], IS[p[1]]); }).join('') + '</div>' + BLOCKS.map(sideBlock).join('') + '</div>';
-  return '<div class="scroll">' + directChats() + sessFold() + threadList() + '</div>';
+  if (v === 'pages') return '<div class="scroll" data-v="pages"><div class="pages">' + PAGES.map(function (p) { return navRow(p[0], IS[p[1]]); }).join('') + '</div>' + BLOCKS.map(sideBlock).join('') + '</div>';
+  return '<div class="scroll" data-v="conv">' + sessFold() + agentList() + '</div>';
 }
 function views() { return [['conv', T.vConv, 'chat'], ['tree', T.vTree, 'tree'], ['pages', T.vPages, 'grid']]; }
 function viewIcon(v) { return v[0] === 'conv' ? I.chat : IS[v[2]]; }
@@ -211,43 +227,22 @@ function sessLine(x) {
     + '<span class="sv-l2">' + miniAv(x.actor) + '<span style="flex-shrink:0">' + esc(MEMBERS[x.actor].name) + '</span>' + (x.card && x.card !== x.name ? '<span class="t">· ' + esc(x.card) + '</span>' : '')
     + '<span class="where" style="margin-left:auto">' + esc(x.where) + '</span></span></button>';
 }
-/* ---------- the rail (folded sidebar): people only, Alfred first ---------- */
-function railPeople() {
-  var by = {};
-  ROWS.filter(function (r) { return r.status === 'open'; }).forEach(function (r) {
-    var others = othersOf(r), run = runners(r);
-    others.forEach(function (p) {
-      var g = by[p] || (by[p] = { id: p, needN: 0, workN: 0, ago: Infinity });
-      if (needsMe(r) && (p === r.needBy || others.indexOf(r.needBy) < 0)) g.needN += 1;
-      if (run.indexOf(p) >= 0) g.workN += 1;
-      g.ago = Math.min(g.ago, r.ago);
-    });
-  });
-  var first = function (g) { return MEMBERS[g.id].direct ? 1 : 0; };
-  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (first(b) - first(a)) || ((b.needN > 0) - (a.needN > 0)) || (a.ago - b.ago); });
-}
-var RAIL_CAP = 6;
+/* ---------- the rail (folded sidebar): the agent list's rows as cells, in its order, each going where its row goes ---------- */
 function railConv() {
-  var all = railPeople(), cur = S.view === 'thread' ? curRow() : null, rest = all.length - Math.min(all.length, RAIL_CAP), run = SX.runningOf(sessList()).length;
-  var cell = function (act, body, tip, on) { return '<button class="cell' + (on ? ' on' : '') + '" style="height:28px" ' + act + ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + body + '</button>'; };
-  return '<div class="rscroll">' + all.slice(0, RAIL_CAP).map(function (g) {
-    var m = MEMBERS[g.id], here = cur && cur.parts.indexOf(g.id) >= 0, tip = m.name + (g.needN ? T.sep + T.waitN(g.needN) : '') + (g.workN ? T.sep + T.runN(g.workN) : '');
-    return '<button class="rcell' + (here ? ' here' : '') + '"' + (m.direct ? agentTo(g.id) : ' data-act="peek" data-v="m:' + g.id + '" aria-expanded="' + (S.peek === 'm:' + g.id) + '"') + ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + avatar(g.id, g.needN > 0) + (g.workN > 0 ? '<span class="rlive' + (g.needN > 0 ? ' top' : '') + '"></span>' : '') + '</button>' + (m.direct ? '<span class="rsep" style="width:14px;margin:1px 0"></span>' : '');
+  var run = SX.runningOf(sessList()).length, cur = curAgent();
+  var cell = function (act, body, tip, on) { return '<button class="cell' + (on ? ' on' : '') + '" style="height:32px" ' + act + ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + body + '</button>'; };
+  return '<div class="rscroll">' + AG.agentRows(W(), S.apins).map(function (r) {
+    var need = needWords(r), tip = [agentName(r.id), need, r.running ? T.runN(r.running) : ''].filter(Boolean).join(T.sep);
+    return '<button class="rcell' + (cur === r.id ? ' here' : '') + '" data-act="agent" data-id="' + esc(r.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + agentAv(r.id, !!need) + (r.running ? '<span class="rlive' + (need ? ' top' : '') + '"></span>' : '') + '</button>';
   }).join('')
-    + cell('data-act="peek" data-v="conv" aria-expanded="' + (S.peek === 'conv') + '"', rest > 0 ? '<span style="font-size:11px">+' + rest + '</span>' : svg(I.chat, 16), T.allConvs) + '</div>'
-    + '<div class="rend">' + cell('data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '"', svg(IS.bot, 16), T.strip.page, S.view === 'home' && S.page === D.PAGE_AGENTS)
-    + cell('data-act="page" data-p="' + esc(D.PAGE_SESSIONS) + '"', svg('<path d="M3 12h4l3 8 4-16 3 8h4"/>', 16) + (run ? '<span class="rlive"></span>' : ''), T.foldRow.railTip(run), S.view === 'home' && S.page === D.PAGE_SESSIONS) + '</div>';
-}
-/* a person's flyout: the open conversations they are in, as the same flat rows, and for an agent a way to start one */
-function railPerson(id) {
-  var m = MEMBERS[id], rows = threads().filter(function (r) { return r.status === 'open' && r.parts.indexOf(id) >= 0; }).sort(function (a, b) { return S.order.indexOf(a.id) - S.order.indexOf(b.id); });
-  return '<div class="scroll" style="padding-top:8px">' + rows.map(function (r) { return threadRow(r, 4); }).join('') + '</div>'
-    + (m.kind === 'agent' ? '<button class="newchat" data-act="chatNew" data-to="' + id + '">' + svg(I.plus, 13) + esc(T.chatWith(m.name)) + (ctxNow() ? '<span class="mu t" style="margin-left:auto;font-size:11px">' + esc(T.withCard(ctxNow())) + '</span>' : '') + '</button>' : '');
+    + cell('data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '"', svg(IS.bot, 16), T.al.page, S.view === 'home' && S.page === D.PAGE_AGENTS)
+    + cell('data-act="page" data-p="' + esc(D.PAGE_SESSIONS) + '"', svg('<path d="M3 12h4l3 8 4-16 3 8h4"/>', 16) + (run ? '<span class="rlive top"></span>' : ''), T.foldRow.railTip(run), S.view === 'home' && S.page === D.PAGE_SESSIONS) + '</div>';
 }
 function sidebar() {
   if (S.rail) {
-    var pk = S.peek, person = pk && pk.indexOf('m:') === 0 ? pk.slice(2) : null;
+    var pk = S.peek;
     return '<div class="rail"><button class="cell" style="margin-top:4px;height:32px" data-act="rail" title="' + esc(T.expandSide) + '" aria-label="' + esc(T.expandSide) + '">' + svg(I.unfold, 17) + '</button>'
+      + '<button class="cell' + (S.quick ? ' on' : '') + '" data-act="quick" data-tip="' + esc(T.aq.title) + '" aria-label="' + esc(T.aq.title) + '">' + svg(SPARK, 18) + '</button>'
       + '<button class="cell" data-act="panel" data-k="search" title="' + esc(T.search) + '" aria-label="' + esc(T.search) + '">' + svg(I.search, 18) + '</button>'
       + '<button class="cell' + (S.note !== 'closed' ? ' on' : '') + '" data-act="note" data-tip="' + esc(T.quickNote) + '" aria-label="' + esc(T.quickNote) + '">' + svg(PEN, 18) + '</button>'
       + '<span class="rsep"></span>'
@@ -263,19 +258,20 @@ function sidebar() {
         + '<button class="cell" style="height:28px;font-size:11px" data-act="peek" data-v="pages" aria-expanded="' + (S.peek === 'pages') + '" data-tip="' + esc(T.allPagesBlocks) + '" aria-label="' + esc(T.allPagesBlocks) + '">' + esc(T.all) + '</button></div>')
       + '<span class="rmach" title="' + esc(T.machinesTip) + '" style="margin-top:auto;padding-bottom:4px"><span class="sdot run"></span><span class="sdot run"></span><span class="sdot"></span></span>'
       + '</div>'
-      + (S.chat ? chatColumn() : '') + (S.peek ? '<div class="peek"><div class="peek-hd"><span class="t" style="flex:1">' + esc(pk === 'tree' ? T.vTree : pk === 'pages' ? T.vPages : person ? MEMBERS[person].name : T.vConv) + '</span><button class="dock" data-act="dock" title="' + esc(T.dockTip) + '">' + svg(I2.pin, 12) + esc(T.dock) + '</button></div>' + (person ? railPerson(person) : viewBody(pk)) + '</div>' : '') + floatPanel().replace(/left:320px/, 'left:76px');
+      + (S.peek ? '<div class="peek"><div class="peek-hd"><span class="t" style="flex:1">' + esc(pk === 'tree' ? T.vTree : pk === 'pages' ? T.vPages : T.vConv) + '</span><button class="dock" data-act="dock" title="' + esc(T.dockTip) + '">' + svg(I2.pin, 12) + esc(T.dock) + '</button></div>' + viewBody(pk) + '</div>' : '') + floatPanel().replace(/left:320px/, 'left:76px');
   }
   return '<div class="side"><div class="sgrip" title="' + esc(T.resizeTip) + '"></div><div class="brand" style="padding-left:16px;gap:8px"><span class="mark" role="img" aria-label="udctl" title="udctl"><svg class="mk" width="28" height="28" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="16" fill="var(--ink)"/><path d="M20 20V40C20 46.6 25.4 52 32 52C38.6 52 44 46.6 44 40V20" stroke="var(--bg)" stroke-width="8" stroke-linecap="round"/><circle cx="32" cy="34" r="4" fill="var(--bg)"/></svg></span>'
+    + '<button class="ic' + (S.quick ? ' on' : '') + '" data-act="quick" title="' + esc(T.aq.title) + '" aria-label="' + esc(T.aq.title) + '">' + svg(SPARK, 16) + '</button>'
     + '<button class="ic' + (S.float === 'search' ? ' on' : '') + '" data-act="panel" data-k="search" title="' + esc(T.searchK) + '" aria-label="' + esc(T.search) + '">' + svg(I.search, 16) + '</button>'
     + '<button class="ic' + (S.note !== 'closed' ? ' on' : '') + '" data-act="note" title="' + esc(T.quickNote) + '" aria-label="' + esc(T.quickNote) + '">' + svg(PEN, 16) + '</button>'
     + '<button class="ic" data-act="rail" title="' + esc(T.foldSide) + '" aria-label="' + esc(T.foldSide) + '">' + svg(I.fold, 17) + '</button></div>'
-    + (S.chat ? chatColumn().replace('<div class="chatcol">', '<div class="chatcol in">') : '<div class="vtabs" role="tablist">' + views().map(function (v) {
+    + '<div class="vtabs" role="tablist">' + views().map(function (v) {
       var on = S.sv === v[0];
       /* while another view is open the conversations tab carries what is running, then what waits on you (product SidebarViewTabs) */
       var away = v[0] === 'conv' && !on, sn = away ? SX.runningOf(sessList()).length : 0, n = away ? needTotal() : 0;
       return '<span class="vtab-w' + (on ? ' on' : '') + '"><button class="vtab" role="tab" data-act="sv" data-v="' + v[0] + '" aria-selected="' + on + '" title="' + esc(v[1]) + '">' + svg(viewIcon(v), 14) + '<span class="vl">' + esc(v[1]) + '</span>' + (sn ? '<span class="vlive" title="' + esc(T.runN(sn)) + '"><span class="live"></span>' + sn + '</span>' : '') + (n ? '<span class="pill" title="' + esc(T.waitN(n)) + '">' + n + '</span>' : '') + '</button>'
         + '</span>'; }).join('') + '</div>'
-    + (S.sv === 'conv' ? agentStrip() : '') + viewBody(S.sv) + hintBox('rail') + machines())
+    + viewBody(S.sv) + hintBox('rail') + machines()
     + '<button class="acct hov" data-act="nyi">' + '<span class="av user" style="background:var(--hover);color:var(--ink);width:24px;height:24px;font-size:11px">' + esc(T.youShort) + '</span><span class="t" style="flex:1">demo@example.com</span>' + svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.300 21a1.900 1.900 0 0 0 3.400 0"/>', 14) + svg(IS.sliders, 14) + '</button>'
     /* note 4.7: the POC's footer line and its desktop/web toggle are gone; only "reset" stays, at the right end */
     + '<div class="foot" style="display:flex;gap:8px;align-items:center;justify-content:flex-end">' + footHtml() + '</div></div>' + floatPanel();
@@ -328,6 +324,7 @@ function treeBody() {
     + '<div class="unf-sep"></div><button class="tr hov unf" style="padding-left:12px" data-act="page" data-p="' + esc(T.unfiled) + '" title="' + esc(T.unfiledTip) + '">' + svg(IS.inbox, 14) + '<span class="t" style="flex:1">' + esc(T.unfiled) + '</span><span class="trail">6</span></button>'
     + '</div>';
 }
+var SPARK = '<path d="M10 4l1.700 5.300L17 11l-5.300 1.700L10 18l-1.700-5.300L3 11l5.300-1.700z"/><path d="M18 4v4M20 6h-4M5 18v2M6 19H4"/>';
 var PEN = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>';
 /* quick note as the product has it today: a window docked at the bottom right, with minimize, maximize and close; the sidebar key toggles it */
 function notePopup() {
@@ -347,6 +344,7 @@ function floatPanel() {
 }
 function backBtn() { return '<button class="ic back" data-act="backList" aria-label="' + esc(T.backToList) + '">' + svg(I.back, 18) + '</button>'; }
 function main() {
+  if (stabOn()) return sessPage(S.stab, false);
   if (S.view === 'all') {
     var n = needTotal();
     var chip = function (k, label) { return '<button class="chip" data-act="pf" data-f="' + k + '" aria-pressed="' + (S.pageFilter === k) + '">' + label + '</button>'; };
@@ -360,7 +358,7 @@ function main() {
   if (S.page === D.PAGE_SESSIONS && !isWeb()) return sessionsPage();
   if (S.page === D.PAGE_AGENTS) {
     var mine = Object.keys(MEMBERS).filter(function (k) { return MEMBERS[k].kind === 'agent' && MEMBERS[k].owner === ME; });
-    return '<div class="band"><h1>' + esc(D.PAGE_AGENTS) + '</h1></div><div class="page" style="position:relative"><div style="max-width:620px"><div style="display:flex;align-items:center;margin-bottom:6px"><h2 style="margin:0;flex:1">Agent</h2><button class="chip" data-act="addAgent">' + esc(T.newAgent) + '</button></div>'
+    return '<div class="band">' + backBtn() + '<h1>' + esc(D.PAGE_AGENTS) + '</h1></div><div class="page" style="position:relative"><div style="max-width:620px"><div style="display:flex;align-items:center;margin-bottom:6px"><h2 style="margin:0;flex:1">Agent</h2><button class="chip" data-act="addAgent">' + esc(T.newAgent) + '</button></div>'
       + mine.map(function (k) { return '<div class="nt" style="flex-direction:row;align-items:center;gap:10px">' + avatar(k, false) + '<span style="color:var(--ink)">' + esc(MEMBERS[k].name) + '</span></div>'; }).join('')
       + '<p style="margin-top:14px">' + esc(T.agentPageNote) + '</p></div>'
       + (S.newAgent ? '<form class="drawer" data-form="newAgent"><div style="display:flex;align-items:center"><b style="flex:1;font-size:14px">' + esc(T.newAgent) + '</b><button type="button" class="ic" data-act="addAgentClose" aria-label="' + esc(T.close) + '">' + svg(I2.x, 13) + '</button></div>'
@@ -368,9 +366,8 @@ function main() {
         + '<div class="mu" style="font-size:12px">' + esc(T.naOmitted) + '</div>'
         + '<button class="chip" aria-pressed="true" style="align-self:flex-start">' + esc(T.naCreate) + '</button></form>' : '') + '</div>'; }
   if (allCards()[S.page]) { var pc = cardOf(S.page);
-    return '<div class="band"><h1>' + esc(S.page) + '</h1><span class="mu" style="font-size:12px">' + esc(T.cardLabel) + '</span></div><div class="page"><div class="cardbody" style="padding:0;max-width:680px;overflow:visible"><h2>' + esc(S.page) + '</h2>' + cardProps(S.page, pc, false) + '<p style="color:var(--ink)">' + esc(pc.desc) + '</p>'
-      + cardNotes(pc)
-      + '<p style="margin-top:14px">' + esc(T.cardPageTip) + '</p></div></div>'; }
+    return '<div class="band">' + backBtn() + '<h1>' + esc(S.page) + '</h1><span class="mu" style="font-size:12px">' + esc(T.cardLabel) + '</span></div><div class="page"><div class="cardbody" style="padding:0;max-width:680px;overflow:visible"><h2>' + esc(S.page) + '</h2>' + cardProps(S.page, pc, false) + '<p style="color:var(--ink)">' + esc(pc.desc) + '</p>'
+      + cardNotes(pc) + '</div></div>'; }
   /* note 4.3: a page the demo does not draw says so in one line and offers the way back to a conversation */
   return '<div class="band">' + backBtn() + '<h1>' + esc(S.page) + '</h1></div><div class="page"><h2>' + esc(T.pageEmpty(S.page)) + '</h2>'
     + '<button class="chip" style="margin-top:8px" data-act="toConv">' + esc(T.backToConv) + '</button></div>';
@@ -652,7 +649,7 @@ function ovZoom(factor, at) {
   S.ovView = SX.zoomAt(ovViewNow(m), factor, at || { x: m.vp.width / 2, y: m.vp.height / 2 }, m.board, m.vp); ovApply();
 }
 function ovPan(dx, dy) { var m = ovSize(); if (!m) return; S.ovView = SX.panBy(ovViewNow(m), dx, dy, m.board, m.vp); ovApply(); }
-function onSessionsPage() { return S.view === 'home' && S.page === D.PAGE_SESSIONS && !isWeb(); }
+function onSessionsPage() { return !stabOn() && S.view === 'home' && S.page === D.PAGE_SESSIONS && !isWeb(); }
 /* a session started or ended while the page shows: redraw it; the view lives in S, so a zoomed board stays put */
 function refreshOverview() {
   if (!onSessionsPage()) return;
@@ -724,7 +721,7 @@ function cardProps(title, c, withDue) {
 }
 /* a card head change redraws only the card it is on: in a conversation, the pane (the reply box keeps what is typed) */
 function redrawCard() {
-  var p = S.view === 'thread' && S.pane === 'card' && document.querySelector('#main .pane');
+  var p = !stabOn() && S.view === 'thread' && S.pane === 'card' && document.querySelector('#main .pane');
   if (p) p.innerHTML = cardPane(curRow()); else draw('main');
   if (S.tagAdd) refocus('tag-input');
 }
@@ -732,23 +729,23 @@ function cardNotes(c) {
   return c.notes.length ? '<div><div class="mu" style="font-size:11px;margin-bottom:4px">' + esc(T.notes) + '</div>' + c.notes.map(function (n) { return '<div class="nt"><span style="font-size:11px" class="mu">' + esc(n[0] + ' · ' + n[1]) + '</span><span>' + esc(n[2]) + '</span></div>'; }).join('') + '</div>' : '';
 }
 function keepScroll(fn) {
-  var q = ['.side .scroll', '.peek .scroll', '.allwrap'], tops = q.map(function (x) { var e = document.querySelector(x); return e ? e.scrollTop : 0; });
+  var q = ['.side .scroll', '.peek .scroll', '.rscroll', '.allwrap'], tops = q.map(function (x) { var e = document.querySelector(x); return e ? e.scrollTop : 0; });
   fn(); q.forEach(function (x, i) { var e = document.querySelector(x); if (e && tops[i]) e.scrollTop = tops[i]; });
 }
 function draw(what) {
   var app = document.getElementById('app');
-  if (!app.firstChild) app.innerHTML = '<div id="side" style="display:contents"></div><div class="main" id="main"></div>';
+  if (!app.firstChild) { app.innerHTML = '<div id="side" style="display:contents"></div><div class="main" id="main"></div><div id="wins"></div><div id="quick"></div><div id="pop"></div>'; drawWins(); }
   /* leaving the overview leaves its fullscreen too */
   if (S.ovFull && !onSessionsPage()) { S.ovFull = false; if (document.fullscreenElement) document.exitFullscreen(); }
-  app.className = 'app' + (S.view !== 'home' ? ' show-main' : '');
-  /* starting tabs (note ebe93e71 6): Alfred's chat, the sessions page second (selected, note 8dc0db37 2), the export conversation, the settings card */
-  if (!S.tabs.length) S.tabs = [{ id: 1, st: stFor('thread', { conv: 'alfred' }) }, { id: 2, st: stFor('home', { page: D.PAGE_SESSIONS }) }, { id: 3, st: stFor('thread', { conv: 'export' }) }, { id: 4, st: stFor('home', { page: D.TAB3_PAGE }) }];
+  /* on a phone the main area is a screen of its own: a conversation, or a page tapped in the sidebar (S.mob) */
+  app.className = 'app' + (S.view !== 'home' || S.mob ? ' show-main' : '');
+  /* starting page tabs: Alfred's chat, then the sessions page (selected, note 8dc0db37 2); the open sessions stand after them */
+  if (!S.tabs.length) S.tabs = [{ id: 1, st: stFor('thread', { conv: 'alfred' }) }, { id: 2, st: stFor('home', { page: D.PAGE_SESSIONS }) }];
   curTab().st = snap();
-  /* one conversation in one place: the tab now shows the conversation the column holds, so the column closes */
-  if (S.chat && S.view === 'thread' && S.conv === S.chat.id) { S.chat = null; what = undefined; }
-  if (what !== 'main') { document.getElementById('side').innerHTML = sidebar(); fitVtabs(); var cm = document.querySelector('.chatcol .msgs'); if (cm) cm.scrollTop = cm.scrollHeight; }
-  if (what !== 'side') { document.getElementById('main').innerHTML = tabStrip() + main(); ovPainted = null; ovHover = null; ovApply(); var te = document.getElementById('term'); if (te) te.scrollTop = te.scrollHeight; var ms = document.querySelector('.msgs'); if (ms) { if (S.scrolledFor !== S.conv) { S.scrolledFor = S.conv; S.msgTop = 1e9; } ms.scrollTop = S.msgTop; ms.addEventListener('scroll', function () { S.msgTop = ms.scrollTop; dayPill(ms); }); } }
+  if (what !== 'main') { var sc = document.querySelector('.side .scroll'), top = sc ? sc.scrollTop : 0, sv = sc && sc.getAttribute('data-v'); document.getElementById('side').innerHTML = sidebar(); sc = document.querySelector('.side .scroll'); if (sc && top && sc.getAttribute('data-v') === sv) sc.scrollTop = top; fitVtabs(); }
+  if (what !== 'side') { var sl = stripLeft(); document.getElementById('main').innerHTML = tabStrip() + main(); stripShow(sl); ovPainted = null; ovHover = null; ovApply(); termsDown(document.getElementById('main')); var ms = document.querySelector('#main .msgs'); if (ms) { if (S.scrolledFor !== S.conv) { S.scrolledFor = S.conv; S.msgTop = 1e9; } ms.scrollTop = S.msgTop; ms.addEventListener('scroll', function () { S.msgTop = ms.scrollTop; dayPill(ms); }); } }
 }
+function termsDown(box) { [].forEach.call(box.querySelectorAll('.term'), function (t) { t.scrollTop = t.scrollHeight; }); }
 
 /* ---------- conversation page: thread column + one pushed pane ---------- */
 var I2 = { term: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>', more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', max: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>', clip: '<path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.500 3.500 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>' };
@@ -764,14 +761,16 @@ function termHtml(st, s) {
   var h = st.lines.slice(0, st.shown).map(lineHtml).join('\n');
   return h + (s.run ? '\n<span class="cur"></span>' : '');
 }
-/* one more line at the end of the open terminal, if it is this session's: appended, never rewritten (5.5) */
+/* one more line at the end of every open terminal of this session (the pane, its tab, its window): appended, never rewritten (5.5) */
 function termAppend(key, html) {
-  if (!(S.view === 'thread' && S.pane === 'stream' && S.sess === key)) return;
-  var el = document.getElementById('term'), s = sessOf(key); if (!el || !s) return;
-  var stick = el.scrollHeight - el.scrollTop - el.clientHeight < 30, cur = el.querySelector('.cur');
-  if (cur) { var pv = cur.previousSibling; if (pv && pv.nodeType === 3 && /\n$/.test(pv.nodeValue)) pv.nodeValue = pv.nodeValue.slice(0, -1); cur.remove(); }
-  el.insertAdjacentHTML('beforeend', (el.textContent ? '\n' : '') + html + (s.run ? '\n<span class="cur"></span>' : ''));
-  if (stick) el.scrollTop = el.scrollHeight;
+  var s = sessOf(key); if (!s) return;
+  [].forEach.call(document.querySelectorAll('.term'), function (el) {
+    if (el.getAttribute('data-term') !== key) return;
+    var stick = el.scrollHeight - el.scrollTop - el.clientHeight < 30, cur = el.querySelector('.cur');
+    if (cur) { var pv = cur.previousSibling; if (pv && pv.nodeType === 3 && /\n$/.test(pv.nodeValue)) pv.nodeValue = pv.nodeValue.slice(0, -1); cur.remove(); }
+    el.insertAdjacentHTML('beforeend', (el.textContent ? '\n' : '') + html + (s.run ? '\n<span class="cur"></span>' : ''));
+    if (stick) el.scrollTop = el.scrollHeight;
+  });
 }
 /* the POC's idle sessions write one more line every few seconds; a session a script drives (st.script) is written by the script */
 var tickN = 0;
@@ -786,6 +785,12 @@ function suggestionFor(row) { return row.id === 'export' && !S.dismissed[row.id]
 function bodyHtml(text) {
   return esc(text).replace(/\[\[card:(.+?)\]\]/g, function (_, c) { return '<button class="cardlink" data-act="card" data-c="' + c + '">' + c + '</button>'; });
 }
+/* under a terminal: a line to type into it, or that it has ended */
+function termCtl(key, id) {
+  var s = sessOf(key);
+  return s.run || s.idle ? '<form class="ctl" data-form="term" data-k="' + esc(key) + '"><input' + (id ? ' id="' + id + '"' : '') + ' aria-label="' + esc(T.termAria) + '" autocomplete="off" placeholder="' + esc(T.termPh) + '">' + (s.run ? '<button type="button" class="btn" data-act="stop" data-id="' + esc(key.split(':')[0]) + '">' + esc(T.stop) + '</button>' : '') + '</form>'
+    : '<div class="ctl mu" style="font-size:12px">' + esc(T.sessionEnded) + '</div>';
+}
 function streamPane(row) {
   var ss = row.sessions || [], s = sessOf(S.sess), st = streamOf(S.sess);
   var h = '<div class="pane-hd">' + svg(I2.term, 14) + '<span style="margin-right:auto">' + esc(T.session) + '</span>'
@@ -798,9 +803,7 @@ function streamPane(row) {
   }
   if (ss.length > 1) h += '<div class="tabs" role="tablist">' + ss.map(function (x) { var k = row.id + ':' + x.actor; return '<button class="tab" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (k === S.sess) + '"><span class="sdot' + (x.run ? ' run' : x.idle ? ' idle' : '') + '"></span>' + esc(MEMBERS[x.actor].name) + '</button>'; }).join('') + '</div>';
   h += '<div class="meta"><span style="color:var(--ink)">' + esc(MEMBERS[s.actor].name + ' · ' + s.name) + '</span><span>·</span><span>' + esc(s.where) + '</span><span>·</span><span' + (s.run ? ' data-tick="' + S.sess + '"' : '') + '>' + clock(s.sec) + '</span><span>·</span><span>' + esc(sessWord(s)) + '</span></div>';
-  h += '<div class="term" id="term">' + (st ? termHtml(st, s) : '') + '</div>';
-  h += (s.run || s.idle) ? '<form class="ctl" data-form="term"><input id="term-input" aria-label="' + esc(T.termAria) + '" autocomplete="off" placeholder="' + esc(T.termPh) + '">' + (s.run ? '<button type="button" class="btn" data-act="stop">' + esc(T.stop) + '</button>' : '') + '</form>'
-    : '<div class="ctl mu" style="font-size:12px">' + esc(T.sessionEnded) + '</div>';
+  h += '<div class="term" id="term" data-term="' + esc(S.sess) + '">' + (st ? termHtml(st, s) : '') + '</div>' + termCtl(S.sess, 'term-input');
   return h;
 }
 function cardPane(row) {
@@ -820,30 +823,75 @@ function threadMsgs(row) { var base = row.msgs; return { base: base, all: base.c
 function headerHtml(row) {
   if (row.direct) return chatHeader(row);
   var others = row.parts.filter(function (p) { return p !== ME; });
-  var cardT = row.card, ss = row.sessions || [];
+  var cardT = row.card, ss = row.sessions || [], who = curAgent(), sw = switchOf(who), next = sw.waiting.filter(function (r) { return r !== row; });
   var runN = ss.filter(function (x) { return x.run; }).length;
   var canOpen = others.some(mineAgent), pinned = S.pins.indexOf(row.id) >= 0;
-  return '<div class="hd">' + backBtn() + '<div style="min-width:0;flex:1"><h1 class="t">' + esc(row.title) + (pinned ? ' <span class="mu" style="font-size:11px;font-weight:400">' + esc(T.pinnedTag) + '</span>' : '') + '</h1><div class="hd-sub">'
-    + participants(others, S.pane ? 3 : 6, 'md', row.id)
+  /* the product gives these up one by one as the header narrows (headerFit); here the column's width decides, in the stylesheet */
+  return '<div class="hd">' + backBtn() + '<div style="min-width:0;flex:1"><h1>' + switchTitle(row.title, sw.all.length > 1, next.length) + (pinned ? '<span class="mu" style="font-size:11px;font-weight:400;flex-shrink:0">' + esc(T.pinnedTag) + '</span>' : '') + '</h1><div class="hd-sub">'
+    + participants(others, S.pane ? 3 : 6, 'md', row.id) + (who !== AG.NONE ? '<span class="t hd-ag">' + esc(agentName(who)) + '</span>' : '')
     + (cardT ? '<button class="cardbtn" data-act="card" data-c="' + esc(cardT) + '" aria-pressed="' + (S.pane === 'card' && S.paneCard === cardT) + '" title="' + esc(T.openCardRight) + '">' + svg(I.card, 12) + '<span class="t">' + esc(cardT) + '</span></button>' : '')
     + '</div></div>'
+    + (next.length ? '<button class="hbtn hd-wait" data-act="open" data-id="' + esc(next[0].id) + '" data-under="' + esc(who) + '" title="' + esc(T.sw.goTo(next[0].title)) + '"><span class="nd"></span>' + esc(T.sw.waitingMore(next.length)) + '</button>' : '')
+    + (who !== AG.NONE ? '<button class="hbtn hd-new" data-act="compose" data-to="' + esc(who) + '" title="' + esc(T.sw.newWith(agentName(who))) + '" aria-label="' + esc(T.sw.newWith(agentName(who))) + '">' + svg(I.plus, 14) + '<span class="hl">' + esc(T.newConv) + '</span></button>' : '')
     + (row.answering ? '<button class="hbtn" data-act="stop" title="' + esc(T.stopTip(MEMBERS[row.answering].name)) + '">' + esc(T.stop) + '</button>' : '')
-    + (canOpen ? '<button class="hbtn' + (runN ? ' live-on' : '') + '" data-act="stream" aria-pressed="' + (S.pane === 'stream') + '" title="' + esc(runN ? ss.filter(function (x) { return x.run; }).map(function (x) { return MEMBERS[x.actor].name + ' · ' + x.name; }).join(T.semi) + T.clickToSee : T.seeSession) + '">' + (runN ? '<span class="live"></span>' : svg(I2.term, 14)) + esc(T.session) + (runN ? '<span class="runn">' + esc(T.runN(runN)) + '</span>' : ss.length ? '<span class="runn" style="color:var(--muted)">' + ss.length + '</span>' : '') + '</button>' : '')
-    + '<button class="ic" data-act="resolve" title="' + esc(row.status === 'open' ? T.resolve : T.reopen) + '" aria-label="' + esc(T.resolve) + '" style="' + (row.status !== 'open' ? 'color:var(--ink);background:var(--hover)' : '') + '">' + svg(I.check, 15) + '</button>'
+    + (canOpen ? '<button class="hbtn' + (runN ? ' live-on' : '') + '" data-act="stream" aria-pressed="' + (S.pane === 'stream') + '" title="' + esc(runN ? ss.filter(function (x) { return x.run; }).map(function (x) { return MEMBERS[x.actor].name + ' · ' + x.name; }).join(T.semi) + T.clickToSee : T.seeSession) + '">' + (runN ? '<span class="live"></span>' : svg(I2.term, 14)) + '<span class="hs">' + esc(T.session) + '</span>' + (runN ? '<span class="runn"><span class="hs">' + esc(T.runN(runN)) + '</span><span class="hn">' + runN + '</span></span>' : ss.length ? '<span class="runn" style="color:var(--muted)">' + ss.length + '</span>' : '') + '</button>' : '')
+    + '<button class="ic hd-end" data-act="resolve" title="' + esc(row.status === 'open' ? T.resolve : T.reopen) + '" aria-label="' + esc(row.status === 'open' ? T.resolve : T.reopen) + '" style="' + (row.status !== 'open' ? 'color:var(--ink);background:var(--hover)' : '') + '">' + svg(I.check, 15) + '</button>'
     + '<span style="position:relative;display:flex"><button class="ic" data-act="menu" aria-expanded="' + S.menu + '" title="' + esc(T.more) + '" aria-label="' + esc(T.more) + '">' + svg(I2.more, 15) + '</button>'
     /* note 4.6: every menu entry the demo does not carry answers with the one-line notice instead of closing silently */
-    + (S.menu ? '<span class="menu"><button data-act="pin">' + esc(pinned ? T.unpin : T.pin) + '</button>' + T.menu.map(function (grp) { return grp.map(function (x) { return '<button data-act="nyi">' + esc(x) + '</button>'; }).join(''); }).join('<hr>') + '<hr><button data-act="resolve">' + esc(T.resolveAll) + '</button></span>' : '')
+    + (S.menu ? '<span class="menu"><button data-act="pin">' + esc(pinned ? T.unpin : T.pin) + '</button><button class="m-end" data-act="resolve">' + esc(row.status === 'open' ? T.resolve : T.reopen) + '</button>' + T.menu.map(function (grp) { return grp.map(function (x) { return '<button data-act="nyi">' + esc(x) + '</button>'; }).join(''); }).join('<hr>') + '<hr><button data-act="resolve">' + esc(T.resolveAll) + '</button></span>' : '')
     + '</span></div>';
 }
+/* ---------- the title switcher (product AgentSwitch.tsx, agent-switch.ts): the title lists this agent's conversations ----------
+   Plain text while there is nothing to change to. The list stands beside the header, not in it: a script redraws the header. */
+function monthOf(row) { var d = agoDate(row.ago); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+function switchOf(id) { return AG.switchList(W(), id, S.pins, monthOf); }
+function switchTitle(title, more, waiting) {
+  if (!more) return '<span class="t" title="' + esc(title) + '">' + esc(title) + '</span>';
+  return '<button class="sw-b" data-act="sw" aria-expanded="' + S.swOpen + '" title="' + esc(title + '\n' + T.sw.hint) + '"><span class="t">' + esc(title) + '</span>' + svg('<path d="M6 9l6 6 6-6"/>', 14) + (waiting ? '<span class="nd sw-dot" title="' + esc(T.sw.waitingMore(waiting)) + '"></span>' : '') + '</button>';
+}
+function switchRow(r, id) {
+  var need = AG.waitsFor(W(), r, id), run = runners(r), on = id === AG.NONE ? run.length : run.indexOf(id) >= 0, others = othersOf(r).filter(function (p) { return p !== id; });
+  return '<button class="sw-r" data-act="open" data-id="' + esc(r.id) + '" data-under="' + esc(id) + '"' + (r.id === S.conv ? ' aria-current="page"' : '') + '><span class="c-main"><span class="t' + (need ? ' b' : '') + '">' + esc(r.title) + '</span>'
+    + (r.card && !r.shell && r.card !== r.title ? '<span class="t sw-c">' + esc(r.card) + '</span>' : '') + '</span>'
+    + (others.length ? '<span class="pp"><span class="pp-avs">' + others.slice(0, 3).map(function (p) { return avatar(p, false); }).join('') + (others.length > 3 ? '<span class="pp-more">+' + (others.length - 3) + '</span>' : '') + '</span></span>' : '')
+    + (need ? '<span class="al-need">' + esc(T.row.waiting) + '</span>' : '') + (on ? '<span class="live" title="' + esc(T.al.running) + '"></span>' : '')
+    + (S.pins.indexOf(r.id) >= 0 ? '<span class="sw-p" title="' + esc(T.pinnedTag) + '">' + svg(I2.pin, 11) + '</span>' : '') + '<span class="mono">' + esc(r.when) + '</span></button>';
+}
+function switchRows() {
+  var id = curAgent(), l = switchOf(id), one = function (r) { return switchRow(r, id); }, q = S.swQ.trim();
+  if (q) { var hit = AG.findIn(l.all, q); return hit.length ? hit.map(one).join('') : '<p class="mu" role="status" style="margin:0;padding:12px 20px;font-size:12px">' + esc(T.sw.none(q)) + '</p>'; }
+  return (curRow().direct ? '<button class="sw-r" data-act="swShut" aria-current="page"><span class="t">' + esc(T.chat.section) + '</span></button>' : id === 'alfred' ? '<button class="sw-r" data-act="agent" data-id="alfred"><span class="t">' + esc(T.chat.section) + '</span></button>' : '')
+    + l.top.map(one).join('') + l.months.map(function (m) { var open = !!S.swMonths[m.key];
+      return '<button class="sw-m" data-act="swMonth" data-k="' + m.key + '" aria-expanded="' + open + '"><span class="chev">' + svg(I.chev, 11) + '</span>' + esc(T.sw.month(agoDate(m.rows[0].ago), m.rows.length, NOW)) + '</button>' + (open ? m.rows.map(one).join('') : ''); }).join('');
+}
+function switchPanel() {
+  var id = curAgent();
+  return '<div class="sw" role="dialog" aria-label="' + esc(id === AG.NONE ? agentName(id) : T.sw.label(agentName(id))) + '">'
+    + (switchOf(id).all.length > AG.SEARCH_OVER ? '<div class="sw-s"><input id="sw-q" autocomplete="off" aria-label="' + esc(T.sw.search) + '" placeholder="' + esc(T.sw.search) + '" value="' + esc(S.swQ) + '"></div>' : '')
+    + '<div class="sw-l">' + switchRows() + '</div></div>';
+}
+/* opened and shut in place: the reply box beside it keeps what is typed */
+function swSet(open) {
+  S.swOpen = open; S.swQ = '';
+  var col = document.querySelector('#main .col'), old = col && col.querySelector('.sw'), key = col && col.querySelector('.sw-b'); if (!col) return;
+  if (old) old.remove();
+  if (open) {
+    S.swMonths = {}; switchOf(curAgent()).months.forEach(function (m) { if (m.rows.some(function (r) { return r.id === S.conv; })) S.swMonths[m.key] = true; });
+    col.insertAdjacentHTML('beforeend', switchPanel());
+  }
+  if (key) key.setAttribute('aria-expanded', String(open));
+}
+function swList() { var l = document.querySelector('#main .sw-l'); if (l) { var a = l.contains(document.activeElement) && document.activeElement, k = a && a.getAttribute('data-k'), top = l.scrollTop; l.innerHTML = switchRows(); l.scrollTop = top; if (k) { var b = l.querySelector('[data-k="' + k + '"]'); if (b) b.focus(); } } }
 /* an agent of yours: its sessions are yours to open; someone else's (the quote helper) only replies here */
 function mineAgent(p) { return MEMBERS[p].kind === 'agent' && MEMBERS[p].owner === ME; }
 /* ---------- Alfred's chat (row.direct; card 20659489, product components/conversations/agent-chat/) ----------
-   One conversation for good: no title, card, sessions, end or stop. Its three keys open panels the demo does not carry. */
+   One conversation for good: no card, sessions, end or stop. Its three keys open panels the demo does not carry. Once he also
+   takes part in conversations on cards, his name lists them (product ChatName). */
 function chatHeader(row) {
   var who = othersOf(row)[0], name = MEMBERS[who].name;
-  var key = function (label, d) { return '<button class="ic" data-act="nyi" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + svg(d, 15) + '</button>'; };
-  return '<div class="hd dhd">' + backBtn() + avatar(who, false) + '<div style="min-width:0;flex:1"><h1 class="t">' + esc(name) + '</h1><div class="hd-sub"><span class="t">' + (row.answering ? '<span class="live"></span> ' : '') + esc((row.answering ? T.chat.busy : T.chat.online) + ' · ' + T.chat.only) + '</span></div></div>'
-    + key(T.chat.find, I.search) + key(T.chat.carries, I.note) + key(T.chat.more, I2.more) + '</div>';
+  var key = function (cls, label, body) { return '<button class="' + cls + '" data-act="nyi" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + body + '</button>'; };
+  return '<div class="hd dhd">' + backBtn() + avatar(who, false) + '<div style="min-width:0;flex:1"><h1>' + switchTitle(name, switchOf(who).all.length > 0, 0) + '</h1><div class="hd-sub"><span class="t">' + (row.answering ? '<span class="live"></span> ' : '') + esc(row.answering ? T.chat.busy : T.chat.online) + '<span class="wide-only">' + esc(' · ' + T.chat.only) + '</span></span></div></div>'
+    + key('dbtn', T.chat.find, svg(I.search, 14) + '<span class="wide-only">' + esc(T.chat.find) + '</span>') + key('dbtn', T.chat.carries, esc(T.chat.carries)) + key('ic', T.chat.more, svg(I2.more, 15)) + '</div>';
 }
 /* the day of the topmost message, over the list, while it scrolls (the product has no separators between days) */
 var pillTimer = null;
@@ -897,7 +945,7 @@ function threadView() {
     var name = MEMBERS[others[0] || ME].name, ph = row.direct ? T.chat.ph(name) : T.reply;
     h += '</div>' + (row.direct ? '<div class="dban" role="status"' + (row.answering ? '' : ' hidden') + '><div><span class="live"></span><span>' + esc(T.chat.banner) + '</span></div></div>' : '') + '<form class="reply" data-form="reply"><div class="box"><input id="reply-input" aria-label="' + esc(ph) + '" autocomplete="off" placeholder="' + esc(ph) + '" style="width:100%;box-sizing:border-box;height:42px;padding:0 12px">'
       + '<div class="box-ft">' + (row.direct ? '<span>' + esc(T.chat.direct(name)) + '</span>' : sendToHtml(row))
-      + '<button type="button" style="margin-left:auto" class="ic" data-act="nyi" title="' + esc(T.attach) + '" aria-label="' + esc(T.attach) + '">' + svg(I2.clip, 14) + '</button><span>' + esc(T.enterToSend) + '</span><button class="sendb" aria-label="' + esc(T.send) + '" title="' + esc(T.send) + '">' + svg(I2.up, 14) + '</button></div></div></form></div>';
+      + '<button type="button" style="margin-left:auto" class="ic" data-act="nyi" title="' + esc(T.attach) + '" aria-label="' + esc(T.attach) + '">' + svg(I2.clip, 14) + '</button><span>' + esc(T.enterToSend) + '</span><button class="sendb" aria-label="' + esc(T.send) + '" title="' + esc(T.send) + '">' + svg(I2.up, 14) + '</button></div></div></form>' + (S.swOpen ? switchPanel() : '') + '</div>';
   }
   if (S.pane) h += '<div class="pane' + (S.full ? ' full' : '') + '">' + (S.pane === 'stream' ? streamPane(row) : cardPane(row)) + '</div>';
   return h + '</div>';
@@ -930,64 +978,147 @@ function sendToHtml(row) {
 function patchSendTo(row) { var el = shows(row) && document.querySelector('#main .reply .sendto'); if (el) el.outerHTML = sendToHtml(row); }
 function avatarSm(id) { return '<span class="pp">' + avatar(id, false) + '</span>'; }
 
-/* ---------- chatting while the main area shows something else ---------- */
+/* every card a page can show */
 function allCards() { var out = {}; (function walk(n) { n.forEach(function (x) { if (x.c) out[x.c] = 1; else walk(x.kids); }); })(TREE); Object.keys(CARDS).forEach(function (k) { out[k] = 1; }); return out; }
-/* what the main area is showing, when it is something a message can point at */
-function ctxNow() { return S.view === 'home' && allCards()[S.page] ? S.page : null; }
-function curChatRow() { return ROWS.filter(function (r) { return r.id === S.chat.id; })[0]; }
-function chatColumn() {
-  var c = S.chat, row = c.id ? curChatRow() : null, to = c.to ? MEMBERS[c.to] : null, ctx = c.card || null, nowCard = ctxNow();
-  var others = row ? row.parts.filter(function (p) { return p !== ME; }) : [c.to];
-  var h = '<div class="chatcol"><div class="pane-hd" style="height:44px;gap:6px;color:var(--ink)"><button class="ic" data-act="chatBack" title="' + esc(T.backToConvs) + '" aria-label="' + esc(T.backToConvs) + '">' + svg(I.back, 15) + '</button>'
-    + participants(others, 3) + '<span class="t" style="flex:1;font-weight:500">' + esc(row ? row.title : T.newChatWith(to.name)) + '</span>'
-    + '<button class="ic" data-act="chatExpand" title="' + esc(T.openInMain) + '" aria-label="' + esc(T.openInMain) + '">' + svg(I2.max, 13) + '</button>'
-    + '<button class="ic" data-act="chatClose" title="' + esc(T.collapseEsc) + '" aria-label="' + esc(T.collapse) + '">' + svg(I2.x, 13) + '</button></div><div class="msgs" style="padding:14px 14px">';
-  if (row) {
-    var msgs = row.msgs.slice().concat(row.sent || []);
-    msgs.forEach(function (m, i) {
-      var mm = MEMBERS[m[0]], cont = i > 0 && msgs[i - 1][0] === m[0];
-      if (m[0] === ME) h += '<div class="msg mine' + (cont ? ' cont' : '') + '" style="max-width:88%"><span class="body">' + bodyHtml(m[1]) + '</span></div>';
-      else h += '<div class="msg' + (cont ? ' cont' : '') + '"><span class="gut">' + (cont ? '' : avatar(m[0], false)) + '</span><span class="mc">' + (cont ? '' : '<span class="who">' + esc(mm.name) + '</span>') + '<span class="body">' + bodyHtml(m[1]) + '</span></span></div>';
-    });
-    /* a question waiting on you can be answered here: the same option buttons as on the full page */
-    if (row.choices && !S.picked[row.id]) h += '<div class="opts" style="padding-left:38px">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-id="' + row.id + '" data-i="' + i + '">' + esc(c[0]) + (c[1] ? '<span class="mu" style="font-size:11px">' + esc(T.recommended) + '</span>' : '') + '</button>'; }).join('') + '</div>';
-    if (row.answering) h += '<div class="pend" style="padding-left:38px"><span class="live"></span><span>' + esc(T.answering(MEMBERS[row.answering].name)) + '</span></div>';
-    if (row.peopleNote) h += '<div class="pnote">' + esc(L.S.peopleNote) + '</div>';
-    /* sessions are one line here; the session pane itself only opens in the main area */
-    var ss = row.sessions || [];
-    if (ss.length) { var rn = ss.filter(function (x) { return x.run; }), fs = rn[0] || ss.filter(function (x) { return x.idle; })[0] || ss[0];
-      h += '<button class="sessline" data-act="sess" data-id="' + row.id + '" data-s="' + fs.actor + '">' + (rn.length ? '<span class="live"></span>' : svg(I2.term, 12)) + '<span class="t" style="flex:1">' + esc(rn.length ? T.sessRunning(rn.length) : ss.some(function (x) { return x.idle; }) ? T.sessIdle(ss.filter(function (x) { return x.idle; }).length) : T.sessEnded(ss.length)) + '</span><span class="mu">' + esc(T.seeInMain) + '</span></button>'; }
-  } else h += '<div class="mu" style="font-size:12px;margin:auto 0 0">' + esc(T.chatFirst + (ctx ? T.chatCtxNote(ctx) : '')) + '</div>';
-  h += '</div><form class="reply" style="padding:8px 12px 12px" data-form="chat"><div class="box">'
-    + (ctx ? '<div style="padding:8px 10px 0"><button type="button" class="ctxchip" data-act="chatCtx" aria-pressed="' + c.ctx + '" title="' + esc(c.ctx ? T.ctxOff : T.ctxOn) + '">' + svg(I.card, 12) + '<span class="t">' + esc(c.ctx ? T.withCard(ctx) : T.withoutCard) + '</span>' + (c.ctx ? svg(I2.x, 11) : '') + '</button>' + (nowCard && nowCard !== ctx ? '<button type="button" class="lnk" style="font-size:11px;margin-left:8px" data-act="chatSwap">' + esc(T.swapTo(nowCard)) + '</button>' : '') + '</div>' : (nowCard ? '<div style="padding:8px 10px 0"><button type="button" class="lnk" style="font-size:11px" data-act="chatSwap">' + esc(T.withCard(nowCard)) + '</button></div>' : ''))
-    + '<input id="chat-input" aria-label="' + esc(T.say) + '" autocomplete="off" placeholder="' + esc(row ? T.replyEnter : T.sayToEnter(to.name)) + '" style="width:100%;box-sizing:border-box;height:40px;padding:0 12px"></div></form></div>';
-  return h;
-}
-
 /* ---------- actions ---------- */
 /* ---------- window tabs (desktop only): a tab is the main area's path; the sidebar belongs to the window ---------- */
-var TKEYS = ['view', 'page', 'conv', 'to', 'pane', 'sess', 'paneCard', 'full'];
+var TKEYS = ['view', 'page', 'conv', 'under', 'to', 'pane', 'sess', 'paneCard', 'full'];
 function snap() { var o = {}; TKEYS.forEach(function (k) { o[k] = S[k]; }); return o; }
-function load(st) { TKEYS.forEach(function (k) { S[k] = st[k]; }); S.menu = false; }
+function load(st) { TKEYS.forEach(function (k) { S[k] = st[k]; }); S.menu = false; S.swOpen = false; }
 function tabKey(st) { return st.view === 'thread' ? 't:' + st.conv : st.view === 'home' ? 'p:' + st.page : st.view === 'compose' ? 'n' : st.view; }
 function tabTitle(st) { if (st.view === 'thread') { var r = ROWS.filter(function (x) { return x.id === st.conv; })[0]; return r ? r.title : T.conv; } return st.view === 'all' ? T.allConvs : st.view === 'compose' ? T.newConv : st.page; }
 function tabIcon(st) { return st.view === 'home' ? (allCards()[st.page] ? I.card : IS.grid) : I.chat; }
 function curTab() { return S.tabs.filter(function (t) { return t.id === S.tabId; })[0]; }
 function ownerOf(key, except) { return S.tabs.filter(function (t) { return t !== except && tabKey(t.st) === key; })[0]; }
-function stFor(view, extra) { var st = { view: view, page: S.page, conv: null, to: null, pane: null, sess: null, paneCard: null, full: false }; for (var k in (extra || {})) if (TKEYS.indexOf(k) >= 0) st[k] = extra[k]; return st; }
+function stFor(view, extra) { var st = { view: view, page: S.page, conv: null, under: null, to: null, pane: null, sess: null, paneCard: null, full: false }; for (var k in (extra || {})) if (TKEYS.indexOf(k) >= 0) st[k] = extra[k]; return st; }
 /* Cmd/Ctrl or middle click: a background tab; a path that is already open gets no second tab */
 function openBg(view, extra) { var st = stFor(view, extra); if (isWeb() || ownerOf(tabKey(st), null)) { S.flash = (ownerOf(tabKey(st), null) || {}).id; draw('main'); S.flash = null; return; } S.tabs.push({ id: ++S.tabSeq, st: st }); S.flash = S.tabSeq; draw('main'); S.flash = null; }
 function tabStrip() {
   if (isWeb()) return '';
-  return '<div class="tabs" role="tablist"><span class="thist"><button class="ic" disabled title="' + esc(T.backTab) + '" aria-label="' + esc(T.back) + '">' + svg(I.back, 14) + '</button><button class="ic" disabled title="' + esc(T.forward) + '" aria-label="' + esc(T.forward) + '" style="transform:scaleX(-1)">' + svg(I.back, 14) + '</button></span>' + S.tabs.map(function (t) {
-    var on = t.id === S.tabId;
+  return '<div class="tabs" role="tablist"><span class="thist"><button class="ic" disabled title="' + esc(T.backTab) + '" aria-label="' + esc(T.back) + '">' + svg(I.back, 14) + '</button><button class="ic" disabled title="' + esc(T.forward) + '" aria-label="' + esc(T.forward) + '" style="transform:scaleX(-1)">' + svg(I.back, 14) + '</button></span><span class="tabs-s">' + S.tabs.map(function (t) {
+    var on = !stabOn() && t.id === S.tabId;
     return '<span class="wtab' + (on ? ' on' : '') + (S.flash === t.id ? ' flash' : '') + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" data-act="wtab" data-id="' + t.id + '" title="' + esc(tabTitle(t.st)) + '">' + svg(tabIcon(t.st), 13) + '<span class="t">' + esc(tabTitle(t.st)) + '</span></button>'
       + (S.tabs.length > 1 ? '<button class="wtab-x" data-act="wclose" data-id="' + t.id + '" title="' + esc(T.closeTab) + '" aria-label="' + esc(T.closeTab) + '">' + svg(I2.x, 11) + '</button>' : '') + '</span>';
-  }).join('') + '<button class="ic" style="margin-left:4px" data-act="wnew" title="' + esc(T.newTab) + '" aria-label="' + esc(T.newTab) + '">' + svg(I.plus, 14) + '</button></div>';
+  }).join('') + S.stabs.map(sessTab).join('') + '</span><button class="ic" style="margin-left:4px" data-act="wnew" title="' + esc(T.newTab) + '" aria-label="' + esc(T.newTab) + '">' + svg(I.plus, 14) + '</button></div>';
 }
+/* ---------- a session as a tab of this window, or as a small window of its own (card 20659489; product tabs/SessionTabItem.tsx,
+   pages/workspace-page/): marked as its row everywhere: a ring while it works, amber while it waits for you, else grey ---------- */
+function stabOn() { return !!S.stab && !isWeb(); }
+function rowOfKey(k) { return ROWS.filter(function (r) { return r.id === k.split(':')[0]; })[0]; }
+function sessTitle(k) { var s = sessOf(k); return (SX.state(s) === 'idle' ? T.tab.waiting + ' · ' : '') + s.name + ' · ' + MEMBERS[s.actor].name; }
+function sessTab(k) {
+  var s = sessOf(k), st = SX.state(s), on = stabOn() && S.stab === k;
+  return '<span class="wtab stab' + (on ? ' on' : '') + '" data-k="' + esc(k) + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" data-act="stab" data-k="' + esc(k) + '" title="' + esc(sessTitle(k)) + '">'
+    + (st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="stab-m ' + st + '"></span>') + '<span class="t">' + esc(s.name) + '</span></button>'
+    + '<button class="wtab-x" data-act="sclose" data-k="' + esc(k) + '" title="' + esc(T.closeTab) + '" aria-label="' + esc(T.closeTab) + '">' + svg(I2.x, 11) + '</button></span>';
+}
+/* the strip scrolls sideways once its tabs are at their narrowest: kept where it was, the open tab in view */
+function stripLeft() { var s = document.querySelector('.tabs-s'); return s ? s.scrollLeft : 0; }
+function stripShow(left) {
+  var s = document.querySelector('.tabs-s'), on = s && s.querySelector('.wtab.on'); if (!s) return;
+  s.scrollLeft = left; if (!on) return;
+  var a = on.offsetLeft - s.offsetLeft, b = a + on.offsetWidth;
+  if (a < s.scrollLeft) s.scrollLeft = a; else if (b > s.scrollLeft + s.clientWidth) s.scrollLeft = b - s.clientWidth;
+}
+/* a session started, stopped or ended: its mark in the strip, and what stands under its terminal in a tab or a window */
+function patchSessPages(k) {
+  var strip = document.querySelector('#main > .tabs'), left = stripLeft();
+  if (strip) { strip.outerHTML = tabStrip(); stripShow(left); }
+  [].forEach.call(document.querySelectorAll('.sp'), function (p) {
+    if (p.getAttribute('data-k') !== k) return;
+    var t = p.querySelector('.term'), c = p.querySelector('.ctl'), st = streamOf(k);
+    if (t && st) { t.innerHTML = termHtml(st, sessOf(k)); t.scrollTop = t.scrollHeight; }
+    if (c && !c.contains(document.activeElement)) c.outerHTML = termCtl(k);
+  });
+}
+/* an invented short number for the card, the same every time */
+function shortId(text) { var h = 2166136261; for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return ('0000000' + (h >>> 0).toString(16)).slice(-8); }
+/* the session's page: a bar with the card and where the page stands, the card on the left, the terminal on the right */
+function sessPage(k, win) {
+  var title = sessCard(rowOfKey(k)), c = cardOf(title), stream = streamOf(k), s = sessOf(k), st = c.status || '';
+  var key = function (label, d) { return '<button class="ic" data-act="nyi" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + svg(d, 13) + '</button>'; };
+  return '<div class="sp" data-k="' + esc(k) + '"><div class="sp-top">' + stIcon(st) + '<span class="sp-n"><span class="t">' + esc(title) + '</span><span class="sp-id">' + shortId(title) + '</span></span>'
+    + key(T.tab.switchTask, '<path d="M8 4L4 8l4 4M4 8h16M16 12l4 4-4 4M20 16H4"/>') + key(T.tab.board, IS.kanban) + key(T.tab.mainWindow, I2.ext) + key(T.refresh, '<path d="M20 11a8 8 0 1 0-2.300 6.300"/><path d="M20 5v6h-6"/>')
+    + '<button class="hbtn sp-place" data-act="splace" data-k="' + esc(k) + '">' + svg(win ? '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>' : '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.500h.01M10 6.500h.01"/>', 14) + esc(win ? T.tab.toTab : T.tab.toWindow) + '</button></div>'
+    + '<div class="sp-b"><div class="sp-c"><h2>' + esc(title) + '</h2><div class="chead"><span class="cpill">' + stIcon(st) + '<span>' + esc(T.status[st]) + '</span></span>' + c.tags.map(function (t) { return '<span class="cpill"><span class="t">' + esc(t) + '</span></span>'; }).join('') + '</div><p>' + esc(c.desc) + '</p>' + cardNotes(c) + '</div>'
+    + '<div class="sp-t"><div class="term" data-term="' + esc(k) + '">' + (stream ? termHtml(stream, s) : '') + '</div>' + termCtl(k) + '</div></div></div>';
+}
+/* the small windows: drawn on their own, so nothing else that redraws touches what is typed in one */
+function drawWins() {
+  var box = document.getElementById('wins'); if (!box) return;
+  box.innerHTML = S.swins.map(function (w) {
+    return '<div class="swin" data-k="' + esc(w.k) + '" style="left:' + w.x + 'px;top:' + w.y + 'px"><div class="swin-t"><button class="swin-x" data-act="sclose" data-k="' + esc(w.k) + '" title="' + esc(T.close) + '" aria-label="' + esc(T.close) + '">' + svg(I2.x, 9) + '</button><span class="t">' + esc(sessTitle(w.k)) + '</span></div>' + sessPage(w.k, true) + '</div>';
+  }).join('');
+  termsDown(box);
+}
+function dropSess(k) {
+  var at = S.stabs.indexOf(k);
+  if (at >= 0) S.stabs.splice(at, 1);
+  S.swins = S.swins.filter(function (w) { return w.k !== k; });
+  if (S.stab === k) S.stab = S.stabs[at] || S.stabs[at - 1] || null; /* the neighbour, else back to the page tab */
+}
+/* from a tab to a small window over this one, and back; the page is the same session either way */
+function placeSess(k) {
+  if (S.swins.some(function (w) { return w.k === k; })) { dropSess(k); S.stabs.push(k); S.stab = k; }
+  else { dropSess(k); var n = S.swins.length, a = document.getElementById('app'); S.swins.push({ k: k, x: Math.max(12, Math.round(a.clientWidth * 0.3)) + n * 26, y: 74 + n * 26 }); }
+  draw('main'); drawWins();
+}
+/* closing a session that has not finished stops it, so it is asked first (product main/index.js confirmEndSession) */
+function closeSess(k) { if (SX.state(sessOf(k)) === 'ended') endSess(k); else { S.ask = k; drawPop(); } }
+function endSess(k) {
+  var row = rowOfKey(k), s = sessOf(k); S.ask = null; drawPop();
+  if (s.run && row.answering === s.actor) { if (RUNS[row.id]) { RUNS[row.id].cancel(); delete RUNS[row.id]; } row.answering = null; }
+  s.run = s.idle = false; dropSess(k); draw(); drawWins();
+}
+/* what stands over everything: a session tab's right-click menu, or the question before a session is ended */
+function drawPop() {
+  var box = document.getElementById('pop'), m = S.tmenu; if (!box) return;
+  box.innerHTML = m ? '<div class="menu tmenu" role="menu" style="left:' + m.x + 'px;top:' + m.y + 'px"><button role="menuitem" data-act="splace" data-k="' + esc(m.k) + '">' + esc(T.tab.newWindow) + '</button><button role="menuitem" data-act="sclose" data-k="' + esc(m.k) + '">' + esc(T.closeTab) + '</button></div>'
+    : S.ask ? '<div class="veil"><div class="ask" role="alertdialog" aria-label="' + esc(T.tab.askTitle) + '"><b>' + esc(T.tab.askTitle) + '</b><p>' + esc(T.tab.askText(sessOf(S.ask).name)) + '</p><div><button class="btn" data-act="askNo">' + esc(T.tab.askNo) + '</button><button class="btn fill" data-act="askEnd">' + esc(T.tab.askEnd) + '</button></div></div></div>' : '';
+}
+document.addEventListener('contextmenu', function (e) {
+  var t = e.target.closest && e.target.closest('.stab'); if (!t) return;
+  e.preventDefault(); S.tmenu = { k: t.getAttribute('data-k'), x: Math.min(e.clientX, window.innerWidth - 170), y: e.clientY }; drawPop();
+});
+/* a small window moves by its title bar, kept inside the demo */
+var swDrag = null;
+document.addEventListener('pointerdown', function (e) {
+  var b = e.button === 0 && e.target.closest && !e.target.closest('button') && e.target.closest('.swin-t'); if (!b) return;
+  var el = b.parentElement, w = S.swins.filter(function (x) { return x.k === el.getAttribute('data-k'); })[0];
+  swDrag = { el: el, w: w, dx: e.clientX - w.x, dy: e.clientY - w.y }; e.preventDefault();
+});
+document.addEventListener('pointermove', function (e) {
+  if (!swDrag) return;
+  var a = document.getElementById('app'), d = swDrag;
+  d.w.x = Math.max(0, Math.min(a.clientWidth - 120, e.clientX - d.dx)); d.w.y = Math.max(0, Math.min(a.clientHeight - 60, e.clientY - d.dy));
+  d.el.style.left = d.w.x + 'px'; d.el.style.top = d.w.y + 'px';
+});
+['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function () { swDrag = null; }); });
+/* ---------- the small window for one line to Alfred (product sidebar/SidebarAskAlfred.tsx, alfred/AlfredQuickInput.tsx): his one chat,
+   today's part of it. Only its list is redrawn while he answers, never its box. ---------- */
+function alfredRow() { return ROWS.filter(function (r) { return r.direct; })[0]; }
+function quickMsgs() {
+  var row = alfredRow(), base = row.msgs.length, all = threadMsgs(row).all, h = '', prev = null;
+  all.forEach(function (m, i) {
+    if (i < base && daysBack(agoDate(m[2])) !== 0) return;
+    h += '<div class="aq-i' + (prev === m[0] ? ' cont' : '') + '">' + (prev === m[0] ? '' : '<span class="aq-w">' + avatar(m[0], false) + '<b>' + esc(MEMBERS[m[0]].name) + '</b><span class="mono">' + esc(i < base ? hhmm(agoDate(m[2])) : T.justNow) + '</span></span>') + '<span class="body">' + bodyHtml(m[1]) + '</span></div>'; prev = m[0];
+  });
+  if (row.answering) h += '<div class="aq-i"><span class="aq-w">' + avatar(row.answering, false) + '<b>' + esc(MEMBERS[row.answering].name) + '</b><span class="live"></span><span class="mono" data-tick="turn:' + row.id + '">' + clock(row.turnSec || 0) + '</span></span></div>';
+  if (row.choices && !S.picked[row.id]) h += '<div class="opts" style="padding-left:25px">' + row.choices.map(function (c, i) { return '<button class="opt" data-act="pick" data-id="' + row.id + '" data-i="' + i + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>';
+  return h || '<div class="mu" style="padding:24px 0;text-align:center;font-size:12px">' + esc(T.aq.empty) + '</div>';
+}
+function drawQuick() {
+  var box = document.getElementById('quick'), row = alfredRow(); if (!box) return;
+  box.innerHTML = !S.quick ? '' : '<div class="aq" role="dialog" aria-label="' + esc(T.aq.title) + '"><div class="aq-h">' + avatar('alfred', false) + '<b>' + esc(row.title) + '</b><span class="mu">' + esc(T.chat.online) + '</span><button class="lnk" data-act="quickFull">' + esc(T.aq.open) + '</button></div>'
+    + '<div class="aq-m">' + quickMsgs() + '</div><form class="aq-f" data-form="quick"><input id="aq-input" autocomplete="off" aria-label="' + esc(T.aq.ph) + '" placeholder="' + esc(T.aq.ph) + '"><button class="sendb" aria-label="' + esc(T.send) + '" title="' + esc(T.send) + '">' + svg(I2.up, 14) + '</button></form></div>';
+  quickDown();
+}
+function quickDown() { var m = document.querySelector('.aq-m'); if (m) m.scrollTop = m.scrollHeight; }
+function patchQuick() { var m = document.querySelector('.aq-m'); if (m) { m.innerHTML = quickMsgs(); quickDown(); } }
+function quickSet(on) { S.quick = on; drawQuick(); [].forEach.call(document.querySelectorAll('[data-act="quick"]'), function (b) { b.classList.toggle('on', on); }); }
 function go(view, extra) {
   var cur = curTab(), before = snap();
-  S.view = view; S.peek = false; if (view === 'compose') S.ntMode = 'chat'; /* every way in starts on Chat */
+  S.view = view; S.peek = false; S.stab = null; S.swOpen = false; S.under = null; if (view === 'compose') S.ntMode = 'chat'; /* every way in starts on Chat */
   for (var k in (extra || {})) S[k] = extra[k];
   /* the path is the tab's identity: going to a path another tab already shows focuses that tab, this one stays where it was */
   var owner = isWeb() ? null : ownerOf(tabKey(snap()), cur);
@@ -1007,32 +1138,40 @@ document.addEventListener('click', onClick);
 document.addEventListener('auxclick', onClick);
 function togglePin(id) { var at = S.pins.indexOf(id); if (at >= 0) S.pins.splice(at, 1); else S.pins.push(id); }
 function onClick(e) {
+  if (e.button === 2) return; /* the right button opens a menu, it never clicks */
   if (e.target.closest('#side')) S.sideUsed = true; /* lets hintBox() show from this click's redraw on */
-  /* any click in the strip settles its hint (product SidebarAgentStrip) */
-  if (e.target.closest('.ags')) S.hints.agents = false;
   var el = e.target.closest('[data-act]');
+  if (S.tmenu) { S.tmenu = null; drawPop(); if (!el) return; }
+  if (S.swOpen && !e.target.closest('.sw, .sw-b')) swSet(false);
+  if (S.quick && !e.target.closest('.aq') && !(el && /^quick/.test(el.getAttribute('data-act')))) quickSet(false);
   if (!el && (S.stMenu || (S.tagAdd && !e.target.closest('.ctag-in')))) { S.stMenu = null; S.tagAdd = null; redrawCard(); return; }
   if (!el && S.ovOnly && S.ovOnly.k.indexOf('l:') === 0 && e.target.closest('.ov-canvas') && !e.target.closest('.ov-pop')) { if (!ovDragged) { S.ovOnly = null; draw('main'); } ovDragged = false; return; }
   if (!el) { var ppx = e.target.closest('.hd .pp'); if (ppx) { ppx.classList.toggle('demo'); return; } if (S.peek && !e.target.closest('.peek')) { S.peek = false; draw('side'); } if (S.menu) { S.menu = false; draw('main'); } if (S.float && !e.target.closest('.fl')) { S.float = null; draw('side'); } return; }
   var a = el.getAttribute('data-act');
   if ((S.stMenu && a !== 'stMenu' && a !== 'stSet') || (S.tagAdd && a !== 'tagAdd')) { S.stMenu = null; S.tagAdd = null; redrawCard(); }
   var mod = e.metaKey || e.ctrlKey || e.button === 1;
-  if (mod && (a === 'open' || a === 'page' || a === 'sess' || a === 'all')) {
+  if (mod && (a === 'open' || a === 'page' || a === 'sess' || a === 'all' || a === 'agent')) {
     e.preventDefault();
-    if (a === 'open' || a === 'sess') openBg('thread', { conv: el.getAttribute('data-id') });
+    if (a === 'agent') openBg.apply(null, agentDest(el.getAttribute('data-id')));
+    else if (a === 'open' || a === 'sess') openBg('thread', { conv: el.getAttribute('data-id'), under: el.getAttribute('data-under') });
     else if (a === 'page') openBg('home', { page: el.getAttribute('data-p') });
     else openBg('all');
     return;
   }
-  if (e.button === 1) return;
+  if (e.button === 1) { if (a === 'stab') { e.preventDefault(); closeSess(el.getAttribute('data-k')); } return; }
   if (a === 'nyi') { var inMenu = el.closest('.menu'); nyi(el); if (inMenu) { S.menu = false; draw('main'); } }
   else if (a === 'reset') resetDemo();
   else if (a === 'tourPlay') tourPlay();
   else if (a === 'toConv') go('thread', { conv: S.conv || 'alfred', pane: null, full: false });
-  else if (a === 'wtab') { S.tabId = +el.getAttribute('data-id'); load(curTab().st); S.peek = false; draw(); }
+  else if (a === 'wtab') { curTab().st = snap(); S.stab = null; S.tabId = +el.getAttribute('data-id'); load(curTab().st); S.peek = false; draw(); }
+  else if (a === 'stab') { S.stab = el.getAttribute('data-k'); S.peek = false; draw(); }
+  else if (a === 'splace') placeSess(el.getAttribute('data-k'));
+  else if (a === 'sclose') closeSess(el.getAttribute('data-k'));
+  else if (a === 'askNo') { S.ask = null; drawPop(); }
+  else if (a === 'askEnd') endSess(S.ask);
   else if (a === 'wclose') { var wid = +el.getAttribute('data-id'), wi = S.tabs.map(function (t) { return t.id; }).indexOf(wid); S.tabs.splice(wi, 1); if (wid === S.tabId) { var nx = S.tabs[wi] || S.tabs[wi - 1]; S.tabId = nx.id; load(nx.st); } draw(); }
   /* the plus opens a new-conversation tab; while one has not sent its first message, pressing again returns to it */
-  else if (a === 'wnew') { var ntab = ownerOf('n', null); S.ntMode = 'chat'; S.peek = false;
+  else if (a === 'wnew') { var ntab = ownerOf('n', null); S.ntMode = 'chat'; S.peek = false; S.stab = null;
     if (ntab) { S.tabId = ntab.id; load(ntab.st); } else { S.tabs.push({ id: ++S.tabSeq, st: stFor('compose', { to: null }) }); S.tabId = S.tabSeq; load(curTab().st); }
     draw(); focusCompose(); }
   else if (a === 'ntPick') ntPick(el.getAttribute('data-to'));
@@ -1046,7 +1185,7 @@ function onClick(e) {
   /* a dispatch line or its capsule: picked, its popover opens (product LinkPopover) */
   else if (a === 'ovLink') { var lk2 = el.getAttribute('data-k'), ll = ovLinkOf(lk2); if (ll) { S.ovOnly = { k: 'l:' + lk2, name: T.ov.linkPair(MEMBERS[ll.from].name, MEMBERS[ll.to].name) }; draw('main'); } }
   /* a thread row, or the popover's "open thread": into that conversation (whole window: the caret goes to its reply box) */
-  else if (a === 'ovThread') { var tid = el.getAttribute('data-id'); S.read[tid] = true; go('thread', { conv: tid, pane: null, full: false, menu: false, chat: null }); if (!EMBED) refocus('reply-input'); }
+  else if (a === 'ovThread') { var tid = el.getAttribute('data-id'); S.read[tid] = true; go('thread', { conv: tid, pane: null, full: false, menu: false }); if (!EMBED) refocus('reply-input'); }
   else if (a === 'ovZoom') { var zm = ovSize(); if (zm) ovZoom(SX.stepFactor(ovViewNow(zm).z, +el.getAttribute('data-d'))); }
   else if (a === 'ovFit') ovWhole();
   else if (a === 'ovFull') ovFullToggle();
@@ -1060,24 +1199,22 @@ function onClick(e) {
   else if (a === 'noteClose') { S.note = 'closed'; S.noteMax = false; draw('side'); }
   else if (a === 'noteClear') { S.noteText = ''; draw('side'); }
   else if (a === 'noteSave') { S.noteText = ''; S.note = 'closed'; S.noteMax = false; draw('side'); }
-  else if (a === 'addAgent') { S.newAgent = true; S.float = null; go('home', { page: D.PAGE_AGENTS }); }
+  else if (a === 'addAgent') { S.newAgent = true; S.float = null; S.mob = true; go('home', { page: D.PAGE_AGENTS }); }
   else if (a === 'addAgentClose') { S.newAgent = false; draw('main'); }
   else if (a === 'hintOk') { S.hints[el.getAttribute('data-h')] = false; draw('side'); }
   /* the list stays where it is; the pin does not reorder what is under the pointer beyond moving this one row */
   else if (a === 'rowPin') { togglePin(el.getAttribute('data-id')); keepScroll(function () { draw(S.view === 'all' ? undefined : 'side'); }); }
   else if (a === 'sessOpen') { S.sessOpen = !S.sessOpen; keepScroll(function () { draw('side'); }); }
-  else if (a === 'open') { var id = el.getAttribute('data-id'), orow = ROWS.filter(function (r) { return r.id === id; })[0]; S.read[id] = true;
-    /* folded, and the main area is not a conversation: the conversation opens in a column beside the rail and the main
-       area stays. Alfred's chat always takes the main area (product DirectChats: a plain link) */
-    if (S.view === 'home' && !orow.direct) { S.chat = { id: id, to: null, card: ctxNow(), ctx: !!ctxNow() && orow.card !== ctxNow() }; S.peek = false; draw(); }
-    else go('thread', { conv: id, pane: null, full: false, menu: false, chat: null }); }
-  else if (a === 'chatNew') { S.chat = { id: null, to: el.getAttribute('data-to'), card: ctxNow(), ctx: !!ctxNow() }; S.peek = false; draw('side'); }
-  else if (a === 'chatClose') { S.chat = null; draw('side'); }
-  else if (a === 'chatBack' && !S.rail) { S.chat = null; draw('side'); }
-  else if (a === 'chatBack') { var cb = S.chat, who = cb.to || curChatRow().parts.filter(function (p) { return p !== ME; })[0]; S.chat = null; S.peek = who ? 'm:' + who : 'conv'; draw('side'); }
-  else if (a === 'chatExpand') { var ce = S.chat; if (ce.id) go('thread', { conv: ce.id, pane: null, chat: null }); else go('compose', { to: ce.to, chat: null }); }
-  else if (a === 'chatCtx') { S.chat.ctx = !S.chat.ctx; draw('side'); }
-  else if (a === 'chatSwap') { S.chat.card = ctxNow(); S.chat.ctx = true; draw('side'); }
+  else if (a === 'open') { var id = el.getAttribute('data-id'); S.read[id] = true;
+    go('thread', { conv: id, under: el.getAttribute('data-under'), pane: null, full: false, menu: false }); }
+  else if (a === 'agent') { var dest = agentDest(el.getAttribute('data-id')); go.apply(null, dest); if (dest[0] === 'compose') focusCompose(); }
+  else if (a === 'agentPin') { var pa = el.getAttribute('data-id'), pi2 = S.apins.indexOf(pa); if (pi2 >= 0) S.apins.splice(pi2, 1); else S.apins.unshift(pa); draw('side'); }
+  /* the caret goes to the search box, or to the open conversation so the arrow keys walk the list; never by the tour's click */
+  else if (a === 'sw') { swSet(!S.swOpen); var sf = S.swOpen && e.isTrusted && !isWeb() && (document.getElementById('sw-q') || document.querySelector('.sw-r[aria-current]') || document.querySelector('.sw-r')); if (sf) sf.focus({ preventScroll: true }); }
+  else if (a === 'swShut') swSet(false);
+  else if (a === 'swMonth') { var mk2 = el.getAttribute('data-k'); S.swMonths[mk2] = !S.swMonths[mk2]; swList(); }
+  else if (a === 'quick') { quickSet(!S.quick); if (S.quick && e.isTrusted) refocus('aq-input'); }
+  else if (a === 'quickFull') { quickSet(false); go('thread', { conv: alfredRow().id, pane: null, full: false }); }
   else if (a === 'sess') { var sid = el.getAttribute('data-id'); S.read[sid] = true; var chat = sid === 'alfred'; /* his chat has no session pane */
     go('thread', { conv: sid, pane: chat ? null : 'stream', sess: chat ? null : sid + ':' + el.getAttribute('data-s'), full: false, menu: false }); }
   else if (a === 'stream') { var on = S.pane === 'stream'; S.pane = on ? null : 'stream'; S.full = false; if (!on) S.sess = defaultSess(curRow()); S.menu = false; draw(); }
@@ -1088,7 +1225,7 @@ function onClick(e) {
   else if (a === 'menu') { S.menu = !S.menu; draw('main'); }
   else if (a === 'pin') { togglePin(S.conv); S.menu = false; draw(); }
   else if (a === 'resolve') { var rr = curRow(); rr.status = rr.status === 'open' ? 'resolved' : 'open'; S.menu = false; draw(); }
-  else if (a === 'stop') stopRow(curRow());
+  else if (a === 'stop') stopRow(el.getAttribute('data-id') ? rowOfKey(el.getAttribute('data-id')) : curRow());
   else if (a === 'dismiss') { S.dismissed[S.conv] = true; draw('main'); }
   else if (a === 'mute') { var mk = el.getAttribute('data-k'); S.mute[mk] = !S.mute[mk]; e.stopPropagation(); draw('main'); }
   else if (a === 'rcp') { var rp3 = el.getAttribute('data-p'), off3 = (S.sendOff[S.conv] || []).slice(), at3 = off3.indexOf(rp3);
@@ -1100,20 +1237,20 @@ function onClick(e) {
   else if (a === 'tagAdd') { S.tagAdd = el.getAttribute('data-c'); S.stMenu = null; redrawCard(); }
   else if (a === 'ntMore') { S.ntMore = !S.ntMore; draw('main'); }
   else if (a === 'compose') { go('compose', { to: el.getAttribute('data-to') || null }); focusCompose(); }
-  else if (a === 'sideNeed') { S.sideNeed = !S.sideNeed; refreshOrder(); draw('side'); }
+  else if (a === 'sideNeed') { S.sideNeed = !S.sideNeed; draw('side'); }
   else if (a === 'pf') { S.pageFilter = el.getAttribute('data-f'); refreshOrder(); draw(); }
   else if (a === 'all') go('all');
   else if (a === 'home') go('home');
-  else if (a === 'page') { var kp = el.closest('.peek') ? S.peek : false; S.float = null; go('home', { page: el.getAttribute('data-p') });
+  else if (a === 'page') { var kp = el.closest('.peek') ? S.peek : false; S.float = null; S.mob = true; go('home', { page: el.getAttribute('data-p') });
     /* picked from the flyout beside the rail: the flyout stays, so several cards can be opened in a row; a click outside closes it */
     if (kp) { S.peek = kp; draw('side'); } }
   else if (a === 'dock') { var dk = S.peek; S.rail = false; S.peek = false; S.hints.rail = false;
-    S.sv = dk.indexOf('m:') === 0 ? 'conv' : dk; refreshOrder();
+    S.sv = dk; refreshOrder();
     draw(); }
   else if (a === 'blk') { var bk = el.getAttribute('data-b'); S.blk[bk] = !S.blk[bk]; draw('side'); }
   else if (a === 'fold') { var fk = el.getAttribute('data-k'); S.fold[fk] = el.getAttribute('aria-expanded') !== 'true'; draw('side'); }
   else if (a === 'panel') { var pk = el.getAttribute('data-k'); S.float = S.float === pk ? null : pk; draw('side'); }
-  else if (a === 'backList') go('home');
+  else if (a === 'backList') { S.mob = false; go('home'); }
   else if (a === 'rail') { S.rail = !S.rail; S.hints.rail = false; S.peek = false; draw('side'); }
   else if (a === 'peek') { var pv = el.getAttribute('data-v'); S.peek = S.peek === pv ? false : pv; draw('side'); }
   else if (a === 'sv') { var nv = el.getAttribute('data-v');
@@ -1142,7 +1279,7 @@ function send(row, text, choice, only) {
   row.last = [ME, text]; row.ago = 0; row.when = T.justNow;
   S.picked[row.id] = true;
   if (agent) row.answering = agent; else if (!only) row.peopleNote = true;
-  if (shows(row)) S.msgTop = 1e9; /* your own send always goes to the bottom, wherever you had scrolled */
+  if (S.conv === row.id) S.msgTop = 1e9; /* your own send always goes to the bottom, wherever you had scrolled */
   draw(); /* the visitor's own action: the new bubble and the emptied box; nothing redraws the main area after this */
   if (agent) startScript(row, agent, text, choice);
 }
@@ -1161,9 +1298,9 @@ function startScript(row, who, text, choice) {
 function stopRow(row) {
   if (RUNS[row.id]) { RUNS[row.id].cancel(); delete RUNS[row.id]; }
   row.answering = null; (row.sessions || []).forEach(function (x) { x.run = false; });
-  followTail(row, function () { patchHeader(row); patchSess(row); patchTail(row); }); rebuildPane(row); refreshSide();
+  followTail(row, function () { patchHeader(row); patchSess(row); patchTail(row); }); rebuildPane(row); (row.sessions || []).forEach(function (x) { patchSessPages(row.id + ':' + x.actor); }); refreshSide();
 }
-function shows(row) { return S.view === 'thread' && S.conv === row.id; }
+function shows(row) { return !stabOn() && S.view === 'thread' && S.conv === row.id; }
 function liveStream(key) {
   /* from here the script writes this terminal: the idle lines not shown yet are dropped, never shown out of order */
   var st = streamOf(key) || (STREAMS[key] = { lines: [], shown: 0 });
@@ -1191,7 +1328,7 @@ function patchStep(row, st) {
     else { if (!s.run) s.sec = 0; s.run = true; s.idle = false; }
     liveStream(key);
     if (paneOn(row) && !sessOf(S.sess)) S.sess = key;
-    patchHeader(row); patchSess(row); rebuildPane(row);
+    patchHeader(row); patchSess(row); rebuildPane(row); patchSessPages(key);
   } else if (st.type === 'term') {
     var ts = liveStream(key); ts.lines.push(st.line); ts.shown = ts.lines.length; termAppend(key, lineHtml(st.line)); return;
   } else if (st.type === 'card.create') {
@@ -1206,13 +1343,17 @@ function patchStep(row, st) {
       fromKey: row.id + ':' + (row.answering || 'alfred'), toKey: nid + ':' + st.who, excerpt: st.first, at: Date.now() }]);
   } else if (st.type === 'session.end') {
     s = sessOf(key); if (s) s.run = false;
-    patchHeader(row); patchSess(row); rebuildPane(row);
+    patchHeader(row); patchSess(row); rebuildPane(row); patchSessPages(key);
   } else if (st.type === 'reply') {
     row.answering = null;
     row.sent = (row.sent || []).concat([[st.who, st.text, st.script]]); row.last = [st.who, st.text]; row.ago = 0; row.when = T.justNow;
     if (st.choices) { row.choices = st.choices.map(function (c) { return [c.label, c.rec, c.go]; }); S.picked[row.id] = false; row.needBy = st.who; }
     patchHeader(row); patchTail(row); appendMsg(row);
   }
+  if (row.direct) patchQuick();
+  if (S.swOpen && !S.swQ) swList();
+  /* the open conversation's title and waiting count follow what happens in the others */
+  if (S.view === 'thread' && !shows(row)) patchHeader(curRow());
   refreshSide();
 }
 function paneOn(row) { return shows(row) && S.pane === 'stream'; }
@@ -1249,18 +1390,18 @@ function rebuildPane(row) {
   var te = document.getElementById('term'); if (te) te.scrollTop = te.scrollHeight;
 }
 /* the sidebar is redrawn whole (it has no reply box); if the visitor is typing in one of its inputs
-   (side chat, search, folder filter) only the parts without an input are swapped */
+   (search, folder filter) only the parts without an input are swapped */
 function refreshSide() {
   refreshOverview();
   var a = document.activeElement, side = document.getElementById('side');
   if (!(a && side.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName))) { keepScroll(function () { draw('side'); }); return; }
   var tmp = document.createElement('div'); tmp.innerHTML = sidebar();
-  ['.ags-r', '.scroll', '.chatcol .msgs', '.rscroll'].forEach(function (q) {
+  ['.scroll', '.rscroll'].forEach(function (q) {
     var now = side.querySelectorAll(q), next = tmp.querySelectorAll(q);
     if (now.length !== next.length) return;
     for (var i = 0; i < now.length; i++) {
       if (now[i].contains(a)) continue;
-      var top = now[i].scrollTop; now[i].replaceWith(next[i]); next[i].scrollTop = q === '.chatcol .msgs' ? next[i].scrollHeight : top;
+      var top = now[i].scrollTop; now[i].replaceWith(next[i]); next[i].scrollTop = top;
     }
   });
 }
@@ -1277,7 +1418,7 @@ document.addEventListener('submit', function (e) {
   if (!text) return;
   if (f === 'term') {
     /* typed straight into a running terminal: echoed, then one fixed line (5.3); appended, the pane is not redrawn */
-    var tk = S.sess, ss = sessOf(tk); if (!ss || !ss.run) return;
+    var tk = e.target.getAttribute('data-k'), ss = sessOf(tk); if (!ss || !(ss.run || ss.idle)) return;
     input.value = '';
     E.schedule(E.termEcho(text, L.S), function (st) { var ts = liveStream(tk), ln = st.type === 'term.you' ? '<you>> ' + st.text + '</you>' : st.line; ts.lines.push(ln); ts.shown = ts.lines.length; termAppend(tk, lineHtml(ln)); });
     return;
@@ -1287,14 +1428,7 @@ document.addEventListener('submit', function (e) {
     var nk = 'a' + Date.now(); MEMBERS[nk] = { name: nm, kind: 'agent', owner: ME, fresh: true, cli: 'claude·opus', dir: '~', desc: (e.target.querySelector('textarea').value || '').trim(), hue: 30 + Math.floor(Math.random() * 300) }; /* fresh: engine.js answers it with the new-agent script */
     S.newAgent = false; go('compose', { to: nk }); return;
   }
-  if (f === 'chat') {
-    var ctx = S.chat.ctx ? S.chat.card : null, body = text + (ctx ? ' [[card:' + ctx + ']]' : '');
-    if (S.chat.id) { var cr = curChatRow(); S.chat.ctx = false; send(cr, body); refocus('chat-input'); return; }
-    var nid = 'new-' + Date.now(), nto = S.chat.to;
-    var nrow = R(nid, E.clip(text, 24, '...'), null, 'me', ['me', nto], 0, [ME, text], { shell: true, answering: nto, msgs: [[ME, body]], when: T.justNow });
-    if (!CARDS[nrow.title]) CARDS[nrow.title] = { status: 'todo', due: '', tags: [], desc: text, notes: [] };
-    ROWS.unshift(nrow); S.chat = { id: nid, to: null, ctx: false, card: S.chat.card }; draw(); refocus('chat-input'); startScript(nrow, nto, text); return;
-  }
+  if (f === 'quick') { input.value = ''; send(alfredRow(), text); refocus('aq-input'); return; }
   if (f === 'tag') { var tgc = cardOf(e.target.getAttribute('data-c')); if (tgc.tags.indexOf(text) < 0) tgc.tags = tgc.tags.concat([text]); input.value = ''; S.tagAdd = null; redrawCard(); return; }
   if (f === 'reply') {
     /* Send to: with someone switched off, the agents still on are named in front of the text and only they hear it;
@@ -1310,7 +1444,7 @@ document.addEventListener('submit', function (e) {
     /* his chat may be open in another tab: go there and drop this unused new tab, as picking an open page does */
     var chat = ROWS.filter(function (r) { return r.id === to; })[0], here = curTab(), own = isWeb() ? null : ownerOf('t:' + to, here);
     S.ntDraft = '';
-    if (own) { S.tabs.splice(S.tabs.indexOf(here), 1); S.tabId = own.id; load(own.st); S.peek = false; } else go('thread', { conv: to });
+    if (own) { S.stab = null; S.tabs.splice(S.tabs.indexOf(here), 1); S.tabId = own.id; load(own.st); S.peek = false; } else go('thread', { conv: to });
     send(chat, text); refocus('reply-input'); return;
   }
   var id = 'new-' + Date.now(), ttl = E.clip(text, 24, '...');
@@ -1319,19 +1453,19 @@ document.addEventListener('submit', function (e) {
   ROWS.unshift(row); S.ntDraft = '';
   go('thread', { conv: id }); refocus('reply-input'); startScript(row, to, text);
 });
-/* ---------- finding things: one hint at a time, at the place it is about, gone once used or dismissed ---------- */
+/* ---------- the one hint left (product nav.sidebarView.hints.rail): gone once used or dismissed ---------- */
 function hintBox(kind) {
-  /* not on the starting screen: it would push the conversations out of the first screen (card 053adfb3); one at a
-     time, the faces first; no rail at 760 and below, so nothing about it there */
-  if (!S.sideUsed || S.sv !== 'conv' || !S.hints[kind] || (kind === 'rail' && (S.hints.agents || isWeb()))) return '';
+  /* not on the starting screen: it would push the conversations out of the first screen (card 053adfb3); no rail at 760 and
+     below, so nothing about it there */
+  if (!S.sideUsed || S.sv !== 'conv' || !S.hints[kind] || isWeb()) return '';
   return '<div class="hint"><span style="flex:1">' + esc(T.hints[kind]) + '</span><button class="lnk" data-act="hintOk" data-h="' + kind + '">' + esc(T.gotIt) + '</button></div>';
 }
-document.addEventListener('input', function (e) { if (e.target.id === 'nt-note') { S.noteText = e.target.value; return; } if (e.target.id === 'compose-input') { S.ntDraft = e.target.value; return; } if (e.target.id === 'qn-text') { var had = !!S.noteText; S.noteText = e.target.value; if (had !== !!S.noteText) { var p = e.target.selectionStart; draw('side'); var n = document.getElementById('qn-text'); n.focus(); n.setSelectionRange(p, p); } } });
+document.addEventListener('input', function (e) { if (e.target.id === 'sw-q') { S.swQ = e.target.value; swList(); return; } if (e.target.id === 'nt-note') { S.noteText = e.target.value; return; } if (e.target.id === 'compose-input') { S.ntDraft = e.target.value; return; } if (e.target.id === 'qn-text') { var had = !!S.noteText; S.noteText = e.target.value; if (had !== !!S.noteText) { var p = e.target.selectionStart; draw('side'); var n = document.getElementById('qn-text'); n.focus(); n.setSelectionRange(p, p); } } });
 document.addEventListener('mousedown', function (e) {
   if (!e.target.classList || !e.target.classList.contains('sgrip')) return;
   e.preventDefault(); var app = document.getElementById('app'), grip = e.target; grip.classList.add('on');
   function mv(ev) { S.sw = Math.max(240, Math.min(560, Math.min(ev.clientX, window.innerWidth - 400))); app.style.setProperty('--sw', S.sw + 'px'); fitVtabs(); }
-  function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); var g = document.querySelector('.sgrip'); if (g) g.classList.remove('on'); fitStrip(); refreshOverview(); }
+  function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); var g = document.querySelector('.sgrip'); if (g) g.classList.remove('on'); refreshOverview(); }
   document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
 });
 document.addEventListener('mouseover', function (e) {
@@ -1345,7 +1479,22 @@ document.addEventListener('mouseover', function (e) {
   if (!t) { tip.style.display = 'none'; return; }
   var r = t.getBoundingClientRect(); tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = (r.right + 8) + 'px'; tip.style.top = (r.top + r.height / 2 - 12) + 'px';
 });
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.chat) { S.chat = null; draw('side'); } });
+/* Esc: the topmost thing goes, one at a time */
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  if (S.tmenu || S.ask) { S.tmenu = null; S.ask = null; drawPop(); }
+  else if (S.quick) quickSet(false);
+  else if (S.swOpen) { swSet(false); var k = document.querySelector('#main .sw-b'); if (k) k.focus(); }
+});
+/* in the title's list the up and down keys walk the search box, the rows and the months; Enter in the box opens the first found */
+document.addEventListener('keydown', function (e) {
+  var box = e.target.closest && e.target.closest('.sw'); if (!box || e.isComposing) return;
+  if (e.key === 'Enter' && e.target.id === 'sw-q') { var one = S.swQ.trim() && box.querySelector('.sw-r'); if (one) { e.preventDefault(); one.click(); } return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  var xs = [].slice.call(box.querySelectorAll('input, .sw-r, .sw-m')), at = xs.indexOf(e.target), nx = xs[Math.max(0, Math.min(xs.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+  if (nx) nx.focus();
+});
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ovOnly && onSessionsPage()) { S.ovOnly = null; draw('main'); } });
 /* where the whole screen was refused the browser does not leave it on Esc, so the demo does */
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ovFull && !document.fullscreenElement) ovFullSet(false); });
@@ -1362,7 +1511,7 @@ document.addEventListener('keydown', function (e) { if (e.target.id === 'nt-note
 if (NARROW.addEventListener) NARROW.addEventListener('change', function () { if (tour.st.s === 'run') { resetDemo(); tourGo(); } else draw(); });
 /* the board's width follows the main area; the view tabs re-measure */
 var resizeTimer = null;
-window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { fitVtabs(); fitStrip(); refreshOverview(); }, 120); });
+window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { fitVtabs(); refreshOverview(); }, 120); });
 setInterval(function () {
   ROWS.forEach(function (r) { (r.sessions || []).forEach(function (s) { if (s.run) s.sec += 1; }); if (r.answering) r.turnSec = (r.turnSec || 0) + 1; });
   document.querySelectorAll('[data-tick]').forEach(function (el) {

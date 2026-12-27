@@ -1,84 +1,100 @@
 #!/usr/bin/env python3
-"""Regenerate the placeholder social cards static/img/social-card.png and
+"""Build the social cards static/img/social-card.png and
 static/img/social-card.zh-Hans.png (1200x630, the site's og:image).
 
-Provenance: this is NOT the script that first drew the cards on 2026-09-19
-(ud-docs baab774). That script was never committed. Every parameter below was
-reverse-engineered from the baab774 output on 2026-09-20 (card 674aa679):
-each text band was matched against the committed PNG by trying fonts and sizes
-until the rendered band was pixel-identical (mean absolute difference 0), and
-the whole card was then redrawn from scratch and compared pixel for pixel.
-So the layout is a confirmed reproduction, not the original source.
+Each card is one line of words over a screenshot of the homepage demo's
+sessions overview (static/demo, sample data), in the card's language, with a few
+more links drawn in (scripts/social-card/links.py says which). The screenshots
+are committed beside this script's data:
+    scripts/social-card/board.en.png       /demo/app.html?lang=en&theme=dark
+    scripts/social-card/board.zh-Hans.png  /demo/app.html?lang=zh&theme=dark
+To take them again: a 1380x860 window at device pixel ratio 1, the board's
+fullscreen button, then + once (125%), and a PNG of the window. Then run
+scripts/social-card/links.py, which writes board-links.*.png. If the board
+moves on the page, CROP below and the numbers in links.py have to follow it.
 
-Text is taken from the branding card 38c286b2 section 1 (the one source of the
+Words come from the branding card 38c286b2 section 1 (the one source of the
 positioning sentence). Change the words there first, then here.
 
-Usage
-    python3 scripts/social-card.py --verify
-        Draw both cards in memory and compare them pixel for pixel with the
-        files in static/img. Exit 0 only if both are identical. Run this before
-        editing anything: it proves the parameters still match the committed
-        images on this machine (fonts are macOS system fonts, so a different
-        machine can legitimately differ).
-    python3 scripts/social-card.py --write
-        Overwrite the two files in static/img.
+X prints the page title over the bottom left of the picture (about x 25-650,
+y 545-605), so nothing that has to be read may sit there; the board fades out
+towards that edge.
 
-Expected (2026-09-20, ud-docs add1e63, macOS 26, Pillow 11.3.0):
-    --verify prints "identical" for both cards;
-    --write reproduces md5 569bd52516d7b1b894cc94f2806fec8c (en) and
-    d12855be4237cc043e958ba8287b5490 (zh). Pixel identity is the claim that
-    matters; the md5 also depends on Pillow's PNG encoder.
+Usage (needs Pillow)
+    python3 scripts/social-card.py --write
+        Overwrite the two files in static/img. After changing a picture, raise
+        the ?v= number in docusaurus.config.ts and src/pages/index.tsx, so sites
+        that keep a copy per address fetch the new one.
+    python3 scripts/social-card.py --verify
+        Exit 0 only if both files match what this script draws, pixel for pixel.
+The Chinese line needs a CJK font: --cjk-font, default Hiragino Sans GB on macOS.
+The committed zh card was drawn with Noto Sans SC Regular, so --verify matches
+only with that font.
 """
 import argparse
-import hashlib
-import io
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "scripts" / "social-card"
 OUT = ROOT / "static" / "img"
 SIZE = (1200, 630)
-FONT_MENLO = "/System/Library/Fonts/Menlo.ttc"
-FONT_HELVETICA = "/System/Library/Fonts/Helvetica.ttc"
-FONT_HIRAGINO = "/System/Library/Fonts/Hiragino Sans GB.ttc"
+BG = (18, 20, 24)  # the demo's dark --bg
+INK = (236, 238, 242)  # --ink
+MUTED = (184, 190, 201)
+MARGIN = 38
+HEAD = 122  # the band above the board
+CROP_X = (72, 1320)  # the board's left label to its right card edge, in the screenshot
+CROP_Y = 24  # just above the column names
+FADE = (500, 640)  # the board fades to BG between these rows
+JOST_500 = DATA / "jost-latin-500-normal.ttf"
+JOST_400 = DATA / "jost-latin-400-normal.ttf"
+CJK_DEFAULT = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 
-# (text, font path, size, fill, draw origin). Origins are the PIL draw
-# coordinates that put each band exactly where baab774 put it. The footer
-# has two spaces on each side of the middle dot; one space does not match.
 CARDS = {
-    "social-card.png": [
-        ("udctl", FONT_MENLO, 150, (0, 0, 0), (88, 150)),
-        ("Explore. Capture. Distill.", FONT_HELVETICA, 46, (0, 0, 0), (80, 360)),
-        ("A private workspace for people and AI agents.", FONT_HELVETICA, 36, (60, 60, 60), (80, 424)),
-        ("udctl.com  ·  udctl (UnDercontrol)  ·  free for personal use", FONT_HELVETICA, 26, (120, 120, 120), (80, 516)),
-    ],
-    "social-card.zh-Hans.png": [
-        ("udctl", FONT_MENLO, 150, (0, 0, 0), (88, 150)),
-        ("探索、记录、沉淀。", FONT_HIRAGINO, 44, (0, 0, 0), (80, 360)),
-        ("人与 AI agent 共用的私密工作空间。", FONT_HIRAGINO, 34, (60, 60, 60), (80, 424)),
-        ("udctl.com  ·  udctl(UnDercontrol)  ·  个人使用免费", FONT_HIRAGINO, 24, (120, 120, 120), (80, 516)),
-    ],
+    "social-card.png": ("board-links.en.png", "A private workspace for people and AI agents.", 41, 0),
+    "social-card.zh-Hans.png": ("board-links.zh-Hans.png", "人与 AI agent 共用的私密工作空间。", 36, -1),
 }
-# Two 2px black rules, x 80..1120, at rows 78-79 and 548-549.
-RULES = [(80, 78, 1120, 79), (80, 548, 1120, 549)]
 
 
-def draw(name):
-    im = Image.new("RGB", SIZE, "white")
+def mark(size):
+    """The app's mark (static/img/favicon.svg's shapes), light on dark, drawn 8x and scaled down."""
+    k = size * 8 / 64
+    im = Image.new("RGBA", (size * 8, size * 8))
     d = ImageDraw.Draw(im)
-    for box in RULES:
-        d.rectangle(box, fill=(0, 0, 0))
-    for text, font, size, fill, origin in CARDS[name]:
-        d.text(origin, text, font=ImageFont.truetype(font, size, index=0), fill=fill)
+    d.rounded_rectangle((0, 0, 64 * k - 1, 64 * k - 1), 16 * k, fill=INK)
+    d.arc((16 * k, 24 * k, 48 * k, 56 * k), 0, 180, fill=BG, width=round(8 * k))
+    for x in (20, 44):
+        d.rectangle(((x - 4) * k, 20 * k, (x + 4) * k, 40 * k), fill=BG)
+        d.ellipse(((x - 4) * k, 16 * k, (x + 4) * k, 24 * k), fill=BG)
+    d.ellipse((28 * k, 30 * k, 36 * k, 38 * k), fill=BG)
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def draw(name, cjk_font):
+    board, words, px, dy = CARDS[name]
+    im = Image.new("RGB", SIZE, BG)
+    shot = Image.open(DATA / board).convert("RGB")
+    z = (SIZE[0] - 2 * MARGIN) / (CROP_X[1] - CROP_X[0])
+    x0, h = CROP_X[0] - MARGIN / z, (SIZE[1] - HEAD) / z
+    im.paste(shot.resize((SIZE[0], SIZE[1] - HEAD), Image.LANCZOS, (x0, CROP_Y, x0 + SIZE[0] / z, CROP_Y + h)), (0, HEAD))
+    fade = Image.new("L", (1, SIZE[1]))
+    for y in range(SIZE[1]):
+        fade.putpixel((0, y), round(255 * min(1, max(0, (y - FADE[0]) / (FADE[1] - FADE[0])))))
+    im.paste(Image.new("RGB", SIZE, BG), (0, 0), fade.resize(SIZE))
+    d = ImageDraw.Draw(im)
+    m = mark(60)
+    im.paste(m, (MARGIN, 34), m)
+    base = 84  # one baseline for the name and the sentence
+    f = ImageFont.truetype(str(JOST_500), 66)
+    x = MARGIN + 60 + 18
+    d.text((x, base), "udctl", font=f, fill=INK, anchor="ls")
+    x += d.textlength("udctl", font=f) + 34
+    path = str(JOST_400) if words.isascii() else cjk_font
+    d.text((x, base + dy), words, font=ImageFont.truetype(path, px), fill=MUTED, anchor="ls")
     return im
-
-
-def encode(im):
-    buf = io.BytesIO()
-    im.save(buf, format="PNG", optimize=True)
-    return buf.getvalue()
 
 
 def main():
@@ -86,22 +102,19 @@ def main():
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--verify", action="store_true")
     g.add_argument("--write", action="store_true")
+    ap.add_argument("--cjk-font", default=CJK_DEFAULT)
     args = ap.parse_args()
     ok = True
     for name in CARDS:
-        im = draw(name)
-        data = encode(im)
-        target = OUT / name
+        im, target = draw(name, args.cjk_font), OUT / name
         if args.write:
-            target.write_bytes(data)
-            print(f"{name}: written, md5 {hashlib.md5(data).hexdigest()}")
+            im.save(target, optimize=True)
+            print(f"{name}: written, {target.stat().st_size // 1024} KB")
             continue
         cur = Image.open(target).convert("RGB")
         same = cur.size == im.size and cur.tobytes() == im.tobytes()
         ok &= same
-        print(f"{name}: {'identical' if same else 'DIFFERENT'} (pixels); "
-              f"regenerated md5 {hashlib.md5(data).hexdigest()}, "
-              f"file md5 {hashlib.md5(target.read_bytes()).hexdigest()}")
+        print(f"{name}: {'identical' if same else 'DIFFERENT'}")
     sys.exit(0 if ok else 1)
 
 

@@ -1281,7 +1281,7 @@ export default function Home(): ReactNode {
   // themeConfig.image. react-helmet-async keeps the last og:image, so this
   // overrides the site-wide one instead of adding a second tag.
   const {i18n: {currentLocale}, siteConfig: {url}} = useDocusaurusContext();
-  const socialCard = `${url}/img/social-card${currentLocale === 'zh-Hans' ? '.zh-Hans' : ''}.png`;
+  const socialCard = `${url}/img/social-card${currentLocale === 'zh-Hans' ? '.zh-Hans' : ''}.png?v=2`;
   // The meta description is the category-definition sentence written for search
   // engines and AI answers (sentence A, master 2026-10-11, card 63d43d95), NOT the
   // hero slogan: it supersedes the 2026-10-09 rule that the two be identical

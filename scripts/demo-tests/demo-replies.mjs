@@ -268,6 +268,7 @@ async function followsLast(browser, lang) {
     const where = `${lang} 9 ${size.width}`;
     const { ctx, page } = await open(browser, lang);
     await page.setViewportSize(size);
+    await page.waitForTimeout(300); // crossing 760 redraws the page and empties the box: let that pass before typing
     // pixels of the newest message outside the list's box, top and bottom
     const hidden = () => page.evaluate(() => { const ms = document.querySelector('#main .col .msgs'), m = [...ms.querySelectorAll(':scope > .msg')].pop(), a = ms.getBoundingClientRect(), b = m.getBoundingClientRect(); return Math.round(Math.max(0, a.top - b.top) + Math.max(0, b.bottom - a.bottom)); });
     const bad = [];
@@ -470,8 +471,8 @@ try {
     run(sendToOnce);
     run(embedded);
   }
-  // six pages side by side in the one browser; embedded starts WebKit as well, so it goes last and alone
-  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
+  // four pages side by side in the one browser; embedded starts WebKit as well, so it goes last and alone
+  await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) await jobs.shift()(); }));
   for (const job of last) await job();
 } finally {
   await browser.close();

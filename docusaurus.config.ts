@@ -134,9 +134,10 @@ const config: Config = {
   themeConfig: {
     // Site-wide social card (audit efb0ebf3 #4): every docs/blog page shares it when a
     // link is pasted into Telegram / X / Discord. The homepage swaps in the zh card by
-    // locale (src/pages/index.tsx). 1200×630, text-only, generated with PIL from system
-    // fonts; replace the PNGs when design delivers a real card, keep the paths.
-    image: 'img/social-card.png',
+    // locale (src/pages/index.tsx). 1200×630: the demo's sessions overview under one line
+    // of words, built by scripts/social-card.py. Keep the paths. Raise ?v= here and in
+    // index.tsx when a picture changes: sites that keep a copy per address then fetch it.
+    image: 'img/social-card.png?v=2',
     /*
      * Dark mode was never something this site opted into — with no colorMode
      * block at all it ran on Docusaurus' defaults, which means the toggle has

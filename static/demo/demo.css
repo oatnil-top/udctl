@@ -530,7 +530,7 @@ button.ov-fh:hover{background:var(--hover)}
 /* the title's list of conversations */
 .sw-b{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;margin-left:-6px;padding:1px 6px;border-radius:6px;font-weight:500}
 .sw-b:hover,.sw-b[aria-expanded="true"]{background:var(--hover)}.sw-b svg{flex-shrink:0;color:var(--muted)}
-.sw{position:absolute;z-index:30;left:16px;top:54px;width:min(480px,calc(100% - 16px));max-height:min(560px,66vh);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);overflow:hidden}
+.sw{position:absolute;z-index:30;left:16px;top:66px;width:min(480px,calc(100% - 16px));max-height:min(560px,66vh);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);overflow:hidden}
 @container (max-width:496px){.sw{left:8px}}
 .sw-s{flex-shrink:0;padding:8px 10px;border-bottom:1px solid var(--line)}
 .sw-s input{width:100%;height:30px;box-sizing:border-box;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:13px}

@@ -21,7 +21,7 @@
 //   12 "Send to" not deciding for one message only: with tester switched off, the message not naming dev, or the row not
 //      back to "send to all", folded, after the send; with every agent off, someone answering (card 85aef998)
 // Usage: [DEMO_ONLY=<check>,...] [DEMO_LANG=zh|en] node scripts/demo-tests/demo-replies.mjs [demo-dir] [--video <dir>]   (default static/demo)
-// Not part of npm run test:demo (needs a browser and about two minutes); outside static/, never published.
+// Not part of npm run test:demo (needs a browser and about a minute); outside static/, never published.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -416,6 +416,16 @@ async function embedded(browser, lang) {
     await page.waitForTimeout(400);
     const y = await page.evaluate(() => scrollY);
     if (!(y > 0)) fail(where, `WebKit: the wheel on the board left the homepage at scrollY ${y}`); else ok(where, `WebKit: the wheel on the board scrolled the homepage to ${y}`);
+    // over the tab strip: it takes the wheel only while it has tabs outside to bring in, then the homepage scrolls on (card 20659489)
+    const onStrip = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(1200); const t = await (await f.$('.tabs-w')).boundingBox(); await page.mouse.move(t.x + t.width / 2, t.y + 18); };
+    await onStrip(); for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60); } await page.waitForTimeout(400);
+    const y1 = await page.evaluate(() => scrollY); if (!(y1 > 0)) fail(where, 'WebKit: the wheel on the tab strip, no tabs outside, left the homepage where it was'); else ok(where, `WebKit: no tabs outside, the wheel on the strip scrolled the homepage to ${y1}`);
+    await f.evaluate(() => { document.querySelector('.vtab[data-v="pages"]').click(); for (let r = 0; r < 2; r++) document.querySelectorAll('.pages .nv').forEach((e) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true, ctrlKey: true }))); document.querySelector('.tabs-s').scrollLeft = 0; });
+    await onStrip(); const over = await f.evaluate(() => { const e = document.querySelector('.tabs-s'); return e.scrollWidth - e.clientWidth; });
+    // two gestures: Safari keeps one gesture with what it began on, so the homepage moves from the second on
+    for (let g = 0; g < 2; g++) { for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(60); } await page.waitForTimeout(1200); }
+    const y2 = await page.evaluate(() => scrollY), sl = await f.evaluate(() => { const e = document.querySelector('.tabs-s'); return e.scrollLeft; });
+    if (!(over > 100) || !(y2 > 0) || Math.abs(sl - over) > 1) fail(where, `WebKit: the wheel on the tab strip: strip ${sl} of ${over}, homepage at ${y2}`); else ok(where, `WebKit: the wheel on the tab strip took it to its end (${sl} of ${over}), then the homepage to ${y2}`);
     await ctx.close();
   } finally { await wk.close(); }
   // 900 wide homepage: its iframe is 826 x 668; the board would fit only at 49%, so it starts at 70%, top left
@@ -441,24 +451,28 @@ async function embedded(browser, lang) {
 const only = process.env.DEMO_ONLY ? process.env.DEMO_ONLY.split(',') : null; // e.g. DEMO_ONLY=machineSession,stopIt
 const browser = await chromium.launch();
 try {
+  const jobs = [], last = [];
   for (const [lang, six, bug] of [
     ['zh', ['提醒我周五前把报价单发出去', '导入第 200 行开始报错', '现在进度怎么样了', '午饭花了 45 元', '你好', '今天天气不错啊'], '导入第 200 行开始报错，找人看看'],
     ['en', ['Remind me to send the quote by Friday', 'The import throws an error from row 200', 'Any progress on the export button?', 'I spent $45 on lunch', 'hello', 'The weather is nice today'], 'Import fails from row 200, get someone on it'],
   ].filter(([l]) => !process.env.DEMO_LANG || l === process.env.DEMO_LANG)) {
-    const run = (f, ...a) => (!only || only.includes(f.name) ? f(browser, lang, ...a) : null);
-    await run(alfredSix, six);
-    await run(devHandoff, bug);
-    await run(machineSession);
-    await run(stopIt);
-    await run(typingThrough);
-    await run(teammates);
-    await run(fiveInARow);
-    await run(followsLast);
-    await run(titles);
-    await run(overviewFollows, bug);
-    await run(sendToOnce);
-    await run(embedded);
+    const run = (f, ...a) => { if (!only || only.includes(f.name)) (f === embedded ? last : jobs).push(() => f(browser, lang, ...a)); };
+    run(alfredSix, six);
+    run(devHandoff, bug);
+    run(machineSession);
+    run(stopIt);
+    run(typingThrough);
+    run(teammates);
+    run(fiveInARow);
+    run(followsLast);
+    run(titles);
+    run(overviewFollows, bug);
+    run(sendToOnce);
+    run(embedded);
   }
+  // six pages side by side in the one browser; embedded starts WebKit as well, so it goes last and alone
+  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
+  for (const job of last) await job();
 } finally {
   await browser.close();
   server.close();

@@ -9,6 +9,7 @@
      engine.js     what happens after a message is sent; W2 puts the replies there
      sessions.js   the sidebar's session rows and the overview board, pure (card 4bc39a0c)
      agents.js     the sidebar's agent list and the title switcher, pure (card 20659489)
+     tabs.js       the tab strip's widths, what stands outside it, a tab's short name, pure (card 20659489)
      tour.js       the auto tour's step tables and state machine, pure (card 4d34dcff); executed near the end of this file
      ui.js         this file: state, drawing, events. Holds no user-facing text of its own: every
                    visible string comes from T, every row/card/member from D, so a stray Chinese line
@@ -18,6 +19,7 @@
 'use strict';
 var L = window.DEMO, T = L.T;
 var SX = window.DemoSessions; /* sessions.js: sidebar session rows and the overview board, pure (card 4bc39a0c) */
+var TB = window.DemoTabs; /* tabs.js: the tab strip's widths and counts, pure (card 20659489) */
 var AG = window.DemoAgents; /* agents.js: the agent list and the title switcher, pure (card 20659489) */
 var PARAMS = new URLSearchParams(location.search);
 var EMBED = PARAMS.get('embed') === '1'; /* inside the homepage iframe: never move focus on load (note 4.8) */
@@ -54,7 +56,7 @@ function R(id, title, card, owner, parts, ago, last, extra) {
   return r;
 }
 function initialState() {
-  return { note: 'closed', noteMax: false, noteText: '', hints: { rail: true }, sideUsed: false, newAgent: false, pins: [], apins: [], swOpen: false, swMonths: {}, swQ: '', mute: { 'export:tester': true }, sendOff: {}, sendOpen: {}, stMenu: null, tagAdd: null, ntMore: false, tabs: [], tabId: 2, tabSeq: 2,
+  return { note: 'closed', noteMax: false, noteText: '', hints: { rail: true }, sideUsed: false, newAgent: false, pins: [], apins: [], swOpen: false, swMonths: {}, swQ: '', swRead: AG.PAGE, swEnded: false, swBusy: 0, tlist: null, mute: { 'export:tester': true }, sendOff: {}, sendOpen: {}, stMenu: null, tagAdd: null, ntMore: false, tabs: [], tabId: 2, tabSeq: 2,
     /* sessions open as tabs after the page tabs, by key (conversation:agent); stab = the one showing; swins = moved into a small
        window; ask = the one whose closing is being asked about; tmenu = a session tab's right-click menu */
     stabs: D.SESSION_TABS.slice(), stab: null, swins: [], ask: null, tmenu: null, quick: false, mob: false, sessOpen: false, ovOnly: null, ovView: null, ovFull: false, ovRest: false, ovLone: false, ntMode: 'chat', flash: null, sv: 'conv', page: D.PAGE_SESSIONS, blk: { boards: true }, fold: {}, float: null, pane: null, sess: null, paneCard: null, full: false, menu: false, dismissed: {}, read: {}, sideNeed: false, pageFilter: 'open', rail: false, peek: false,
@@ -88,10 +90,27 @@ function passes(row, filter) {
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function svg(d, w) { return '<svg aria-hidden="true" width="' + (w || 15) + '" height="' + (w || 15) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
 var I = { card: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M7.500 10h9M7.500 14h5"/>', plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="M9 6l6 6-6 6"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', note: '<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6"/>', files: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/>', chat: '<path d="M5 5h14v10H10l-5 4z"/>', fold: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>', unfold: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', check: '<path d="M5 12l5 5 9-10"/>', ring: '<path d="M12 3a9 9 0 1 0 9 9"/>', circle: '<circle cx="12" cy="12" r="8"/>', net: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/>', hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>' };
-function avatar(id, dot) {
+/* mark: the border of an agent in the sidebar, the rail and the overview (AG.agentMark). One drawn while the green ones breathe
+   joins them where they are (breathe() below) */
+function avatar(id, mark) {
   var m = MEMBERS[id], dark = m.hue === 0;
   var st = dark ? 'background:var(--ink);color:var(--bg)' : 'background:hsl(' + m.hue + ' 70% 88%);color:hsl(' + m.hue + ' 60% 26%)';
-  return '<span class="av ' + (m.kind === 'agent' ? 'agent' : 'user') + '" style="' + st + '">' + esc(m.name.charAt(0).toUpperCase()) + (dot ? '<span class="dot"></span>' : '') + '</span>';
+  return '<span class="av ' + (m.kind === 'agent' ? 'agent' : 'user') + (mark ? ' ' + mark : '') + '" style="' + st + breathAt(mark) + '">' + esc(m.name.charAt(0).toUpperCase()) + '</span>';
+}
+/* a working agent's green border breathes once every 5 seconds, all of them together by the clock: a class on <html> starts one
+   2 s breath and is taken off after it, so nothing animates in between (product agent-breath.ts). Never with reduced motion or hidden */
+var BEAT_EVERY = 5000, BEAT_FOR = 2050, beatT0 = 0;
+function breathAt(mark) { return mark === 'working' && beatT0 ? ';--bd:-' + (Date.now() - beatT0) + 'ms' : ''; }
+function breathe() {
+  setTimeout(function () {
+    breathe();
+    if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.querySelector('.av.working')) return;
+    beatT0 = Date.now(); document.documentElement.classList.add('agent-beat');
+    setTimeout(function () {
+      beatT0 = 0; document.documentElement.classList.remove('agent-beat');
+      [].forEach.call(document.querySelectorAll('.av.working'), function (x) { x.style.removeProperty('--bd'); });
+    }, BEAT_FOR);
+  }, BEAT_EVERY - Date.now() % BEAT_EVERY);
 }
 /* the one participants component. variants: size 'sm' (rows) or 'md' (thread header), max = avatars shown before +N */
 var BELLOFF = '<path d="M8.7 3A6 6 0 0 1 18 8c0 2.7.7 4.6 1.5 6M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/><path d="M2 2l20 20"/>';
@@ -153,7 +172,9 @@ function threadRows(filter, avMax) {
 /* ---------- the agent list (card 20659489; product components/sidebar/AgentList.tsx, agent-rows.ts): one agent, one row ---------- */
 function W() { return { rows: ROWS, members: MEMBERS, me: ME, runners: runners }; }
 function agentName(id) { return id === AG.NONE ? T.al.none : MEMBERS[id].name; }
-function agentAv(id, dot) { return id === AG.NONE ? '<span class="av agent noag">' + svg(I.chat, 14) + (dot ? '<span class="dot"></span>' : '') + '</span>' : avatar(id, dot); }
+var USERS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870M16 3.130a4 4 0 0 1 0 7.750"/>';
+/* an agents row's avatar with its border; the row without an agent has a round one */
+function agentAv(r) { var m = AG.agentMark(r); return r.id === AG.NONE ? '<span class="av user noag' + (m ? ' ' + m : '') + '" style="' + breathAt(m) + '">' + svg(USERS, 15) + '</span>' : avatar(r.id, m); }
 /* whose conversation the main area shows: the agent it was opened from, else the conversation's own */
 function curAgent() {
   if (S.view === 'compose') return S.to;
@@ -170,11 +191,11 @@ function lastWords(r) {
 function agentRow(r, cur) {
   var m = MEMBERS[r.id], none = r.id === AG.NONE, need = needWords(r), here = cur === r.id, name = agentName(r.id), pinTip = r.pinned ? T.row.unpin(name) : T.row.pin(name);
   return '<div class="al-r' + (r.pinned ? ' pinned' : '') + '"><button class="al-b' + (need ? ' need' : '') + '" data-act="agent" data-id="' + esc(r.id) + '"' + (here ? ' aria-current="page"' : '') + '>'
-    + (need ? '<span class="c-dot"></span>' : '') + agentAv(r.id)
+    + agentAv(r)
     + '<span class="c-main"><span class="al-1"><span class="t al-n">' + esc(name) + '</span>' + (!none && m.owner !== ME ? '<span class="t al-o">' + esc(T.owns(firstName(m.owner))) + '</span>' : '')
     + '<span class="mono al-t">' + esc(r.last ? r.last.when : '') + '</span></span>'
     + '<span class="c-sub">' + (need ? '<span class="al-need">' + esc(need) + '</span>' : '')
-    + (r.running ? '<span class="al-run"><span class="live"></span>' + esc(r.running > 1 ? T.al.runningMany(r.running) : T.al.running) + '</span>' : '')
+    + (r.running ? '<span class="al-run">' + esc(r.running > 1 ? T.al.runningMany(r.running) : T.al.running) + '</span>' : '')
     + '<span class="t al-w">' + esc(lastWords(r)) + '</span></span></span></button>'
     + (none ? '' : '<button class="al-pin" data-act="agentPin" data-id="' + esc(r.id) + '" aria-pressed="' + r.pinned + '" title="' + esc(pinTip) + '" aria-label="' + esc(pinTip) + '">' + svg(I2.pin, 13) + '</button>') + '</div>';
 }
@@ -233,7 +254,7 @@ function railConv() {
   var cell = function (act, body, tip, on) { return '<button class="cell' + (on ? ' on' : '') + '" style="height:32px" ' + act + ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + body + '</button>'; };
   return '<div class="rscroll">' + AG.agentRows(W(), S.apins).map(function (r) {
     var need = needWords(r), tip = [agentName(r.id), need, r.running ? T.runN(r.running) : ''].filter(Boolean).join(T.sep);
-    return '<button class="rcell' + (cur === r.id ? ' here' : '') + '" data-act="agent" data-id="' + esc(r.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + agentAv(r.id, !!need) + (r.running ? '<span class="rlive' + (need ? ' top' : '') + '"></span>' : '') + '</button>';
+    return '<button class="rcell' + (cur === r.id ? ' here' : '') + '" data-act="agent" data-id="' + esc(r.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + agentAv(r) + '</button>';
   }).join('')
     + cell('data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '"', svg(IS.bot, 16), T.al.page, S.view === 'home' && S.page === D.PAGE_AGENTS)
     + cell('data-act="page" data-p="' + esc(D.PAGE_SESSIONS) + '"', svg('<path d="M3 12h4l3 8 4-16 3 8h4"/>', 16) + (run ? '<span class="rlive top"></span>' : ''), T.foldRow.railTip(run), S.view === 'home' && S.page === D.PAGE_SESSIONS) + '</div>';
@@ -445,6 +466,8 @@ function sessionsPage() {
   var list = ovList = sessList(), agents = myAgents();
   var lay = ovLay = SX.layout(list, D.MACHINES, agents, { server: D.SERVER, me: ME, links: ovLinks(), restExpanded: S.ovRest, loneExpanded: S.ovLone });
   var g = lay.geometry, Z = SX.SIZES;
+  /* the borders say what the sidebar's say: same rows, same rule */
+  var arows = AG.agentRows(W(), S.apins), markOf = function (id, atWork) { return AG.agentMark(arows.filter(function (r) { return r.id === id; })[0], atWork); };
   var run = SX.runningOf(list).length, online = D.MACHINES.filter(function (m) { return m[1] === 'on'; }).length;
   var pos = function (x, y, w, h) { return 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px' + (h ? ';height:' + h + 'px' : ''); };
   var r1 = function (n) { return Math.round(n * 10) / 10; };
@@ -481,18 +504,18 @@ function sessionsPage() {
       + '<path d="' + l.d + '" class="ov-lhit" data-act="ovLink" data-k="' + esc(l.key) + '" data-ov="l:' + esc(l.key) + '"><title>' + esc(T.ov.linkDispatchTip) + '</title></path></g>';
   }).join('') + '</svg>';
   if (lay.lone) h += '<span class="ov-lone" style="' + pos(g.agentX, lay.lone.y, g.agentW) + '">' + esc(T.ov.noLinks) + '</span>';
-  /* an agent is its avatar and its name; the ring alone says whether it works (product AgentNode) */
+  /* an agent is its avatar and its name; the border alone says how it is: yellow or green, else a grey ring (product AgentNode) */
   lay.agents.forEach(function (a) {
-    var ring = a.r + Z.RING_GAP, w = Math.max(2 * ring, a.nameW);
+    var mark = markOf(a.id, a.ring === 'working'), tipOf = mark || a.ring, ring = a.r + Z.RING_GAP, w = Math.max(2 * ring, a.nameW);
     var counts = [a.running ? T.ov.agentRunning(a.running) : '', a.idle ? T.ov.agentIdle(a.idle) : ''].filter(Boolean).join(' · ');
-    var tip = [a.name, counts].filter(Boolean).join(' · ') + '\n' + T.ov['ring' + a.ring.charAt(0).toUpperCase() + a.ring.slice(1)] + '\n' + T.ov.agentLinesTip + '\n' + T.ov.onlyAgentTip(a.name);
-    h += '<button class="ov-agent r-' + a.ring + (a.lone ? ' lone' : '') + (a.running ? ' on' : '') + '" data-act="ovOnly" data-k="a:' + esc(a.id) + '" data-name="' + esc(a.name) + '" data-ov="a:' + esc(a.id) + '" style="' + pos(r1(a.x - w / 2), r1(a.y - ring), r1(w)) + '" title="' + esc(tip) + '">'
-      + '<span class="ov-ring" style="width:' + 2 * ring + 'px;height:' + 2 * ring + 'px"><span class="ov-rm"></span><span class="ov-av" style="width:' + 2 * a.r + 'px;height:' + 2 * a.r + 'px">' + avatar(a.id, false) + '</span></span>'
+    var tip = [a.name, counts].filter(Boolean).join(' · ') + '\n' + T.ov['ring' + tipOf.charAt(0).toUpperCase() + tipOf.slice(1)] + '\n' + T.ov.agentLinesTip + '\n' + T.ov.onlyAgentTip(a.name);
+    h += '<button class="ov-agent' + (mark ? ' m-' + mark : ' r-' + a.ring) + (a.ring === 'working' ? ' busy' : '') + (a.lone ? ' lone' : '') + (a.running ? ' on' : '') + '" data-act="ovOnly" data-k="a:' + esc(a.id) + '" data-name="' + esc(a.name) + '" data-ov="a:' + esc(a.id) + '" style="' + pos(r1(a.x - w / 2), r1(a.y - ring), r1(w)) + '" title="' + esc(tip) + '">'
+      + '<span class="ov-ring" style="width:' + 2 * ring + 'px;height:' + 2 * ring + 'px"><span class="ov-rm' + (a.you ? ' you' : '') + '"></span><span class="ov-av" style="width:' + 2 * a.r + 'px;height:' + 2 * a.r + 'px">' + avatar(a.id, mark) + '</span></span>'
       + '<span class="t ov-an" style="max-width:' + a.nameW + 'px">' + esc(a.name) + '</span></button>';
   });
   if (lay.lone && lay.lone.toggle) h += foldToggle(lay.lone.hidden, lay.agents.filter(function (a) { return a.lone; }).length + lay.lone.hidden, 'ovLone', 'ov-lone ov-fold', pos(g.agentX, lay.lone.toggleY, g.agentW, Z.LONE_TOGGLE_H));
   if (lay.rest.length) h += '<div class="ov-rest" style="' + pos(g.agentX, lay.restY, g.agentW) + '"><span class="t" style="height:' + Z.REST_LABEL_H + 'px;display:block">' + esc(T.ov.noSession) + '</span>'
-    + lay.rest.map(function (a) { return '<span class="ov-rr" style="height:' + Z.REST_ROW_H + 'px">' + avatar(a.id, false) + '<span class="t">' + esc(a.name) + '</span></span>'; }).join('')
+    + lay.rest.map(function (a) { var m = markOf(a.id); return '<span class="ov-rr' + (m ? ' marked' : '') + '" style="height:' + Z.REST_ROW_H + 'px">' + avatar(a.id, m) + '<span class="t">' + esc(a.name) + '</span></span>'; }).join('')
     + (lay.restToggle ? foldToggle(lay.restHidden, lay.rest.length + lay.restHidden, 'ovRest', 'ov-fold', 'height:' + Z.REST_ROW_H + 'px') : '') + '</div>';
   /* a session block: agent and CLI; status, a worktree's directory, the clock or how long it has been up; repository and branch */
   lay.blocks.forEach(function (b) { var x = b.row, on = x.state === 'run', name = MEMBERS[x.actor].name;
@@ -734,7 +757,7 @@ function keepScroll(fn) {
 }
 function draw(what) {
   var app = document.getElementById('app');
-  if (!app.firstChild) { app.innerHTML = '<div id="side" style="display:contents"></div><div class="main" id="main"></div><div id="wins"></div><div id="quick"></div><div id="pop"></div>'; drawWins(); }
+  if (!app.firstChild) { app.innerHTML = '<div id="side" style="display:contents"></div><div class="main" id="main"></div><div id="wins"></div><div id="quick"></div><div id="tlist"></div><div id="pop"></div>'; drawWins(); watchMain(); }
   /* leaving the overview leaves its fullscreen too */
   if (S.ovFull && !onSessionsPage()) { S.ovFull = false; if (document.fullscreenElement) document.exitFullscreen(); }
   /* on a phone the main area is a screen of its own: a conversation, or a page tapped in the sidebar (S.mob) */
@@ -844,25 +867,47 @@ function headerHtml(row) {
 /* ---------- the title switcher (product AgentSwitch.tsx, agent-switch.ts): the title lists this agent's conversations ----------
    Plain text while there is nothing to change to. The list stands beside the header, not in it: a script redraws the header. */
 function monthOf(row) { var d = agoDate(row.ago); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
-function switchOf(id) { return AG.switchList(W(), id, S.pins, monthOf); }
+function swOpts() { return { pins: S.pins, monthOf: monthOf, read: S.swRead, current: S.conv }; }
+function switchOf(id) { return AG.switchList(W(), id, swOpts()); }
 function switchTitle(title, more, waiting) {
   if (!more) return '<span class="t" title="' + esc(title) + '">' + esc(title) + '</span>';
   return '<button class="sw-b" data-act="sw" aria-expanded="' + S.swOpen + '" title="' + esc(title + '\n' + T.sw.hint) + '"><span class="t">' + esc(title) + '</span>' + svg('<path d="M6 9l6 6 6-6"/>', 14) + (waiting ? '<span class="nd sw-dot" title="' + esc(T.sw.waitingMore(waiting)) + '"></span>' : '') + '</button>';
 }
-function switchRow(r, id) {
+function switchRow(r, id, found) {
   var need = AG.waitsFor(W(), r, id), run = runners(r), on = id === AG.NONE ? run.length : run.indexOf(id) >= 0, others = othersOf(r).filter(function (p) { return p !== id; });
   return '<button class="sw-r" data-act="open" data-id="' + esc(r.id) + '" data-under="' + esc(id) + '"' + (r.id === S.conv ? ' aria-current="page"' : '') + '><span class="c-main"><span class="t' + (need ? ' b' : '') + '">' + esc(r.title) + '</span>'
     + (r.card && !r.shell && r.card !== r.title ? '<span class="t sw-c">' + esc(r.card) + '</span>' : '') + '</span>'
     + (others.length ? '<span class="pp"><span class="pp-avs">' + others.slice(0, 3).map(function (p) { return avatar(p, false); }).join('') + (others.length > 3 ? '<span class="pp-more">+' + (others.length - 3) + '</span>' : '') + '</span></span>' : '')
+    + (found && r.status !== 'open' ? '<span class="ended" style="margin:0">' + esc(T.ended) + '</span>' : '')
     + (need ? '<span class="al-need">' + esc(T.row.waiting) + '</span>' : '') + (on ? '<span class="live" title="' + esc(T.al.running) + '"></span>' : '')
     + (S.pins.indexOf(r.id) >= 0 ? '<span class="sw-p" title="' + esc(T.pinnedTag) + '">' + svg(I2.pin, 11) + '</span>' : '') + '<span class="mono">' + esc(r.when) + '</span></button>';
 }
 function switchRows() {
   var id = curAgent(), l = switchOf(id), one = function (r) { return switchRow(r, id); }, q = S.swQ.trim();
-  if (q) { var hit = AG.findIn(l.all, q); return hit.length ? hit.map(one).join('') : '<p class="mu" role="status" style="margin:0;padding:12px 20px;font-size:12px">' + esc(T.sw.none(q)) + '</p>'; }
+  if (q) { var hit = AG.findIn(l.all, q); return hit.length ? hit.map(function (r) { return switchRow(r, id, true); }).join('') : '<p class="mu" role="status" style="margin:0;padding:12px 20px;font-size:12px">' + esc(T.sw.none(q)) + '</p>'; }
+  var fold = function (act, k, open, label) { return '<button class="sw-m" data-act="' + act + '" data-k="' + k + '" aria-expanded="' + open + '"><span class="chev">' + svg(I.chev, 11) + '</span>' + esc(label) + '</button>'; };
+  /* the counts wait for the last page: until then the oldest month and the ended ones are not whole. The ended ones are the bottom
+     row while folded, with the open conversation under it if it is one of them; unfolded, what is read further goes under them */
+  var older = l.complete ? '' : '<button class="sw-m sw-o" data-act="swOlder" data-k="older"' + (S.swBusy ? ' aria-disabled="true"' : '') + '>' + esc(S.swBusy ? T.sw.loading : T.sw.older) + '</button>';
   return (curRow().direct ? '<button class="sw-r" data-act="swShut" aria-current="page"><span class="t">' + esc(T.chat.section) + '</span></button>' : id === 'alfred' ? '<button class="sw-r" data-act="agent" data-id="alfred"><span class="t">' + esc(T.chat.section) + '</span></button>' : '')
     + l.top.map(one).join('') + l.months.map(function (m) { var open = !!S.swMonths[m.key];
-      return '<button class="sw-m" data-act="swMonth" data-k="' + m.key + '" aria-expanded="' + open + '"><span class="chev">' + svg(I.chev, 11) + '</span>' + esc(T.sw.month(agoDate(m.rows[0].ago), m.rows.length, NOW)) + '</button>' + (open ? m.rows.map(one).join('') : ''); }).join('');
+      return fold('swMonth', m.key, open, T.sw.month(agoDate(m.rows[0].ago), l.complete ? m.rows.length : 0, NOW)) + (open ? m.rows.map(one).join('') : ''); }).join('')
+    + (S.swEnded ? '' : older)
+    + (l.ended.length ? fold('swEnded', 'ended', S.swEnded, T.sw.ended(l.complete ? l.ended.length : 0)) + (S.swEnded ? l.ended : l.openEnded ? [l.openEnded] : []).map(one).join('') : '')
+    + (S.swEnded ? older : '');
+}
+/* what the server would take to answer, then the next page. Asked for by the button it also unfolds the month it begins in; reached by
+   scrolling (the listener below) it only adds, so nothing moves under the pointer (product AgentSwitch.tsx) */
+function swOlder(byScroll) {
+  if (S.swBusy) return;
+  var st = S, id = curAgent(); S.swBusy = setTimeout(function () {
+    st.swBusy = 0; if (S !== st || !S.swOpen) return;
+    var more = byScroll ? { read: S.swRead + AG.PAGE } : AG.readOlder(W(), id, swOpts(), S.swEnded); S.swRead = more.read;
+    if (more.first) S.swMonths[monthOf(more.first)] = true;
+    var had = (document.activeElement || document.body).getAttribute('data-k') === 'older'; swList();
+    /* the last page takes the row away: the focus goes to what it brought */
+    if (had && !document.querySelector('#main .sw-o')) { var to = document.querySelector(more.first ? '.sw-r[data-id="' + more.first.id + '"]' : '.sw-m[data-k="ended"]'); if (to) to.focus(); }
+  }, 450); swList();
 }
 function switchPanel() {
   var id = curAgent();
@@ -872,7 +917,7 @@ function switchPanel() {
 }
 /* opened and shut in place: the reply box beside it keeps what is typed */
 function swSet(open) {
-  S.swOpen = open; S.swQ = '';
+  S.swOpen = open; S.swQ = ''; S.swRead = AG.PAGE; S.swEnded = false; clearTimeout(S.swBusy); S.swBusy = 0;
   var col = document.querySelector('#main .col'), old = col && col.querySelector('.sw'), key = col && col.querySelector('.sw-b'); if (!col) return;
   if (old) old.remove();
   if (open) {
@@ -995,35 +1040,119 @@ function stFor(view, extra) { var st = { view: view, page: S.page, conv: null, u
 function openBg(view, extra) { var st = stFor(view, extra); if (isWeb() || ownerOf(tabKey(st), null)) { S.flash = (ownerOf(tabKey(st), null) || {}).id; draw('main'); S.flash = null; return; } S.tabs.push({ id: ++S.tabSeq, st: st }); S.flash = S.tabSeq; draw('main'); S.flash = null; }
 function tabStrip() {
   if (isWeb()) return '';
-  return '<div class="tabs" role="tablist"><span class="thist"><button class="ic" disabled title="' + esc(T.backTab) + '" aria-label="' + esc(T.back) + '">' + svg(I.back, 14) + '</button><button class="ic" disabled title="' + esc(T.forward) + '" aria-label="' + esc(T.forward) + '" style="transform:scaleX(-1)">' + svg(I.back, 14) + '</button></span><span class="tabs-s">' + S.tabs.map(function (t) {
+  return '<div class="tabs" role="tablist"><span class="thist"><button class="ic" disabled title="' + esc(T.backTab) + '" aria-label="' + esc(T.back) + '">' + svg(I.back, 14) + '</button><button class="ic" disabled title="' + esc(T.forward) + '" aria-label="' + esc(T.forward) + '" style="transform:scaleX(-1)">' + svg(I.back, 14) + '</button></span><div class="tabs-w"><span class="tabs-s">' + S.tabs.map(function (t) {
     var on = !stabOn() && t.id === S.tabId;
-    return '<span class="wtab' + (on ? ' on' : '') + (S.flash === t.id ? ' flash' : '') + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" data-act="wtab" data-id="' + t.id + '" title="' + esc(tabTitle(t.st)) + '">' + svg(tabIcon(t.st), 13) + '<span class="t">' + esc(tabTitle(t.st)) + '</span></button>'
-      + (S.tabs.length > 1 ? '<button class="wtab-x" data-act="wclose" data-id="' + t.id + '" title="' + esc(T.closeTab) + '" aria-label="' + esc(T.closeTab) + '">' + svg(I2.x, 11) + '</button>' : '') + '</span>';
-  }).join('') + S.stabs.map(sessTab).join('') + '</span><button class="ic" style="margin-left:4px" data-act="wnew" title="' + esc(T.newTab) + '" aria-label="' + esc(T.newTab) + '">' + svg(I.plus, 14) + '</button></div>';
+    return '<span class="wtab' + (on ? ' on' : '') + (S.flash === t.id ? ' flash' : '') + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-act="wtab" data-id="' + t.id + '" title="' + esc(tabTitle(t.st)) + '">' + svg(tabIcon(t.st), 13) + '<span class="t">' + esc(TB.shortTitle(tabTitle(t.st))) + '</span></button>'
+      + (S.tabs.length > 1 ? '<button class="wtab-x"' + (on ? '' : ' tabindex="-1"') + ' data-act="wclose" data-id="' + t.id + '" title="' + esc(T.closeTab) + '" aria-label="' + esc(T.closeTab) + '">' + svg(I2.x, 11) + '</button>' : '') + '</span>';
+  }).join('') + S.stabs.map(sessTab).join('') + '</span><button class="tk l" data-act="tk" data-k="l" aria-haspopup="dialog" hidden></button><button class="tk r" data-act="tk" data-k="r" aria-haspopup="dialog" hidden></button></div><button class="ic tabs-new" data-act="wnew" title="' + esc(T.newTab) + '" aria-label="' + esc(T.newTab) + '">' + svg(I.plus, 14) + '</button></div>';
 }
 /* ---------- a session as a tab of this window, or as a small window of its own (card 20659489; product tabs/SessionTabItem.tsx,
    pages/workspace-page/): marked as its row everywhere: a ring while it works, amber while it waits for you, else grey ---------- */
 function stabOn() { return !!S.stab && !isWeb(); }
 function rowOfKey(k) { return ROWS.filter(function (r) { return r.id === k.split(':')[0]; })[0]; }
 function sessTitle(k) { var s = sessOf(k); return (SX.state(s) === 'idle' ? T.tab.waiting + ' · ' : '') + s.name + ' · ' + MEMBERS[s.actor].name; }
+function stabMark(k) { var st = SX.state(sessOf(k)); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="stab-m ' + st + '"></span>'; }
 function sessTab(k) {
-  var s = sessOf(k), st = SX.state(s), on = stabOn() && S.stab === k;
-  return '<span class="wtab stab' + (on ? ' on' : '') + '" data-k="' + esc(k) + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" data-act="stab" data-k="' + esc(k) + '" title="' + esc(sessTitle(k)) + '">'
-    + (st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="stab-m ' + st + '"></span>') + '<span class="t">' + esc(s.name) + '</span></button>'
-    + '<button class="wtab-x" data-act="sclose" data-k="' + esc(k) + '" title="' + esc(T.closeTab) + '" aria-label="' + esc(T.closeTab) + '">' + svg(I2.x, 11) + '</button></span>';
+  var s = sessOf(k), on = stabOn() && S.stab === k;
+  return '<span class="wtab stab' + (on ? ' on' : '') + '" data-k="' + esc(k) + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-act="stab" data-k="' + esc(k) + '" title="' + esc(sessTitle(k)) + '">'
+    + '<span class="stab-i">' + stabMark(k) + '</span><span class="t">' + esc(TB.shortTitle(s.name)) + '</span></button>'
+    + '<button class="wtab-x"' + (on ? '' : ' tabindex="-1"') + ' data-act="sclose" data-k="' + esc(k) + '" title="' + esc(T.closeTab) + '" aria-label="' + esc(T.closeTab) + '">' + svg(I2.x, 11) + '</button></span>';
 }
-/* the strip scrolls sideways once its tabs are at their narrowest: kept where it was, the open tab in view */
-function stripLeft() { var s = document.querySelector('.tabs-s'); return s ? s.scrollLeft : 0; }
+/* ---------- more tabs than fit (product card 520dd9e8, mockup #many-tabs): all of one width, never under 124; then the strip
+   scrolls, a number at each edge says how many stand outside there, and opens the list of them. tabs.js has the arithmetic. ---------- */
+function stripEl() { return document.querySelector('#main > .tabs .tabs-s'); }
+function stripLeft() { var s = stripEl(); return s ? s.scrollLeft : 0; }
+function tabW() { var s = stripEl(); return s && s.firstChild ? s.firstChild.offsetWidth : 0; }
+function stripKey() { return stabOn() ? S.stab : '#' + S.tabId; }
+/* after the strip is drawn: where it stood; the open tab clear of the numbers when it is another one than before, or was in view
+   before tabs came or went beside it. Scrolled away from, it stays away */
+var stripWas = null, stripSeen = true;
 function stripShow(left) {
-  var s = document.querySelector('.tabs-s'), on = s && s.querySelector('.wtab.on'); if (!s) return;
-  s.scrollLeft = left; if (!on) return;
-  var a = on.offsetLeft - s.offsetLeft, b = a + on.offsetWidth;
-  if (a < s.scrollLeft) s.scrollLeft = a; else if (b > s.scrollLeft + s.clientWidth) s.scrollLeft = b - s.clientWidth;
+  var s = stripEl(); if (!s) { stripWas = null; drawTlist(); return; }
+  fitTabs(true); s.scrollLeft = left;
+  s.addEventListener('scroll', tabKeys);
+  stripWheel();
+  if (stripWas !== stripKey()) { stripWas = stripKey(); stripTo(tabOn(s)); } else stripKeep(s);
+  tabKeys();
 }
+/* is tab i counted among those in view */
+function tabIn(s, i) { var n = s.children.length, o = TB.outside(s.scrollLeft, s.clientWidth, tabW(), n); return i >= o.left && i < n - o.right; }
+function stripKeep(s) { if (stripSeen && !tabIn(s, tabOn(s))) stripTo(tabOn(s)); }
+/* the wheel scrolls the strip sideways. A listener that may hold the wheel back keeps the homepage from scrolling in Safari even
+   when it lets the event through, so it is one only while the strip has somewhere to go: with no tabs outside, or after a turn that
+   moved nothing, it only listens, and the homepage scrolls. On this element, never on the document */
+var wheelEnd = false;
+function stripWheel() {
+  var s = stripEl(); if (!s) return;
+  var hold = s.scrollWidth - s.clientWidth > 1 && !wheelEnd, box = s.parentElement;
+  if (box.wheelHold === hold) return; box.wheelHold = hold;
+  box.removeEventListener('wheel', onStripWheel); box.addEventListener('wheel', onStripWheel, { passive: !hold });
+}
+function onStripWheel(e) {
+  var s = stripEl(); if (!s || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  var x = s.scrollLeft; s.scrollLeft += e.deltaY * (e.deltaMode ? 16 : 1);
+  wheelEnd = s.scrollLeft === x; if (!wheelEnd && s.parentElement.wheelHold) e.preventDefault();
+  stripWheel();
+}
+function tabOn(s) { return [].indexOf.call(s.children, s.querySelector('.wtab.on')); }
+function stripTo(i) { var s = stripEl(); if (s && i >= 0) s.scrollLeft = TB.reveal(s.scrollLeft, s.clientWidth, tabW(), s.children.length, i); }
+/* a tab about to close on the left of what is in view: the rest must stand still */
+function stripDrop(i) { var s = stripEl(), w = tabW(); if (s && s.scrollLeft > 0 && i * w + w / 2 < s.scrollLeft + TB.EDGE) s.scrollLeft -= w; }
+function fitTabs(quiet) {
+  var s = stripEl(); if (!s) return;
+  var bar = s.closest('.tabs'), px = function (el) { var c = getComputedStyle(el); return el.offsetWidth + parseFloat(c.marginLeft) + parseFloat(c.marginRight); }, c = getComputedStyle(bar);
+  var room = bar.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - px(bar.querySelector('.thist')) - px(bar.querySelector('.tabs-new'));
+  s.style.setProperty('--tw', TB.tabWidth(room, s.children.length) + 'px'); stripWheel();
+  if (!quiet) { stripKeep(s); tabKeys(); }
+}
+/* the main area's width follows the window, the sidebar's grip and the rail */
+function watchMain() { if (typeof ResizeObserver !== 'undefined') new ResizeObserver(function () { fitTabs(); }).observe(document.getElementById('main')); }
+/* the tabs outside on one side, in order: { page: tab } or { sess: key } */
+function tabsAt(side) {
+  var s = stripEl(); if (!s) return [];
+  var all = S.tabs.map(function (t) { return { page: t }; }).concat(S.stabs.map(function (k) { return { sess: k }; })), o = TB.outside(s.scrollLeft, s.clientWidth, tabW(), all.length);
+  return side === 'l' ? all.slice(0, o.left) : all.slice(all.length - o.right);
+}
+function tabWaits(x) { return !!x.sess && SX.state(sessOf(x.sess)) === 'idle'; }
+function tabKeys() {
+  var s = stripEl(); if (s) stripSeen = tabIn(s, tabOn(s));
+  ['l', 'r'].forEach(function (side) {
+    var k = document.querySelector('#main .tk.' + side), xs = tabsAt(side); if (!k) return;
+    var waits = xs.some(tabWaits), say = T.tab.outside(side, xs.length, waits);
+    k.hidden = !xs.length; k.title = say; k.setAttribute('aria-label', say); k.setAttribute('aria-expanded', String(S.tlist === side));
+    k.innerHTML = xs.length + svg('<path d="M6 9l6 6 6-6"/>', 11) + (waits ? '<i></i>' : '');
+  });
+  drawTlist();
+}
+/* the list of one side: names in full, each can be closed; it stays while you close, and goes when nothing is left outside there */
+function drawTlist() {
+  var box = document.getElementById('tlist'), k = S.tlist && document.querySelector('#main .tk.' + S.tlist), xs = k ? tabsAt(S.tlist) : []; if (!box) return;
+  if (!xs.length) { S.tlist = null; if (box.firstChild) box.innerHTML = ''; return; }
+  var old = box.firstChild, top = old ? old.scrollTop : 0, a = document.activeElement, at = old && old.contains(a) ? [].indexOf.call(old.children, a.closest('.tl-r')) : -1;
+  box.innerHTML = '<div class="tl" role="dialog" aria-label="' + esc(k.title) + '">' + xs.map(function (x) {
+    var name = x.sess ? sessOf(x.sess).name : tabTitle(x.page.st), ref = x.sess ? ' data-k="' + esc(x.sess) + '"' : ' data-id="' + x.page.id + '"';
+    return '<div class="tl-r"><button class="tl-b" data-act="' + (x.sess ? 'stab' : 'wtab') + '"' + ref + '><span class="stab-i">' + (x.sess ? stabMark(x.sess) : svg(tabIcon(x.page.st), 13)) + '</span><span class="tl-n">' + esc(name) + '</span></button>'
+      + (x.sess || S.tabs.length > 1 ? '<button class="ic tl-x" tabindex="-1" data-act="' + (x.sess ? 'sclose' : 'wclose') + '"' + ref + ' title="' + esc(T.closeTab) + '" aria-label="' + esc(T.tab.close(name)) + '">' + svg(I2.x, 12) + '</button>' : '') + '</div>'; }).join('') + '</div>';
+  var el = box.firstChild, b = k.getBoundingClientRect();
+  el.style.top = b.bottom + 4 + 'px'; el.style.maxHeight = Math.min(480, window.innerHeight - b.bottom - 12) + 'px';
+  el.style.left = Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, S.tlist === 'l' ? b.left : b.right - el.offsetWidth)) + 'px';
+  el.scrollTop = top; if (at >= 0) tlFocus(at);
+}
+/* the list is scrolled by hand: letting the focus do it could move the homepage as well */
+function tlFocus(i) {
+  var xs = document.querySelectorAll('.tl-b'), el = xs[Math.max(0, Math.min(xs.length - 1, i))], box = document.querySelector('.tl'); if (!el) return;
+  el.focus({ preventScroll: true });
+  var a = el.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollTop += Math.min(0, a.top - b.top) + Math.max(0, a.bottom - b.bottom);
+}
+function tlSet(side, back) { var was = S.tlist; S.tlist = side; tabKeys(); if (back && was) { var k = document.querySelector('#main .tk.' + was); if (k) k.focus(); } }
 /* a session started, stopped or ended: its mark in the strip, and what stands under its terminal in a tab or a window */
 function patchSessPages(k) {
   var strip = document.querySelector('#main > .tabs'), left = stripLeft();
-  if (strip) { strip.outerHTML = tabStrip(); stripShow(left); }
+  if (strip) {
+    var a = strip.contains(document.activeElement) && document.activeElement, q = a && a.getAttribute('data-act') && '#main > .tabs [data-act="' + a.getAttribute('data-act') + '"]' + ['data-id', 'data-k'].map(function (x) { return a.hasAttribute(x) ? '[' + x + '="' + a.getAttribute(x) + '"]' : ''; }).join('');
+    strip.outerHTML = tabStrip(); stripShow(left);
+    var b = q && document.querySelector(q); if (b) b.focus({ preventScroll: true });
+  }
   [].forEach.call(document.querySelectorAll('.sp'), function (p) {
     if (p.getAttribute('data-k') !== k) return;
     var t = p.querySelector('.term'), c = p.querySelector('.ctl'), st = streamOf(k);
@@ -1053,7 +1182,7 @@ function drawWins() {
 }
 function dropSess(k) {
   var at = S.stabs.indexOf(k);
-  if (at >= 0) S.stabs.splice(at, 1);
+  if (at >= 0) { stripDrop(S.tabs.length + at); S.stabs.splice(at, 1); }
   S.swins = S.swins.filter(function (w) { return w.k !== k; });
   if (S.stab === k) S.stab = S.stabs[at] || S.stabs[at - 1] || null; /* the neighbour, else back to the page tab */
 }
@@ -1143,6 +1272,7 @@ function onClick(e) {
   var el = e.target.closest('[data-act]');
   if (S.tmenu) { S.tmenu = null; drawPop(); if (!el) return; }
   if (S.swOpen && !e.target.closest('.sw, .sw-b')) swSet(false);
+  if (S.tlist && !e.target.closest('.tl-x, .tk, .veil')) tlSet(null);
   if (S.quick && !e.target.closest('.aq') && !(el && /^quick/.test(el.getAttribute('data-act')))) quickSet(false);
   if (!el && (S.stMenu || (S.tagAdd && !e.target.closest('.ctag-in')))) { S.stMenu = null; S.tagAdd = null; redrawCard(); return; }
   if (!el && S.ovOnly && S.ovOnly.k.indexOf('l:') === 0 && e.target.closest('.ov-canvas') && !e.target.closest('.ov-pop')) { if (!ovDragged) { S.ovOnly = null; draw('main'); } ovDragged = false; return; }
@@ -1165,11 +1295,12 @@ function onClick(e) {
   else if (a === 'toConv') go('thread', { conv: S.conv || 'alfred', pane: null, full: false });
   else if (a === 'wtab') { curTab().st = snap(); S.stab = null; S.tabId = +el.getAttribute('data-id'); load(curTab().st); S.peek = false; draw(); }
   else if (a === 'stab') { S.stab = el.getAttribute('data-k'); S.peek = false; draw(); }
+  else if (a === 'tk') { var side = el.getAttribute('data-k'); tlSet(S.tlist === side ? null : side); if (S.tlist && e.isTrusted && !e.detail) tlFocus(0); }
   else if (a === 'splace') placeSess(el.getAttribute('data-k'));
   else if (a === 'sclose') closeSess(el.getAttribute('data-k'));
   else if (a === 'askNo') { S.ask = null; drawPop(); }
   else if (a === 'askEnd') endSess(S.ask);
-  else if (a === 'wclose') { var wid = +el.getAttribute('data-id'), wi = S.tabs.map(function (t) { return t.id; }).indexOf(wid); S.tabs.splice(wi, 1); if (wid === S.tabId) { var nx = S.tabs[wi] || S.tabs[wi - 1]; S.tabId = nx.id; load(nx.st); } draw(); }
+  else if (a === 'wclose') { var wid = +el.getAttribute('data-id'), wi = S.tabs.map(function (t) { return t.id; }).indexOf(wid); stripDrop(wi); S.tabs.splice(wi, 1); if (wid === S.tabId) { var nx = S.tabs[wi] || S.tabs[wi - 1]; S.tabId = nx.id; load(nx.st); } draw(); }
   /* the plus opens a new-conversation tab; while one has not sent its first message, pressing again returns to it */
   else if (a === 'wnew') { var ntab = ownerOf('n', null); S.ntMode = 'chat'; S.peek = false; S.stab = null;
     if (ntab) { S.tabId = ntab.id; load(ntab.st); } else { S.tabs.push({ id: ++S.tabSeq, st: stFor('compose', { to: null }) }); S.tabId = S.tabSeq; load(curTab().st); }
@@ -1212,6 +1343,8 @@ function onClick(e) {
   /* the caret goes to the search box, or to the open conversation so the arrow keys walk the list; never by the tour's click */
   else if (a === 'sw') { swSet(!S.swOpen); var sf = S.swOpen && e.isTrusted && !isWeb() && (document.getElementById('sw-q') || document.querySelector('.sw-r[aria-current]') || document.querySelector('.sw-r')); if (sf) sf.focus({ preventScroll: true }); }
   else if (a === 'swShut') swSet(false);
+  else if (a === 'swEnded') { S.swEnded = !S.swEnded; swList(); }
+  else if (a === 'swOlder') swOlder();
   else if (a === 'swMonth') { var mk2 = el.getAttribute('data-k'); S.swMonths[mk2] = !S.swMonths[mk2]; swList(); }
   else if (a === 'quick') { quickSet(!S.quick); if (S.quick && e.isTrusted) refocus('aq-input'); }
   else if (a === 'quickFull') { quickSet(false); go('thread', { conv: alfredRow().id, pane: null, full: false }); }
@@ -1483,6 +1616,7 @@ document.addEventListener('mouseover', function (e) {
 document.addEventListener('keydown', function (e) {
   if (e.key !== 'Escape') return;
   if (S.tmenu || S.ask) { S.tmenu = null; S.ask = null; drawPop(); }
+  else if (S.tlist) tlSet(null, true);
   else if (S.quick) quickSet(false);
   else if (S.swOpen) { swSet(false); var k = document.querySelector('#main .sw-b'); if (k) k.focus(); }
 });
@@ -1494,6 +1628,16 @@ document.addEventListener('keydown', function (e) {
   e.preventDefault();
   var xs = [].slice.call(box.querySelectorAll('input, .sw-r, .sw-m')), at = xs.indexOf(e.target), nx = xs[Math.max(0, Math.min(xs.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
   if (nx) nx.focus();
+});
+document.addEventListener('scroll', function (e) { var l = e.target; if (S && S.swOpen && !S.swBusy && l.classList && l.classList.contains('sw-l') && l.scrollTop > 0 && l.scrollTop + l.clientHeight >= l.scrollHeight - 2 && l.querySelector('.sw-o')) swOlder(true); }, true);
+/* on the tabs the left and right keys move the focus, Enter opens; in the list of those outside up and down do, Delete closes one */
+document.addEventListener('keydown', function (e) {
+  var tab = e.target.closest && e.target.closest('.wtab'), row = e.target.closest && e.target.closest('.tl-r');
+  if (tab && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    var nt = e.key === 'ArrowRight' ? tab.nextSibling : tab.previousSibling; e.preventDefault();
+    if (nt) { nt.firstChild.focus({ preventScroll: true }); stripTo([].indexOf.call(nt.parentElement.children, nt)); }
+  } else if (row && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); tlFocus([].indexOf.call(row.parentElement.children, row) + (e.key === 'ArrowDown' ? 1 : -1)); }
+  else if (row && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); var x = row.querySelector('.tl-x'); if (x) x.click(); }
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ovOnly && onSessionsPage()) { S.ovOnly = null; draw('main'); } });
 /* where the whole screen was refused the browser does not leave it on Esc, so the demo does */
@@ -1647,6 +1791,6 @@ function tourRipple() {
   setTimeout(function () { rp.remove(); }, 300);
 }
 /* app.html inserts the scripts from <head>, so the body may not be parsed yet */
-function start() { boot(); document.title = T.docTitle; draw(); tourInit(); }
+function start() { boot(); document.title = T.docTitle; draw(); breathe(); tourInit(); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

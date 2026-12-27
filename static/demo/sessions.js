@@ -210,13 +210,21 @@ function arrowHead(s, q, nameW) {
   for (var t = 1; t > 0.3; t -= 0.5 / len) { var p = at(t), d = dir(t), h = { x: p.x, y: p.y, ux: d.ux, uy: d.uy }; if (clear(h)) return h; }
   return rest;
 }
+/* how much further than half the edge of a square ring (rounded 30%) is from its centre along the unit direction (ux, uy):
+   0 straight across, most at 45 degrees (product squareExtra) */
+function squareExtra(half, ux, uy) {
+  var x = Math.abs(ux), y = Math.abs(uy), corner = 0.6 * half, flat = half - corner, side = half / Math.max(x, y);
+  if (Math.min(x, y) * side <= flat) return side - half;
+  var along = flat * (x + y);
+  return along + Math.sqrt(along * along - 2 * flat * flat + corner * corner) - half;
+}
 /* a line between two avatars: along the ring tree straight from ring to ring; any other a bow away from the centre */
 function ringLink(p, q, centre, tree, lane, toNameW) {
   var f = function (n) { return Math.round(n * 10) / 10; };
   var dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, nx = dy / d, ny = -dx / d;
   var P = { x: p.x + nx * lane, y: p.y + ny * lane }, Q = { x: q.x + nx * lane, y: q.y + ny * lane };
   var ra = p.r + 2, rb = q.r + 5;
-  var toward = function (o, k, r) { var ex = k.x - o.x, ey = k.y - o.y, e = Math.hypot(ex, ey) || 1; return { x: o.x + (ex / e) * r, y: o.y + (ey / e) * r }; };
+  var toward = function (o, k, r) { var ex = k.x - o.x, ey = k.y - o.y, e = Math.hypot(ex, ey) || 1, out = r + squareExtra(p.r + RING_GAP, ex / e, ey / e); return { x: o.x + (ex / e) * out, y: o.y + (ey / e) * out }; };
   var seg;
   if (tree) {
     var a = toward(P, Q, ra), b = toward(Q, P, rb), m0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -297,7 +305,7 @@ function layoutAgentGraph(agents, list, links, left, top, width, me, loneExpande
 var WIDE = { marginL: 24, agentW: 220, gap1: 114, frameW: 264, gap2: 110, cardW: 284, marginR: 24 };
 var FRAME_INSET = 14, GAP1_MIN = 40;
 var TOP = 34, FRAME_HEAD = 34, FRAME_GAP = 16, FRAME_PAD = 4, BLOCK_H = 60, BLOCK_GAP = 8;
-var CARD_HEAD_H = 30, THREAD_H = 32, CARD_FOOT = 4, THREAD_INDENT = 12, CARD_GAP = 12, REST_LABEL_H = 18, REST_ROW_H = 26;
+var CARD_HEAD_H = 30, THREAD_H = 32, CARD_FOOT = 4, THREAD_INDENT = 12, CARD_GAP = 12, REST_LABEL_H = 18, REST_ROW_H = 32;
 var MAX_THREAD_AVATARS = 3;
 var SERVER = '__server';
 
@@ -445,7 +453,7 @@ function agoShort(at, now) { var m = Math.max(0, Math.floor((now - at) / 60000))
 function capsuleText(l, live, now, ov) { return !live ? ov.capEnded : ov.capDispatch(ov.dispComment, agoShort(l.at, now)); }
 
 var DemoSessions = { foldList: foldList, visibleTiles: visibleTiles, state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy, runningFirst: runningFirst,
-  nameWidth: nameWidth, ringPlaces: ringPlaces, spreadAngles: spreadAngles, arrowPolygon: arrowPolygon, nameBox: nameBox, layoutAgentGraph: layoutAgentGraph,
+  nameWidth: nameWidth, squareExtra: squareExtra, ringPlaces: ringPlaces, spreadAngles: spreadAngles, arrowPolygon: arrowPolygon, nameBox: nameBox, layoutAgentGraph: layoutAgentGraph,
   boardGeometry: boardGeometry, widenAgentColumn: widenAgentColumn, layout: layout, edgePath: edgePath,
   stepFactor: stepFactor, fitScale: fitScale, clampView: clampView, fitView: fitView, embedStartView: embedStartView, EMBED_MIN: EMBED_MIN, zoomAt: zoomAt, panBy: panBy, agoShort: agoShort, capsuleText: capsuleText,
   SIZES: { BLOCK_H: BLOCK_H, FRAME_HEAD: FRAME_HEAD, CARD_HEAD_H: CARD_HEAD_H, THREAD_H: THREAD_H, THREAD_INDENT: THREAD_INDENT, REST_LABEL_H: REST_LABEL_H, REST_ROW_H: REST_ROW_H,

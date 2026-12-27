@@ -10,6 +10,7 @@
 //   - text saying the data is invented or the replies prepared (criterion 9, note 4.9)
 //   - 390 wide: not starting on the sidebar's conversations, back button not returning to the list,
 //     input font under 16px, a pin shown on a row that is not pinned, sideways overflow, the title's list off the screen (card 20659489)
+//   - the agents' green borders not breathing together every 5 s, or breathing with reduced motion (card 20659489)
 //   - "reset" not returning to the starting screen (the sessions overview in tab 2, card 4d34dcff)
 //   - the auto tour (embed=1, card 4d34dcff note 8dc0db37 9): not moving by itself within 12 s at 1440 and 390, moving
 //     focus off <body>, going on after a real click, no "replay" after it; with reduced motion moving by itself, no
@@ -90,6 +91,13 @@ const WALK = [
   // card 20659489: on another view the conversations tab carries what runs and what waits on you
   ['sidebar: badges on the conversations tab', (p) => expect(p, () => { const t = document.querySelector('.vtab[data-v="conv"]'); return document.querySelectorAll('.vtab').length === 3 && t.querySelector('.vlive').textContent === '4' && t.querySelector('.pill').textContent === '3'; }, 'three tabs, 4 running, 3 waiting')],
   ['sidebar: conversations', async (p) => { await click(p, '.vtab[data-v="conv"]'); await expect(p, () => !document.querySelector('.vlive') && [...document.querySelectorAll('.side .al-b')].map((b) => b.dataset.id).join() === 'alfred,dev,arch,tester,quote,rel,docs,infra,blog,none' && !document.querySelector('.side .th-b, .ags'), 'one row per agent, Alfred first, the ones without an agent last'); }],
+  // card 357da259's rule: yellow waits on you, green works, one rule for the list, the overview and the rail; agents square, no dots
+  ['borders: sidebar and overview', (p) => expect(p, () => {
+    const of = (q, k) => [...document.querySelectorAll(q)].map((e) => [k(e), (e.querySelector('.av').className.match(/waiting|working/) || [''])[0]]).filter((x) => x[1]).join(' ');
+    const sq = [...document.querySelectorAll('.av.agent')].every((a) => getComputedStyle(a).borderRadius === '25%'), none = document.querySelector('.al-b[data-id="none"] .av');
+    return of('.side .al-b', (e) => e.dataset.id) === 'alfred,working dev,waiting arch,waiting none,waiting' && of('.ov-agent', (e) => e.dataset.k) === 'a:alfred,working a:dev,waiting a:arch,waiting'
+      && sq && getComputedStyle(none).borderRadius === '50%' && getComputedStyle(none, '::after').borderRadius === '50%' && !document.querySelector('.al-b .c-dot, .al-b .live, .av .dot');
+  }, 'the same borders in both, squares, no dots')],
   ['sidebar: sessions row open', async (p) => { await click(p, '.sf-b'); await expect(p, () => document.querySelectorAll('.sf-l .sv-row').length === 6, 'four running and two standby sessions'); }],
   ['sidebar: an agent pinned', async (p) => {
     await click(p, '.al-pin[data-id="blog"]');
@@ -120,7 +128,7 @@ const WALK = [
   // the key asks for the whole screen; granted or not, the board fills the page, and the key gives it back
   ['sessions overview: fullscreen', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => { const r = document.querySelector('.ov-canvas').getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight; }, 'the board fills the page'); }],
   ['sessions overview: fullscreen left', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => !document.fullscreenElement && document.querySelector('.ov-canvas').getBoundingClientRect().left > 200, 'the board is back in its place'); }],
-  ['rail', async (p) => { await click(p, '[data-act="rail"]'); await expect(p, () => [...document.querySelectorAll('.rscroll .rcell')].map((b) => b.dataset.id).join() === 'alfred,dev,arch,tester,quote,rel,docs,infra,blog,none' && document.querySelectorAll('.rscroll .cell').length === 2 && /dev.*(1|等你回|Waiting).*2/.test(document.querySelector('.rcell[data-id="dev"]').dataset.tip), 'the same ten, in the same order, then the Agent page and the overview'); }],
+  ['rail', async (p) => { await click(p, '[data-act="rail"]'); await expect(p, () => [...document.querySelectorAll('.rscroll .rcell')].map((b) => b.dataset.id).join() === 'alfred,dev,arch,tester,quote,rel,docs,infra,blog,none' && document.querySelectorAll('.rscroll .cell').length === 2 && /dev.*(1|等你回|Waiting).*2/.test(document.querySelector('.rcell[data-id="dev"]').dataset.tip), 'the same ten, in the same order, then the Agent page and the overview'); await expect(p, () => [...document.querySelectorAll('.rcell .av.waiting, .rcell .av.working')].length === 4 && !document.querySelector('.rcell .rlive'), 'four borders, no dots on agents'); }],
   ['rail: an agent', async (p) => { await click(p, '.rcell[data-id="arch"]'); await expect(p, () => document.querySelector('.rcell.here').dataset.id === 'arch' && !!document.querySelector('#main .msgs') && !document.querySelector('.peek'), "designer's conversation, no flyout"); }],
   ['rail folders flyout', (p) => click(p, '.rviews [data-v="tree"]')],
   ['rail pages flyout', (p) => click(p, '.rviews [data-v="pages"]')],
@@ -128,8 +136,27 @@ const WALK = [
   ['rail back to sidebar', async (p) => { await click(p, '[data-act="rail"]'); await click(p, '.vtab[data-v="conv"]'); }],
   ['conversation: export', async (p) => { await click(p, '.al-b[data-id="dev"]'); await expect(p, () => document.querySelector('.al-b[aria-current]').dataset.id === 'dev' && !document.querySelector('.hd-wait'), 'dev is the current row, nothing else of dev waits'); }],
   // card 20659489: the title is the way between one agent's conversations
-  ['title: the list', async (p) => { await click(p, '.sw-b'); await expect(p, () => [...document.querySelectorAll('.sw-r')].map((b) => b.dataset.id).join() === 'export,drag,export2' && document.querySelectorAll('.sw-m').length > 1 && document.activeElement.id === 'sw-q' && document.querySelector('.sw').getBoundingClientRect().top >= document.querySelector('#main .hd-sub').getBoundingClientRect().bottom, 'three rows, folded months, the caret in the search box, the header not covered'); }],
+  ['title: the list', async (p) => { await click(p, '.sw-b'); await expect(p, () => [...document.querySelectorAll('.sw-r')].map((b) => b.dataset.id).join() === 'export,drag,export2' && document.querySelectorAll('.sw-m').length > 2 && document.activeElement.id === 'sw-q' && document.querySelector('.sw').getBoundingClientRect().top >= document.querySelector('#main .hd-sub').getBoundingClientRect().bottom, 'three rows, folded months, the caret in the search box, the header not covered'); }],
   ['title: a month unfolded', async (p) => { await click(p, '.sw-m'); await expect(p, () => document.querySelector('.sw-m').getAttribute('aria-expanded') === 'true' && document.querySelectorAll('.sw-r').length > 3, 'its conversations listed'); }],
+  // cards 3224b982 and dd33d0a9: the ended ones behind the bottom row, earlier ones a page at a time
+  ['title: the ended ones folded', (p) => expect(p, () => { const m = [...document.querySelectorAll('.sw-l > *')], e = m.at(-1), o = m.at(-2); return e.dataset.k === 'ended' && e.getAttribute('aria-expanded') === 'false' && !/\d/.test(e.textContent) && o.dataset.k === 'older' && !document.querySelector('.sw-r[data-id="dev-old"]'); }, '"Ended" last, without a count yet, "load earlier" above it')],
+  ['title: earlier ones', async (p) => {
+    const rows = () => p.evaluate(() => document.querySelectorAll('.sw-r').length); let n = await rows(), clicks = 0;
+    while (await p.locator('.sw-o').count()) { await p.click('.sw-o'); await expect(p, () => document.querySelector('.sw-o').getAttribute('aria-disabled') === 'true', 'it says it is loading'); await p.waitForTimeout(600); const n1 = await rows(); if (n1 <= n) throw new Error(`nothing new on screen: ${n} -> ${n1}`); n = n1; clicks += 1; if (clicks > 5) break; }
+    if (clicks !== 2) throw new Error(`${clicks} clicks to the end, not 2`);
+    await expect(p, () => /5/.test(document.querySelector('.sw-m[data-k="ended"]').textContent) && !!document.activeElement.closest('.sw'), 'the end: five ended, the focus still in the list');
+  }],
+  ['title: read on by scrolling', async (p) => {
+    await click(p, '.sw-b'); await click(p, '.sw-b'); await expect(p, () => !!document.querySelector('.sw-o'), 'opened anew: back to the first page');
+    // a low window makes the list longer than its box; from then on only the scrollbar is moved, nothing is pressed
+    await p.setViewportSize({ width: 1440, height: 420 }); const toEnd = () => p.evaluate(() => { const l = document.querySelector('.sw-l'); l.scrollTop = l.scrollHeight; return l.scrollTop; });
+    for (let i = 0; i < 2; i++) { if (!(await toEnd())) throw new Error('the list does not scroll'); await p.waitForTimeout(700); }
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await expect(p, () => !document.querySelector('.sw-o') && /5/.test(document.querySelector('.sw-m[data-k="ended"]').textContent), 'all pages read without a click');
+  }],
+  ['title: the ended ones unfolded', async (p) => { await click(p, '.sw-m[data-k="ended"]'); await expect(p, () => { const xs = [...document.querySelectorAll('.sw-l > *')]; return xs.length - 1 - xs.findIndex((x) => x.dataset.k === 'ended') === 5; }, 'five rows under it'); }],
+  ['title: an ended one opened', async (p) => { await click(p, '.sw-r[data-id="dev-old"]'); await click(p, '.sw-b'); await expect(p, () => { const c = document.querySelector('.sw-r[aria-current]'); return c.dataset.id === 'dev-old' && c.previousSibling.dataset.k === 'ended' && c.previousSibling.getAttribute('aria-expanded') === 'false'; }, 'folded again, the open one still under it'); await click(p, '.sw-r[data-id="export"]'); await click(p, '.sw-b'); }],
+  ['title: an ended one found', async (p) => { await p.fill('#sw-q', 'login'); if (!(await p.locator('.sw-r .ended').count())) await p.fill('#sw-q', '登录'); await expect(p, () => /已结束|Ended/.test(document.querySelector('.sw-r[data-id="dev-old"] .ended').textContent), 'marked as ended'); await p.fill('#sw-q', ''); }],
   ['title: searched', async (p) => { await p.fill('#sw-q', 'csv zz'); await expect(p, () => !!document.querySelector('.sw-l [role="status"]'), 'nothing found'); await p.fill('#sw-q', '2'); await p.fill('#sw-q', ''); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await expect(p, () => document.activeElement.dataset.id === 'drag', 'the down key walks the rows'); }],
   ['title: switched', async (p) => { await p.keyboard.press('Enter'); await p.waitForTimeout(120); await expect(p, () => !document.querySelector('.sw') && /拖拽|dragged/.test(document.querySelector('#main .hd h1').textContent) && document.querySelector('.al-b[aria-current]').dataset.id === 'dev' && !!document.querySelector('.hd-wait'), 'the drag conversation, one more of dev waiting'); }],
   ['title: to the one waiting', async (p) => { await click(p, '.hd-wait'); await expect(p, () => !document.querySelector('.hd-wait') && document.querySelectorAll('#main .opts .opt').length === 2, 'the export question'); await click(p, '.sw-b'); await p.keyboard.press('Escape'); await expect(p, () => !document.querySelector('.sw'), 'Esc closes the list'); }],
@@ -166,6 +193,41 @@ const WALK = [
   ['session back in a tab', async (p) => { await click(p, '.swin .sp-place'); await expect(p, () => !document.querySelector('.swin') && document.querySelector('.wtab.on').dataset.k === 'settings:arch', 'its tab again, in front'); }],
   ['closing a session asks', async (p) => { await p.click('.stab[data-k="empty:arch"]', { button: 'middle' }); await expect(p, () => !!document.querySelector('.ask [data-act="askEnd"]'), 'the question'); await click(p, '[data-act="askNo"]'); await expect(p, () => !document.querySelector('.ask') && document.querySelectorAll('.wtab.stab').length === 3, 'kept'); }],
   ['a session ended', async (p) => { const n = () => p.evaluate(() => parseInt(document.querySelector('.sf-b .t').textContent, 10)); const n0 = await n(); await p.hover('.stab[data-k="empty:arch"]'); await click(p, '.stab[data-k="empty:arch"] .wtab-x'); await click(p, '[data-act="askEnd"]'); await expect(p, () => document.querySelectorAll('.wtab.stab').length === 2, 'its tab gone'); if ((await n()) !== n0 - 1) throw new Error(`running ${n0} -> ${await n()}`); }],
+  // card 520dd9e8: more tabs than fit. Cmd/Ctrl+click opens each card and page of the sidebar in a tab of its own
+  ['many tabs', async (p) => {
+    await click(p, '.vtab[data-v="tree"]'); await openAll(p, '.tr[aria-expanded="false"]');
+    const cards = p.locator('.tr[data-act="page"]'); for (let i = 0; i < await cards.count(); i++) await cards.nth(i).click({ modifiers: ['ControlOrMeta'] });
+    await click(p, '.vtab[data-v="pages"]'); const pages = p.locator('.pages .nv'); for (let i = 0; i < await pages.count(); i++) await pages.nth(i).click({ modifiers: ['ControlOrMeta'] });
+    await expect(p, () => { const t = [...document.querySelectorAll('.wtab')], n = (k) => { const e = document.querySelector('.tk.' + k); return e.hidden ? 0 : parseInt(e.textContent, 10); }, s = document.querySelector('.tabs-s').getBoundingClientRect(), on = document.querySelector('.wtab.on').getBoundingClientRect();
+      return t.length > 12 && t.every((x) => x.offsetWidth === 124) && n('l') + n('r') > 0 && n('l') + n('r') < t.length && on.left >= s.left - 1 && on.right <= s.right + 1 && !!document.querySelector('.tabs-new').offsetWidth; }, 'all 124 wide, a number, the open one in view, the plus still there');
+    await expect(p, () => { const b = document.querySelector('.stab[data-k="settings:arch"] .wtab-b'); return /[:：]/.test(b.title) && !/[:：]/.test(b.textContent); }, 'the short name on the tab, the whole one on hover');
+  }],
+  ['many tabs: the wheel', async (p) => {
+    await p.evaluate(() => { document.querySelector('.tabs-s').scrollLeft = 0; }); await p.waitForTimeout(80);
+    await expect(p, () => document.querySelector('.tk.l').hidden && !!document.querySelector('.tk.r i'), 'at the left end: no number there, the amber dot on the right');
+    const b = await p.locator('.tabs-w').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + 18); await p.mouse.wheel(0, 300); await p.waitForTimeout(120);
+    await expect(p, () => document.querySelector('.tabs-s').scrollLeft === 300 && !document.querySelector('.tk.l').hidden, 'scrolled 300 sideways');
+  }],
+  ['many tabs: the list', async (p) => {
+    await p.evaluate(() => { document.querySelector('.tabs-s').scrollLeft = 0; }); await p.waitForTimeout(80); await click(p, '.tk.r');
+    await expect(p, () => document.querySelectorAll('.tl-r').length === parseInt(document.querySelector('.tk.r').textContent, 10) && /[:：]/.test(document.querySelector('.tl-b[data-k="settings:arch"]').textContent) && document.querySelector('.tl').getBoundingClientRect().right <= innerWidth, 'one row for each, whole names');
+    const n = await p.locator('.tl-r').count(); await click(p, '.tl-x[data-act="wclose"]'); await expect(p, () => !!document.querySelector('.tl'), 'still open after closing one'); if (await p.locator('.tl-r').count() !== n - 1) throw new Error('not one row fewer');
+    await click(p, '.tl-x[data-act="sclose"]'); await expect(p, () => !!document.querySelector('.ask') && !!document.querySelector('.tl'), 'a session asks first'); await click(p, '[data-act="askNo"]');
+  }],
+  ['many tabs: by keyboard', async (p) => {
+    await p.keyboard.press('Escape'); await expect(p, () => !document.querySelector('.tl') && document.activeElement.classList.contains('tk'), 'Esc back to the number'); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowDown');
+    await expect(p, () => document.activeElement === document.querySelectorAll('.tl-b')[1], 'the second row'); const n = await p.locator('.wtab').count(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('Delete'); await p.waitForTimeout(80);
+    if (await p.locator('.wtab').count() !== n - 1) throw new Error('Delete closed nothing');
+    await p.focus('.wtab.on .wtab-b'); for (let i = 0; i < 20; i++) await p.keyboard.press('ArrowRight'); await p.waitForTimeout(80);
+    await expect(p, () => document.activeElement.parentElement === document.querySelector('.tabs-s').lastChild && document.querySelector('.tk.r').hidden, 'the right key walks to the last tab');
+  }],
+  ['many tabs: picked from the list', async (p) => { await click(p, '.tk.l'); const id = await p.getAttribute('.tl-b[data-act="wtab"] >> nth=2', 'data-id'); await click(p, '.tl-b[data-act="wtab"] >> nth=2'); await expect(p, () => !document.querySelector('.tl'), 'the list gone'); const on = await p.getAttribute('.wtab.on .wtab-b', 'data-id'); if (on !== id) throw new Error(`tab ${on}, not ${id}`); }],
+  ['many tabs: closing on the left moves nothing', async (p) => {
+    await p.evaluate(() => { document.querySelector('.tabs-s').scrollLeft = 250; }); await p.waitForTimeout(80); const at = () => p.evaluate(() => document.querySelector('.stab').getBoundingClientRect().left), x = await at();
+    await click(p, '.tk.l'); await click(p, '.tl-x[data-act="wclose"] >> nth=1'); if (Math.abs((await at()) - x) > 1) throw new Error(`moved ${x} -> ${await at()}`); await p.keyboard.press('Escape');
+    for (let i = 0; i < 20 && await p.locator('.wtab:not(.stab)').count() > 2; i++) { const t = p.locator('.wtab:not(.stab) .wtab-b').nth(1); await t.hover(); await p.locator('.wtab:not(.stab) .wtab-x').nth(1).click(); }
+    await click(p, '.vtab[data-v="conv"]'); await expect(p, () => document.querySelectorAll('.wtab').length === 4 && document.querySelector('.tk.l').hidden && document.querySelector('.tk.r').hidden && document.querySelector('.wtab').offsetWidth === 180, 'four tabs, wide again, no numbers');
+  }],
   ['back to a page tab', async (p) => { await click(p, '.wtab-b[data-id="1"]'); await expect(p, () => !document.querySelector('.sp') && !!document.querySelector('#main .dchat') && document.querySelector('.wtab.on .wtab-b').dataset.id === '1', "Alfred's chat"); }],
   // one line to Alfred from anywhere, into his one chat
   ['ask Alfred', async (p) => { await click(p, '.al-b[data-id="dev"]'); await click(p, '.brand [data-act="quick"]', { wait: 200 }); await expect(p, () => document.querySelectorAll('.aq-m .aq-i').length >= 1 && document.activeElement.id === 'aq-input', "today's messages, the caret in the box"); }],
@@ -282,6 +344,9 @@ async function narrow(browser, lang) {
   if (!sw.in) fail(`${lang} 390`, "the title's list does not fit the screen");
   if (sw.focus === 'sw-q') fail(`${lang} 390`, 'opening the title raised the keyboard');
   if (sw.end !== 'none') fail(`${lang} 390`, 'the end key still in the narrow header');
+  if (await page.evaluate(() => document.querySelector('.sw-l').lastChild.dataset.k !== 'ended')) fail(`${lang} 390`, 'the ended ones are not the last row');
+  await page.tap('.sw-o'); await page.waitForTimeout(600); await page.tap('.sw-m[data-k="ended"]');
+  if (await page.evaluate(() => { const l = document.querySelector('.sw-l'), r = document.querySelector('.sw').getBoundingClientRect(); return document.querySelectorAll('.sw-r').length < 7 || l.scrollWidth > l.clientWidth || r.bottom > innerHeight; })) fail(`${lang} 390`, 'the unfolded list does not fit');
   await page.tap('.sw-r >> nth=1');
   // a page tapped in the sidebar shows, and back returns to the list
   await page.tap('.back'); await page.tap('.al-all');
@@ -324,6 +389,31 @@ async function tour(browser, lang, w, h) {
   if (!/Replay|重播/.test((await tourKey(page)) || '')) fail(where, `no replay key after stopping: ${await tourKey(page)}`);
   await ctx.close();
 }
+// the green borders breathe together once every 5 s, one drawn meanwhile in step with them; with reduced motion never, borders stay
+async function breath(browser, lang) {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const where = `${lang} breath ${reducedMotion}`, ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion }), page = await ctx.newPage();
+    page.on('pageerror', (e) => fail(where, `page error: ${e.message}`));
+    await page.goto(`${base}?lang=${lang}&theme=light`); await page.waitForSelector('.av.working');
+    const seen = await page.evaluate(() => new Promise((done) => {
+      const t0 = performance.now(), on = [], low = { side: 1, board: 1 }; let was = false, redrawn = null;
+      const f = () => {
+        const now = document.documentElement.classList.contains('agent-beat'), t = performance.now(), op = (q) => +getComputedStyle(document.querySelector(q), '::after').opacity;
+        if (now && !was) on.push(Date.now() % 5000); was = now;
+        const a = op('.side .av.working'), b = op('.ov-agent .av.working'); low.side = Math.min(low.side, a); low.board = Math.min(low.board, b);
+        /* redraw the sidebar in the middle of a breath: its new borders must be where the board's are */
+        if (now && !redrawn && b < 0.6) { document.querySelector('.needbtn').click(); document.querySelector('.needbtn').click(); redrawn = { t }; }
+        if (redrawn && redrawn.gap === undefined && t - redrawn.t > 60) redrawn.gap = Math.abs(a - b);
+        if (t - t0 < 11500) requestAnimationFrame(f); else done({ on, low, gap: redrawn && redrawn.gap, border: getComputedStyle(document.querySelector('.side .av.working'), '::after').borderTopWidth });
+      };
+      f();
+    }));
+    if (seen.border !== '2px') fail(where, `border ${seen.border}`);
+    if (reducedMotion === 'reduce') { if (seen.on.length || seen.low.side < 1) fail(where, `it breathes: ${JSON.stringify(seen)}`); }
+    else if (seen.on.length < 2 || seen.on.some((x) => x > 200) || seen.low.side > 0.45 || seen.low.board > 0.45 || !(seen.gap < 0.08)) fail(where, JSON.stringify(seen));
+    await ctx.close();
+  }
+}
 // reduced motion: never moves by itself; "play" gives one loop without a gliding pointer, then stops on the overview
 async function tourReduced(browser, lang) {
   const where = `${lang} tour reduced`;
@@ -351,16 +441,17 @@ async function tourReduced(browser, lang) {
 
 const browser = await chromium.launch();
 try {
-  for (const lang of process.env.DEMO_LANG ? [process.env.DEMO_LANG] : ['en', 'zh']) {
-    await walk(browser, lang);
+  // one browser, its pages side by side: first the walks, then what is measured by the clock
+  const langs = process.env.DEMO_LANG ? [process.env.DEMO_LANG] : ['en', 'zh'];
+  const stopped = (where) => (e) => fail(where, `stopped: ${e.message.split('\n')[0]}`);
+  await Promise.all(langs.flatMap((lang) => [
+    walk(browser, lang).catch(stopped(lang)),
     // a date far from December: nothing may still read as December
-    await walk(browser, lang, { clockAt: new Date(2027, 2, 15, 11, 0) });
-    await narrow(browser, lang).catch((e) => fail(`${lang} 390`, `stopped: ${e.message.split('\n')[0]}`));
-    if (!process.env.DEMO_CHECK_NO_TOUR) {
-      for (const [w, h] of [[1440, 900], [390, 844]]) await tour(browser, lang, w, h).catch((e) => fail(`${lang} tour ${w}`, `stopped: ${e.message.split('\n')[0]}`));
-      await tourReduced(browser, lang).catch((e) => fail(`${lang} tour reduced`, `stopped: ${e.message.split('\n')[0]}`));
-    }
-  }
+    walk(browser, lang, { clockAt: new Date(2027, 2, 15, 11, 0) }).catch(stopped(`${lang} 2027-03`)),
+    narrow(browser, lang).catch(stopped(`${lang} 390`)),
+  ]));
+  await Promise.all(langs.flatMap((lang) => [breath(browser, lang).catch(stopped(`${lang} breath`)),
+    ...(process.env.DEMO_CHECK_NO_TOUR ? [] : [tour(browser, lang, 1440, 900).catch(stopped(`${lang} tour 1440`)), tour(browser, lang, 390, 844).catch(stopped(`${lang} tour 390`)), tourReduced(browser, lang).catch(stopped(`${lang} tour reduced`))])]));
 } finally {
   await browser.close();
   server.close();

@@ -183,3 +183,10 @@ test('embedded: a board that fits only under 70% starts at 70%, left edge 16 in;
   const wide = { width: 839, height: 541 };
   assert.deepEqual(SX.embedStartView(board, wide), SX.fitView(board, wide));
 });
+
+test('a square ring reaches further out toward its corners, not at all straight across', () => {
+  assert.equal(SX.squareExtra(21, 1, 0), 0);
+  assert.equal(SX.squareExtra(21, 0, -1), 0);
+  const c = SX.squareExtra(21, Math.SQRT1_2, Math.SQRT1_2);
+  assert.ok(c > 3 && c < 21 * (Math.SQRT2 - 1), `at 45 degrees ${c}`);
+});

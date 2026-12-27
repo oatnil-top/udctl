@@ -3,7 +3,8 @@
 // alone for one full loop and fail if the outer page scrolled or focus went into the iframe; print the first-screen
 // geometry (iframe box, the "since 2024" line) so it can be compared with the previous round's numbers.
 // Usage: node scripts/demo-tests/home-tour.mjs <site-url> [--video <dir>]
-//   <site-url>: https://udctl.com, or a local build served as a static site (npm run serve). Needs a browser and ~3 min.
+//   <site-url>: https://udctl.com, or a local build behind a plain static server that answers many requests at once;
+//   not npm run serve, which sends /demo/app.html to /demo/app, where the demo's own files are not found. Needs a browser and ~1 min.
 // Outside static/, never published.
 import { chromium } from 'playwright';
 
@@ -14,11 +15,13 @@ const site = (args[0] || 'https://udctl.com').replace(/\/$/, '');
 const failures = [];
 const browser = await chromium.launch();
 try {
-  for (const [lang, p] of [['en', '/'], ['zh', '/zh-Hans/']]) {
-    for (const [w, h, loop] of [[1440, 900, 30000], [390, 844, 35000]]) {
+  // side by side in the one browser: each is mostly waiting for the tour
+  await Promise.all([['en', '/'], ['zh', '/zh-Hans/']].flatMap(([lang, p]) => [[1440, 900, 30000], [390, 844, 35000]].map(async ([w, h, loop]) => {
       const where = `${lang} ${w}`, mobile = w <= 760;
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(mobile ? { isMobile: true, hasTouch: true } : {}),
         ...(videoDir ? { recordVideo: { dir: videoDir, size: { width: w, height: h } } } : {}) });
+      // a check is not a visit: nothing reaches the statistics
+      await ctx.route(/google-analytics\.com|googletagmanager\.com|analytics\.google\.com|doubleclick\.net|cloudflareinsights\.com/, (r) => r.abort());
       const page = await ctx.newPage();
       await page.goto(site + p, { waitUntil: 'load' });
       const frame = await (await page.waitForSelector('iframe[src*="/demo/app.html"]')).contentFrame();
@@ -42,8 +45,7 @@ try {
       if (worst) failures.push(`[${where}] ${worst}`);
       console.log(`${where}: iframe x,y,w,h ${geo.iframe.join(',')}; since line y ${geo.since ? geo.since.join('-') : 'not found'}; scrollY held at ${y0}; ${worst ? 'FAILED' : 'focus stayed outside the iframe'}; tour pointer ${moved.cur ? 'present' : 'absent'}`);
       await ctx.close();
-    }
-  }
+  })));
 } finally { await browser.close(); }
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log(`home-tour: ok (${site})`);

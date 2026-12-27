@@ -57,20 +57,74 @@ test('whose a conversation is: the agent waiting on you, else the first taking p
   assert.equal(AG.agentOf(w, row('demo')), AG.NONE, 'waiting for a person');
 });
 
-test('the title lists: pinned, waiting, a week\'s activity or at work; the rest by month, newest first', () => {
-  const { w } = world('zh'), l = AG.switchList(w, 'dev', [], monthOf);
-  assert.deepEqual(l.top.map((r) => r.id), ['export', 'drag', 'export2']);
-  const seen = l.top.length + l.months.reduce((n, m) => n + m.rows.length, 0);
-  assert.equal(seen, l.all.length, 'every conversation once');
+const list = (w, id, o = {}) => AG.switchList(w, id, { pins: [], monthOf, read: Infinity, ...o });
+const ids = (rows) => rows.map((r) => r.id);
+
+test('the title lists: pinned, waiting, a week\'s activity or at work; the rest by month; the ended ones apart, newest first', () => {
+  const { w } = world('zh'), l = list(w, 'dev');
+  assert.deepEqual(ids(l.top), ['export', 'drag', 'export2']);
+  assert.equal(l.top.length + l.months.reduce((n, m) => n + m.rows.length, 0) + l.ended.length, l.all.length, 'every conversation once');
   assert.deepEqual(l.months.map((m) => m.key), [...l.months.map((m) => m.key)].sort().reverse());
+  assert.ok(l.ended.length > 1 && l.ended.every((r) => r.status !== 'open') && l.months.every((m) => m.rows.every((r) => r.status === 'open')), 'ended ones only among the ended');
+  assert.deepEqual(l.ended.map((r) => r.ago), l.ended.map((r) => r.ago).sort((a, b) => a - b));
   assert.ok(l.all.length > AG.SEARCH_OVER && l.months.length > 1, 'enough for the search box and folded months to show');
-  assert.equal(AG.switchList(w, 'dev', ['dev-old'], monthOf).top[0].id, 'dev-old', 'a pin brings an old one to the top');
+  assert.equal(list(w, 'dev', { pins: ['dev-tz'] }).top[0].id, 'dev-tz', 'a pin brings an old one to the top');
+  assert.ok(!ids(list(w, 'dev', { pins: ['dev-old'] }).top).includes('dev-old'), 'a pinned one that is over is among the ended');
   const old = w.rows.map((r) => (r.id === 'drag' ? { ...r, ago: 60 * 1440 } : r));
-  assert.ok(AG.switchList({ ...w, rows: old }, 'dev', [], monthOf).top.some((r) => r.id === 'drag'), 'at work now stays at the top however old');
+  assert.ok(ids(list({ ...w, rows: old }, 'dev').top).includes('drag'), 'at work now stays at the top however old');
+});
+
+test('the open conversation, when it is over, is told apart: it stays on screen with the ended ones folded', () => {
+  const { w } = world('zh');
+  assert.equal(list(w, 'dev', { current: 'dev-old' }).openEnded.id, 'dev-old');
+  assert.equal(list(w, 'dev', { current: 'export' }).openEnded, null);
+});
+
+for (const lang of ['zh', 'en']) test(`${lang}: earlier ones are read page by page, each click shows something new, down to the last`, () => {
+  const { w } = world(lang);
+  let read = AG.PAGE, clicks = 0, l = list(w, 'dev', { read });
+  assert.equal(l.complete, false, 'more than one page of dev');
+  assert.ok(l.ended.length > 0 && l.months.length > 0, 'the first page already has a month and ended ones');
+  while (!l.complete) {
+    const more = AG.readOlder(w, 'dev', { pins: [], monthOf, read }, false), next = list(w, 'dev', { read: more.read });
+    assert.ok(more.read > read);
+    assert.ok(more.first && next.months.some((m) => m.key === monthOf(more.first) && m.rows.includes(more.first)) && !ids(l.top.concat(...l.months.map((m) => m.rows))).includes(more.first.id), 'the first new one is in a month that can be unfolded');
+    read = more.read; l = next; clicks += 1;
+  }
+  assert.ok(clicks >= 2, 'more than one click to the end');
+  assert.equal(l.ended.length + l.top.length + l.months.reduce((n, m) => n + m.rows.length, 0), l.all.length);
+});
+
+test('what waits, a pin and the open one are listed before their page is read', () => {
+  const { w } = world('zh'), last = list(w, 'dev').all.at(-1).id;
+  const rows = w.rows.map((r) => (r.id === last ? { ...r, status: 'open', needBy: 'dev' } : r));
+  assert.ok(ids(list({ ...w, rows }, 'dev', { read: AG.PAGE }).top).includes(last));
+  const over = list(w, 'dev').ended.at(-1).id;
+  assert.ok(!ids(list(w, 'dev', { read: AG.PAGE }).ended).includes(over));
+  assert.equal(list(w, 'dev', { read: AG.PAGE, current: over }).openEnded.id, over);
+});
+
+test('a page of only ended ones is read past, unless they are unfolded', () => {
+  const { w } = world('zh');
+  const rows = Array.from({ length: 20 }, (_, i) => ({ id: 'x' + i, title: 'x', parts: ['me', 'dev'], ago: 20000 + i * 1440, last: ['me', ''], status: i > 5 && i < 14 ? 'resolved' : 'open' }));
+  const o = { pins: [], monthOf, read: 6 }, ww = { ...w, rows };
+  assert.equal(AG.readOlder(ww, 'dev', o, false).first.id, 'x14');
+  assert.equal(AG.readOlder(ww, 'dev', o, false).read, 18);
+  assert.equal(AG.readOlder(ww, 'dev', o, true).read, 12);
+});
+
+test('the border of an avatar: waiting on you wins over at work; neither, none', () => {
+  assert.equal(AG.agentMark({ needs: 1, running: 2 }), 'waiting');
+  assert.equal(AG.agentMark({ needs: 0, running: 1 }), 'working');
+  assert.equal(AG.agentMark({ needs: 0, running: 0 }), '');
+  assert.equal(AG.agentMark({ needs: 0, running: 0 }, true), 'working', 'a session of it works');
+  assert.equal(AG.agentMark(undefined, false), '', 'an agent without a row');
+  const { w } = world('zh'), rows = AG.agentRows(w, []);
+  assert.deepEqual(rows.filter((r) => AG.agentMark(r)).map((r) => [r.id, AG.agentMark(r)]), [['alfred', 'working'], ['dev', 'waiting'], ['arch', 'waiting'], [AG.NONE, 'waiting']]);
 });
 
 test('search: every word, in the title or the card\'s name', () => {
-  const { w } = world('en'), all = AG.switchList(w, 'dev', [], monthOf).all;
+  const { w } = world('en'), all = list(w, 'dev').all;
   assert.deepEqual(AG.findIn(all, 'EXPORT date').map((r) => r.id), ['export2']);
   assert.deepEqual(AG.findIn(all, 'spreadsheet').map((r) => r.id), ['dev-csv'], 'by the card');
   assert.equal(AG.findIn(all, 'nothing like it').length, 0);

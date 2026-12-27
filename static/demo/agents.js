@@ -1,5 +1,5 @@
 /* udctl homepage demo: the sidebar's agent list and the title switcher, as pure functions (card 20659489).
-   Mirrors the product v0.212.0 (ud-all-in-one): components/sidebar/agent-rows.ts (one agent, one row, the order),
+   Mirrors the product v0.212.0 and PR 213 after it (ud-all-in-one): components/sidebar/agent-rows.ts (one agent, one row, the order),
    components/conversations/current-agent.ts (whose a conversation is), agent-target.ts (where a click on an agent goes),
    agent-switch.ts (what the title of a conversation lists).
    A row here is a conversation of the data: { id, parts, ago (minutes), status, needBy, direct }.
@@ -59,22 +59,40 @@ function target(w, id) {
   return c ? { conv: c.id } : id === NONE ? { all: true } : { compose: id };
 }
 
-/* what the title lists: pinned, waiting, then a week's activity or at work; the rest folded by month, newest first.
-   pins: conversation ids. monthOf(row): 'YYYY-MM' */
-function switchList(w, id, pins, monthOf) {
+/* the border of an agent's avatar, one rule for the sidebar, the rail and the overview: yellow while something of it waits on
+   you, else green while it works, else none (product agentMark). r: its agentRows() row, if it has one; atWork: a session of it works */
+function agentMark(r, atWork) { return r && r.needs ? 'waiting' : atWork || (r && r.running) ? 'working' : ''; }
+
+/* what the title lists: pinned, waiting, then a week's activity or at work; the rest by month, newest first; those that are
+   over apart, pinned ones too. Read page by page from the newest (o.read rows so far); pins, what waits and the open one
+   are there at once. o: { pins: conversation ids, monthOf(row): 'YYYY-MM', read, current: the open one's id } */
+var PAGE = 6;
+function switchList(w, id, o) {
   var own = latest(threads(w).filter(function (r) { return isUnder(w, r, id); }));
-  var pinned = pins.map(function (p) { return own.filter(function (r) { return r.id === p; })[0]; }).filter(Boolean);
-  var rest = own.filter(function (r) { return pinned.indexOf(r) < 0; });
-  var waiting = rest.filter(function (r) { return waitsFor(w, r, id); });
-  var others = rest.filter(function (r) { return waiting.indexOf(r) < 0; });
-  var recent = function (r) { var x = w.runners(r); return x.indexOf(id) >= 0 || (id === NONE && x.length > 0) || (r.status === 'open' && r.ago < WEEK); };
+  var waits1 = function (r) { return waitsFor(w, r, id); }, over = function (r) { return r.status !== 'open'; };
+  var has = own.filter(function (r, i) { return i < o.read || o.pins.indexOf(r.id) >= 0 || waits1(r) || r.id === o.current; });
+  var ended = has.filter(over), live = has.filter(function (r) { return !over(r); });
+  var pinned = o.pins.map(function (p) { return live.filter(function (r) { return r.id === p; })[0]; }).filter(Boolean);
+  var rest = live.filter(function (r) { return pinned.indexOf(r) < 0; });
+  var others = rest.filter(function (r) { return !waits1(r); });
+  var recent = function (r) { var x = w.runners(r); return x.indexOf(id) >= 0 || (id === NONE && x.length > 0) || r.ago < WEEK; };
   var months = [];
   others.filter(function (r) { return !recent(r); }).forEach(function (r) {
-    var k = monthOf(r), m = months.filter(function (x) { return x.key === k; })[0];
+    var k = o.monthOf(r), m = months.filter(function (x) { return x.key === k; })[0];
     if (m) m.rows.push(r); else months.push({ key: k, rows: [r] });
   });
-  return { top: pinned.concat(waiting, others.filter(recent)), months: months, all: own,
-    waiting: own.filter(function (r) { return waitsFor(w, r, id); }) };
+  return { top: pinned.concat(rest.filter(waits1), others.filter(recent)), months: months, ended: ended, complete: o.read >= own.length,
+    openEnded: ended.filter(function (r) { return r.id === o.current; })[0] || null, all: own, waiting: own.filter(waits1) };
+}
+/* one click on "load earlier ones": how far it has read then, and the first conversation it adds to what can be seen, or
+   null at the end. With the ended ones folded it reads on past pages of nothing but them, so the click always shows something */
+function readOlder(w, id, o, endedOpen) {
+  var own = switchList(w, id, o).all, read = o.read, first = null;
+  do {
+    first = own.slice(read, read + PAGE).filter(function (r) { return r.status === 'open' && o.pins.indexOf(r.id) < 0 && !waitsFor(w, r, id) && r.id !== o.current; })[0] || null;
+    read += PAGE;
+  } while (!endedOpen && !first && read < own.length);
+  return { read: read, first: first };
 }
 
 /* the title's search: every word of it in the title or the card's name */
@@ -85,7 +103,7 @@ function findIn(rows, q) {
 /* the search box is there only when there is more than a glance to look through */
 var SEARCH_OVER = 8;
 
-var DemoAgents = { NONE: NONE, SEARCH_OVER: SEARCH_OVER, agentOf: agentOf, isUnder: isUnder, waitsFor: waitsFor, agentRows: agentRows, target: target, switchList: switchList, findIn: findIn };
+var DemoAgents = { NONE: NONE, SEARCH_OVER: SEARCH_OVER, agentOf: agentOf, isUnder: isUnder, waitsFor: waitsFor, agentRows: agentRows, agentMark: agentMark, target: target, PAGE: PAGE, readOlder: readOlder, switchList: switchList, findIn: findIn };
 root.DemoAgents = DemoAgents;
 if (typeof module === 'object' && module.exports) module.exports = DemoAgents;
 })(typeof window !== 'undefined' ? window : globalThis);

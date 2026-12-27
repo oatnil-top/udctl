@@ -11,6 +11,7 @@ export const DEMO_DIR = path.resolve(process.env.DEMO_DIR || path.join(path.dirn
 export const engine = createRequire(import.meta.url)(path.join(DEMO_DIR, 'engine.js'));
 export const sessions = createRequire(import.meta.url)(path.join(DEMO_DIR, 'sessions.js'));
 export const agents = createRequire(import.meta.url)(path.join(DEMO_DIR, 'agents.js'));
+export const tabs = createRequire(import.meta.url)(path.join(DEMO_DIR, 'tabs.js'));
 export const tour = createRequire(import.meta.url)(path.join(DEMO_DIR, 'tour.js'));
 export function loadLang(lang) {
   const win = {};

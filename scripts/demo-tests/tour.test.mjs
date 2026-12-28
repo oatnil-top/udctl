@@ -41,12 +41,15 @@ test('note 3: wide loop is 28.5 s the first time, 27.5 s after', () => {
   assert.equal(TR.timeline(TR.WIDE, TR.LEAD_NEXT).total, 27500);
 });
 
-test('narrow: through the sessions row and Alfred\'s row, and the last look at the list outlasts dev\'s session', () => {
-  assert.deepEqual(TR.NARROW.map((s) => s.sel), ['.sf-b', '.sv-row[data-id="drag"]', '[data-act="paneClose"]', '.back', '.al-b[data-id="alfred"]', '.opt[data-act="suggest"][data-i="1"]', '.back']);
+test('narrow: onto the board, dev lit, into its session, the message to Alfred, and back on the board 200 ms before dev\'s block appears (card 531b6277)', () => {
+  assert.deepEqual(TR.NARROW.map((s) => s.sel), ['.sv-ov', '.ov-agent[data-k="a:dev"]', '.ov-block[data-id="export"]', '[data-act="paneClose"]', '.back', '.al-b[data-id="alfred"]',
+    '.opt[data-act="suggest"][data-i="1"]', '.back', '.sv-ov', '.ov-block[data-id^="spawn-"]']);
+  // a finger taps: every step but the last look is a click, and the agent is picked, not hovered
+  assert.deepEqual(TR.NARROW.map((s) => s.hold), [0, 0, 0, 0, 0, 0, 0, 0, 0, null]);
   const { appear, gone } = devTimes(), tl = TR.timeline(TR.NARROW, TR.LEAD_NEXT);
   const sent = tl.steps[TR.NARROW.findIndex((s) => s.send)].click, there = tl.steps[TR.NARROW.findIndex((s) => s.arrive)].click;
-  assert.ok(there - sent <= appear - 200, `back ${there - sent} ms after the send, session at ${appear}`);
-  assert.ok(tl.total - sent > gone, `loop ends ${tl.total - sent} ms after the send, session leaves at ${gone}`);
+  assert.ok(there - sent <= appear - 200, `on the board ${there - sent} ms after the send, block at ${appear}`);
+  assert.ok(tl.total - sent > gone, `loop ends ${tl.total - sent} ms after the send, block leaves at ${gone}`);
 });
 
 test('a real action stops the tour from any state; only the play button leaves stop', () => {

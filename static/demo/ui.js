@@ -375,8 +375,9 @@ function main() {
   }
   if (S.view === 'thread') return threadView();
   if (S.view === 'compose') return newTabPage();
-  /* the sessions page is drawn above 760; below it the product has no overview, the demo says the page is empty (note 9) */
-  if (S.page === D.PAGE_SESSIONS && !isWeb()) return sessionsPage();
+  /* the sessions page: the three-column board above 760, the same things top to bottom at 760 and below (card 531b6277;
+     the product has no overview there yet) */
+  if (S.page === D.PAGE_SESSIONS) return sessionsPage();
   if (S.page === D.PAGE_AGENTS) {
     var mine = Object.keys(MEMBERS).filter(function (k) { return MEMBERS[k].kind === 'agent' && MEMBERS[k].owner === ME; });
     return '<div class="band">' + backBtn() + '<h1>' + esc(D.PAGE_AGENTS) + '</h1></div><div class="page" style="position:relative"><div style="max-width:620px"><div style="display:flex;align-items:center;margin-bottom:6px"><h2 style="margin:0;flex:1">Agent</h2><button class="chip" data-act="addAgent">' + esc(T.newAgent) + '</button></div>'
@@ -463,21 +464,27 @@ function ovLive(l) { return ovList.some(function (x) { return x.key === l.fromKe
 function ovLinkOf(key) { return ovLay && ovLay.links.filter(function (l) { return l.key === key; })[0]; }
 var BRANCH_IC = '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-12 3-12 8"/>';
 function sessionsPage() {
-  var list = ovList = sessList(), agents = myAgents();
-  var lay = ovLay = SX.layout(list, D.MACHINES, agents, { server: D.SERVER, me: ME, links: ovLinks(), restExpanded: S.ovRest, loneExpanded: S.ovLone });
-  var g = lay.geometry, Z = SX.SIZES;
+  var list = ovList = sessList(), agents = myAgents(), tall = isWeb();
+  var lo = { server: D.SERVER, me: ME, links: ovLinks(), restExpanded: S.ovRest, loneExpanded: S.ovLone, width: document.documentElement.clientWidth };
+  /* at phone width: no columns, no zoom; the page scrolls down (sessions.js layoutTall) */
+  var lay = ovLay = tall ? SX.layoutTall(list, D.MACHINES, agents, lo) : SX.layout(list, D.MACHINES, agents, lo);
+  var g = lay.geometry, Z = lay.sizes || SX.SIZES;
   /* the borders say what the sidebar's say: same rows, same rule */
   var arows = AG.agentRows(W(), S.apins), markOf = function (id, atWork) { return AG.agentMark(arows.filter(function (r) { return r.id === id; })[0], atWork); };
   var run = SX.runningOf(list).length, online = D.MACHINES.filter(function (m) { return m[1] === 'on'; }).length;
   var pos = function (x, y, w, h) { return 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px' + (h ? ';height:' + h + 'px' : ''); };
   var r1 = function (n) { return Math.round(n * 10) / 10; };
-  var h = '<div class="band"><h1>' + esc(T.ov.title) + '</h1><span class="seg" style="margin-left:auto" role="group">'
+  var h = '<div class="band' + (tall ? ' ov-band' : '') + '">' + (tall ? backBtn() : '') + '<h1>' + esc(T.ov.title) + '</h1><span class="seg" style="margin-left:auto" role="group">'
     + T.ov.views.map(function (v, i) { return '<button data-act="' + (i ? 'nyi' : 'ovView') + '" aria-pressed="' + !i + '">' + esc(v) + '</button>'; }).join('') + '</span></div>';
-  h += '<div class="ov-page"><div class="ov-sum" title="' + esc(EMBED ? T.ov.boardTipEmbed : T.ov.boardTip) + '"><span class="ov-big">' + esc(T.ov.agentsWorking(SX.workingAgents(list))) + '</span><span class="mu">' + esc(T.ov.counts(run, list.length - run, online)) + '</span>'
+  h += '<div class="ov-page' + (tall ? ' tall' : '') + '"><div class="ov-sum" title="' + esc(EMBED ? T.ov.boardTipEmbed : T.ov.boardTip) + '"><span class="ov-big">' + esc(T.ov.agentsWorking(SX.workingAgents(list))) + '</span><span class="mu">' + esc(T.ov.counts(run, list.length - run, online)) + '</span>'
     + (S.ovOnly ? '<button class="chip ov-only" aria-pressed="true" data-act="ovAll" title="' + esc(T.ov.showAll) + '">' + esc(T.ov.only(S.ovOnly.name)) + svg(I2.x, 11) + '</button>' : '') + '</div>';
-  h += '<div class="ov-canvas' + (EMBED ? ' embed' : '') + (S.ovFull ? ' full' : '') + '"><div class="ov-in" data-w="' + lay.width + '" data-h="' + lay.height + '" style="width:' + lay.width + 'px;height:' + lay.height + 'px">';
+  h += '<div class="ov-canvas' + (tall ? ' tall' : (EMBED ? ' embed' : '') + (S.ovFull ? ' full' : '')) + '"><div class="ov-in" data-w="' + lay.width + '" data-h="' + lay.height + '" style="width:' + lay.width + 'px;height:' + lay.height + 'px">';
   /* column heads: each stays inside its own column; the machines note shows whole or not at all */
   var aL = g.agentX + 8, mL = g.frameX + 10, cL = g.cardX + 2;
+  if (tall) { var lb = lay.labels;
+    h += '<span class="ov-col" style="' + pos(lb.agents.x, lb.agents.y, g.agentW) + '"><span class="t">' + esc(T.ov.colAgents) + '</span></span>'
+      + '<span class="ov-col" style="' + pos(lb.machines.x, lb.machines.y, g.frameW - 4) + '"><span class="t">' + esc(T.ov.colMachines) + '</span><span class="ov-wrap"><span class="ov-sp"></span><span class="ov-nw">' + esc(' · ' + T.ov.colMachinesNote) + '</span></span></span>';
+  } else
   h += '<span class="ov-col" style="' + pos(aL, 8, mL - aL - 12) + '"><span class="t">' + esc(T.ov.colAgents) + '</span></span>'
     + '<span class="ov-col" style="' + pos(mL, 8, cL - mL - 12) + '"><span class="t">' + esc(T.ov.colMachines) + '</span><span class="ov-wrap"><span class="ov-sp"></span><span class="ov-nw">' + esc(' · ' + T.ov.colMachinesNote) + '</span></span></span>'
     + '<span class="ov-col" style="' + pos(cL, 8, g.cardW) + '"><span class="t">' + esc(T.ov.colCards) + '</span></span>';
@@ -492,17 +499,22 @@ function sessionsPage() {
   });
   /* session lines: to threads always (three columns); an agent's to its sessions only while it or one is lit */
   h += '<svg class="ov-svg" width="' + lay.width + '" height="' + lay.height + '" aria-hidden="true">' + lay.edges.map(function (e) {
-    return '<path d="' + SX.edgePath(e) + '" class="ov-e ' + e.kind + (e.side === 'agent' ? ' wire' : '') + '" data-e="' + (e.side === 'agent' ? 'a' : 'c') + '" data-s="' + esc(e.session) + '"'
+    return '<path d="' + (e.d || SX.edgePath(e)) + '" class="ov-e ' + e.kind + (e.side === 'agent' ? ' wire' : '') + '" data-e="' + (e.side === 'agent' ? 'a' : 'c') + '" data-s="' + esc(e.session) + '"'
       + (e.side === 'agent' ? ' data-agent="' + esc(e.agent) + '"' : ' data-t="' + esc(e.thread) + '"') + '/>';
   }).join('') + '</svg>';
   /* the dispatch lines between agents: a blue arrow toward the one taking the work, dotted once the sender's session
      ended; a 12px invisible twin to point at and click */
-  if (lay.links.length) h += '<svg class="ov-svg ov-links" width="' + lay.width + '" height="' + lay.height + '">' + lay.links.map(function (l) {
+  if (lay.links.length) h += '<svg class="ov-svg ov-links" width="' + lay.width + '" height="' + lay.height + '">' + lay.links.filter(function (l) { return !l.row; }).map(function (l) {
     var live = ovLive(l.link);
     return '<g data-l="' + esc(l.key) + '"><path d="' + l.d + '" class="ov-ln' + (live ? '' : ' ended') + '"/>'
       + (l.head ? '<polygon class="ov-ah" points="' + SX.arrowPolygon(l.head, 1).map(function (p) { return r1(p.x) + ',' + r1(p.y); }).join(' ') + '" data-hi="' + SX.arrowPolygon(l.head, Z.ARROW_LIT_SCALE).map(function (p) { return r1(p.x) + ',' + r1(p.y); }).join(' ') + '"/>' : '')
       + '<path d="' + l.d + '" class="ov-lhit" data-act="ovLink" data-k="' + esc(l.key) + '" data-ov="l:' + esc(l.key) + '"><title>' + esc(T.ov.linkDispatchTip) + '</title></path></g>';
   }).join('') + '</svg>';
+  /* phone width: a dispatch line with an end the graph has no room for is a row, who to whom; a tap opens what a line's does */
+  lay.links.filter(function (l) { return l.row; }).forEach(function (l) {
+    h += '<button class="ov-lrow" data-act="ovLink" data-k="' + esc(l.key) + '" data-l="' + esc(l.key) + '" style="' + pos(l.row.x, l.row.y, l.row.w, l.row.h) + '">' + avatar(l.from, false) + avatar(l.to, false) + '<span class="t">' + esc(T.ov.linkPair(MEMBERS[l.from].name, MEMBERS[l.to].name)) + '</span>'
+      + '<span class="ov-lcap">' + esc(SX.capsuleText(l.link, ovLive(l.link), Date.now(), T.ov)) + '</span></button>';
+  });
   if (lay.lone) h += '<span class="ov-lone" style="' + pos(g.agentX, lay.lone.y, g.agentW) + '">' + esc(T.ov.noLinks) + '</span>';
   /* an agent is its avatar and its name; the border alone says how it is: yellow or green, else a grey ring (product AgentNode) */
   lay.agents.forEach(function (a) {
@@ -514,7 +526,10 @@ function sessionsPage() {
       + '<span class="t ov-an" style="max-width:' + a.nameW + 'px">' + esc(a.name) + '</span></button>';
   });
   if (lay.lone && lay.lone.toggle) h += foldToggle(lay.lone.hidden, lay.agents.filter(function (a) { return a.lone; }).length + lay.lone.hidden, 'ovLone', 'ov-lone ov-fold', pos(g.agentX, lay.lone.toggleY, g.agentW, Z.LONE_TOGGLE_H));
-  if (lay.rest.length) h += '<div class="ov-rest" style="' + pos(g.agentX, lay.restY, g.agentW) + '"><span class="t" style="height:' + Z.REST_LABEL_H + 'px;display:block">' + esc(T.ov.noSession) + '</span>'
+  if (tall && lay.rest.length) h += '<div class="ov-rest" style="' + pos(g.agentX, lay.restY, g.agentW) + '"><span class="t" style="height:' + Z.REST_LABEL_H + 'px;display:block">' + esc(T.ov.noSession) + '</span>'
+    + lay.rest.map(function (a) { var m = markOf(a.id); return '<span class="ov-rr' + (m ? ' marked' : '') + '" style="' + pos(a.x - g.agentX, a.y - lay.restY, a.w, Z.REST_ROW_H) + '">' + avatar(a.id, m) + '<span class="t">' + esc(a.name) + '</span></span>'; }).join('')
+    + (lay.restToggle ? foldToggle(lay.restHidden, lay.rest.length + lay.restHidden, 'ovRest', 'ov-fold', pos(0, lay.restToggleY - lay.restY, g.agentW, Z.REST_ROW_H)) : '') + '</div>';
+  else if (lay.rest.length) h += '<div class="ov-rest" style="' + pos(g.agentX, lay.restY, g.agentW) + '"><span class="t" style="height:' + Z.REST_LABEL_H + 'px;display:block">' + esc(T.ov.noSession) + '</span>'
     + lay.rest.map(function (a) { var m = markOf(a.id); return '<span class="ov-rr' + (m ? ' marked' : '') + '" style="height:' + Z.REST_ROW_H + 'px">' + avatar(a.id, m) + '<span class="t">' + esc(a.name) + '</span></span>'; }).join('')
     + (lay.restToggle ? foldToggle(lay.restHidden, lay.rest.length + lay.restHidden, 'ovRest', 'ov-fold', 'height:' + Z.REST_ROW_H + 'px') : '') + '</div>';
   /* a session block: agent and CLI; status, a worktree's directory, the clock or how long it has been up; repository and branch */
@@ -546,6 +561,7 @@ function sessionsPage() {
     h += '</div>';
   });
   h += '<span class="ov-capw"></span>' + ovPopover() + '</div>';
+  if (tall) return h + '</div></div>';
   /* the zoom control (product BoardCanvas): − | NN% | + | fullscreen; the percentage goes back to the whole board */
   h += '<div class="ov-zoom"><button data-act="ovZoom" data-d="-1" title="' + esc(T.ov.zoomOut) + '" aria-label="' + esc(T.ov.zoomOut) + '">' + svg('<path d="M5 12h14"/>', 13) + '</button>'
     + '<button class="ov-pct" data-act="ovFit" title="' + esc(T.ov.zoomFit) + '">100%</button>'
@@ -576,6 +592,7 @@ function ovPopover() {
   var l = S.ovOnly && S.ovOnly.k.indexOf('l:') === 0 && ovLinkOf(S.ovOnly.k.slice(2));
   if (!l) return '';
   var at = l.mid, live = ovLive(l.link), W = 300;
+  if (ovLay.tall) W = Math.min(W, ovLay.width - 16);
   return '<div class="ov-pop" role="dialog" style="left:' + Math.max(8, Math.min(at.x - 40, ovLay.width - W - 8)) + 'px;top:' + (at.y + 14) + 'px;width:' + W + 'px">'
     + '<div class="mu" style="font-size:11px;margin-bottom:6px">' + esc(SX.capsuleText(l.link, live, Date.now(), T.ov) + ' · ' + T.ov.linkPair(MEMBERS[l.from].name, MEMBERS[l.to].name)) + '</div>'
     + '<div>' + esc(T.ov.popCard(l.link.card)) + '<span class="mu"> · ' + esc(T.ov.fromComment) + (live ? '' : ' · ' + esc(T.ov.popEnded)) + '</span></div>'
@@ -643,6 +660,7 @@ function ovPaint() {
     g.classList.toggle('hi', on); g.classList.toggle('dim', !!lit && !on);
     if (ah) { if (!ah.getAttribute('data-lo')) ah.setAttribute('data-lo', ah.getAttribute('points')); ah.setAttribute('points', on ? ah.getAttribute('data-hi') : ah.getAttribute('data-lo')); }
   });
+  [].forEach.call(box.querySelectorAll('.ov-lrow'), function (el) { var on = !!lit && !!lit.links[el.getAttribute('data-l')]; el.classList.toggle('hi', on); el.classList.toggle('dim', !!lit && !on); });
   [].forEach.call(box.querySelectorAll('.ov-lone, .ov-rest'), function (el) { el.classList.toggle('dim', !!lit); });
   /* the capsule: at the hovered line's middle, or the picked one's */
   var capKey = t && t.kind === 'link' ? t.id : null, cw = box.querySelector('.ov-capw'), l = capKey && ovLinkOf(capKey);
@@ -656,9 +674,10 @@ function ovSize() {
 }
 function ovViewNow(m) { return S.ovView ? SX.clampView(S.ovView, m.board, m.vp) : EMBED && !S.ovFull ? SX.embedStartView(m.board, m.vp) : SX.fitView(m.board, m.vp); }
 /* the percentage key and a double click on blank space: the whole board, embedded or not */
-function ovWhole() { var m = ovSize(); if (!m) return; S.ovView = SX.fitView(m.board, m.vp); ovApply(); }
+function ovWhole() { var m = ovSize(); if (!m || ovLay.tall) return; S.ovView = SX.fitView(m.board, m.vp); ovApply(); }
 function ovApply() {
   var m = ovSize(); if (!m) return;
+  if (ovLay && ovLay.tall) { ovPainted = null; ovPaint(); return; } /* phone width: the page scrolls, nothing is zoomed or panned */
   var v = ovViewNow(m);
   /* embedded: no wheel listener at all, or WebKit keeps the homepage from scrolling under the board (note 407c83e2,
      second correction); zoom by the two keys, pan by dragging, Ctrl + wheel is the browser's */
@@ -672,10 +691,11 @@ function ovZoom(factor, at) {
   S.ovView = SX.zoomAt(ovViewNow(m), factor, at || { x: m.vp.width / 2, y: m.vp.height / 2 }, m.board, m.vp); ovApply();
 }
 function ovPan(dx, dy) { var m = ovSize(); if (!m) return; S.ovView = SX.panBy(ovViewNow(m), dx, dy, m.board, m.vp); ovApply(); }
-function onSessionsPage() { return !stabOn() && S.view === 'home' && S.page === D.PAGE_SESSIONS && !isWeb(); }
+function onSessionsPage() { return !stabOn() && S.view === 'home' && S.page === D.PAGE_SESSIONS; }
 /* a session started or ended while the page shows: redraw it; the view lives in S, so a zoomed board stays put */
-function refreshOverview() {
-  if (!onSessionsPage()) return;
+function refreshOverview() { if (onSessionsPage()) ovRedraw(); }
+/* redraw the board where it is: at phone width the page has been scrolled, and a tap must not send it back to the top */
+function ovRedraw() {
   var pg = document.querySelector('#main .ov-page'), top = pg ? pg.scrollTop : 0;
   draw('main');
   pg = document.querySelector('#main .ov-page'); if (pg) pg.scrollTop = top;
@@ -696,7 +716,7 @@ function ovWheel(e) {
 var OV_HIT = 'a, button, input, textarea, .ov-pop, .ov-lhit', ovDrag = null, ovDragged = false;
 document.addEventListener('pointerdown', function (e) {
   var cv = e.target.closest && e.target.closest('.ov-canvas');
-  if (!cv || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest(OV_HIT)) return;
+  if (!cv || cv.classList.contains('tall') || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest(OV_HIT)) return;
   ovDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; ovDragged = false; cv.classList.add('grab');
 });
 document.addEventListener('pointermove', function (e) {
@@ -1275,7 +1295,7 @@ function onClick(e) {
   if (S.tlist && !e.target.closest('.tl-x, .tk, .veil')) tlSet(null);
   if (S.quick && !e.target.closest('.aq') && !(el && /^quick/.test(el.getAttribute('data-act')))) quickSet(false);
   if (!el && (S.stMenu || (S.tagAdd && !e.target.closest('.ctag-in')))) { S.stMenu = null; S.tagAdd = null; redrawCard(); return; }
-  if (!el && S.ovOnly && S.ovOnly.k.indexOf('l:') === 0 && e.target.closest('.ov-canvas') && !e.target.closest('.ov-pop')) { if (!ovDragged) { S.ovOnly = null; draw('main'); } ovDragged = false; return; }
+  if (!el && S.ovOnly && S.ovOnly.k.indexOf('l:') === 0 && e.target.closest('.ov-canvas') && !e.target.closest('.ov-pop')) { if (!ovDragged) { S.ovOnly = null; ovRedraw(); } ovDragged = false; return; }
   if (!el) { var ppx = e.target.closest('.hd .pp'); if (ppx) { ppx.classList.toggle('demo'); return; } if (S.peek && !e.target.closest('.peek')) { S.peek = false; draw('side'); } if (S.menu) { S.menu = false; draw('main'); } if (S.float && !e.target.closest('.fl')) { S.float = null; draw('side'); } return; }
   var a = el.getAttribute('data-act');
   if ((S.stMenu && a !== 'stMenu' && a !== 'stSet') || (S.tagAdd && a !== 'tagAdd')) { S.stMenu = null; S.tagAdd = null; redrawCard(); }
@@ -1311,17 +1331,17 @@ function onClick(e) {
   else if (a === 'ntGo') { var gp = el.getAttribute('data-p'), ctab = curTab(), gown = isWeb() ? null : ownerOf('p:' + gp, ctab);
     /* already open in another tab: go there and drop this unused new tab */
     if (gown) { S.tabs.splice(S.tabs.indexOf(ctab), 1); S.tabId = gown.id; load(gown.st); draw(); } else go('home', { page: gp }); }
-  else if (a === 'ovOnly') { var ok2 = el.getAttribute('data-k'); S.ovOnly = S.ovOnly && S.ovOnly.k === ok2 ? null : { k: ok2, name: el.getAttribute('data-name') }; draw('main'); }
-  else if (a === 'ovAll') { S.ovOnly = null; draw('main'); }
+  else if (a === 'ovOnly') { var ok2 = el.getAttribute('data-k'); S.ovOnly = S.ovOnly && S.ovOnly.k === ok2 ? null : { k: ok2, name: el.getAttribute('data-name') }; ovRedraw(); }
+  else if (a === 'ovAll') { S.ovOnly = null; ovRedraw(); }
   /* a dispatch line or its capsule: picked, its popover opens (product LinkPopover) */
-  else if (a === 'ovLink') { var lk2 = el.getAttribute('data-k'), ll = ovLinkOf(lk2); if (ll) { S.ovOnly = { k: 'l:' + lk2, name: T.ov.linkPair(MEMBERS[ll.from].name, MEMBERS[ll.to].name) }; draw('main'); } }
+  else if (a === 'ovLink') { var lk2 = el.getAttribute('data-k'), ll = ovLinkOf(lk2); if (ll) { S.ovOnly = { k: 'l:' + lk2, name: T.ov.linkPair(MEMBERS[ll.from].name, MEMBERS[ll.to].name) }; ovRedraw(); } }
   /* a thread row, or the popover's "open thread": into that conversation (whole window: the caret goes to its reply box) */
   else if (a === 'ovThread') { var tid = el.getAttribute('data-id'); S.read[tid] = true; go('thread', { conv: tid, pane: null, full: false, menu: false }); if (!EMBED) refocus('reply-input'); }
   else if (a === 'ovZoom') { var zm = ovSize(); if (zm) ovZoom(SX.stepFactor(ovViewNow(zm).z, +el.getAttribute('data-d'))); }
   else if (a === 'ovFit') ovWhole();
   else if (a === 'ovFull') ovFullToggle();
-  else if (a === 'ovRest') { S.ovRest = !S.ovRest; draw('main'); }
-  else if (a === 'ovLone') { S.ovLone = !S.ovLone; draw('main'); }
+  else if (a === 'ovRest') { S.ovRest = !S.ovRest; ovRedraw(); }
+  else if (a === 'ovLone') { S.ovLone = !S.ovLone; ovRedraw(); }
   else if (a === 'ovView') { /* the overview is the view already shown */ }
   else if (a === 'note') { S.note = S.note === 'open' ? 'min' : 'open'; draw('side'); }
   else if (a === 'noteOpen') { S.note = 'open'; draw('side'); }
@@ -1601,8 +1621,12 @@ document.addEventListener('mousedown', function (e) {
   function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); var g = document.querySelector('.sgrip'); if (g) g.classList.remove('on'); refreshOverview(); }
   document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
 });
+/* a finger does not hover: the mouseover a tap leaves behind would keep its target lit after the tap that takes the pick
+   off (card 531b6277). The tour's own mouseover is not a tap and still lights */
+var ovTouch = false;
+document.addEventListener('pointerdown', function (e) { ovTouch = e.pointerType === 'touch'; }, true);
 document.addEventListener('mouseover', function (e) {
-  if (e.target.closest) {
+  if (e.target.closest && !(ovTouch && e.isTrusted)) {
     var ovt = e.target.closest('.ov-in') && e.target.closest('[data-ov]'), ov = ovt ? ovt.getAttribute('data-ov') : '';
     var kinds = { a: 'agent', s: 'session', c: 'card', t: 'thread', l: 'link' };
     ovLight(ov && kinds[ov.charAt(0)] ? { kind: kinds[ov.charAt(0)], id: ov.slice(2) } : ov.charAt(0) === 'f' ? { kind: 'frame', keys: ovt.getAttribute('data-keys').split(' ').filter(Boolean) } : null);
@@ -1639,7 +1663,7 @@ document.addEventListener('keydown', function (e) {
   } else if (row && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); tlFocus([].indexOf.call(row.parentElement.children, row) + (e.key === 'ArrowDown' ? 1 : -1)); }
   else if (row && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); var x = row.querySelector('.tl-x'); if (x) x.click(); }
 });
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ovOnly && onSessionsPage()) { S.ovOnly = null; draw('main'); } });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ovOnly && onSessionsPage()) { S.ovOnly = null; ovRedraw(); } });
 /* where the whole screen was refused the browser does not leave it on Esc, so the demo does */
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.ovFull && !document.fullscreenElement) ovFullSet(false); });
 /* on the all-conversations page the up and down keys walk the rows (product AllConversations) */

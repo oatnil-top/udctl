@@ -592,3 +592,29 @@ button.ov-fh:hover{background:var(--hover)}
 .aq-f{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-top:1px solid var(--line)}.aq-f input{flex:1;min-width:0;height:30px;border:0;outline:none;background:transparent;font-size:14px}
 @media (max-width:760px){.swin{display:none}.aq-f input,.sw-s input{font-size:16px}.aq{top:8px;max-height:calc(100% - 16px)}}
 .cardbtn svg{flex-shrink:0}
+/* ---------- the sessions overview at 760 and below (card 531b6277): top to bottom, nothing under 12px, no zoom ----------
+   Positions come from sessions.js layoutTall; here only what the phone changes in how a thing is drawn. The page
+   scrolls down inside the demo; the summary stays on top so "only X" can always be taken off. */
+.ov-page.tall{overflow-x:clip;overflow-y:auto}
+.ov-page.tall .ov-sum{position:sticky;top:0;z-index:30;padding:12px 16px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+.ov-canvas.tall{flex:none;margin-top:0;border-top:0;overflow:visible;cursor:auto;touch-action:auto}
+.ov-canvas.tall .ov-in{position:relative}
+.tall .ov-col,.tall .ov-nw,.tall .ov-cnt,.tall .ov-lone,.tall .ov-b2,.tall .ov-b3,.tall .ov-ts,.tall .ov-te,.tall .ov-card .mono{font-size:12px}
+.tall .mono,.ov-band .seg button{font-size:12px}.ov-band .seg button{height:26px}
+.tall .ov-fh{height:36px;font-size:13px}
+.tall .ov-an,.tall .ov-agent.lone .ov-an{height:16px;line-height:16px;font-size:12px}
+.tall .ov-agent.lone .ov-av .av,.tall .ov-rr .av{font-size:12px}
+.tall .ov-rest{display:block;padding:0;font-size:12px}
+.tall .ov-rr,.tall .ov-rest .ov-fold{position:absolute}
+.tall .ov-block{gap:3px;padding:0 10px;font-size:13px}
+.tall .ov-b3{height:16px;line-height:16px}
+.tall .ov-cli{height:18px;max-width:130px;font-size:12px;line-height:16px}
+.tall .ov-cwd{max-width:110px}.tall .ov-repo{max-width:130px}
+.tall .ov-card,.tall .ov-th{font-size:13px}
+.tall .ov-tav .av{width:20px;height:20px;font-size:12px}
+.tall .ov-cap{height:22px;border-radius:11px;font-size:12px;line-height:20px}
+.tall .ov-lhit{stroke-width:24}
+.ov-lrow{position:absolute;display:flex;align-items:center;gap:6px;box-sizing:border-box;padding:0 4px;border-radius:6px;font-size:13px;text-align:left;transition:opacity .15s}
+.ov-lrow .av{width:22px;height:22px;font-size:12px;flex-shrink:0}.ov-lrow .av+.av{margin-left:-10px;box-shadow:0 0 0 1px var(--bg)}
+.ov-lrow.hi{background:var(--hover)}
+.ov-lcap{margin-left:auto;flex-shrink:0;font-size:12px;color:var(--muted)}

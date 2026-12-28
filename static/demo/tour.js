@@ -23,15 +23,20 @@ var WIDE = [
   { sel: '.sv-ov', move: 600, hold: 100, stay: 1500, arrive: true },
   { sel: '.ov-block[data-id^="spawn-"]', move: 600, hold: null, stay: 6900 }            /* the new block runs, then ends */
 ];
-/* 390: the same story through the sidebar's sessions row; it stays open, so dev's new row is there when the list comes back */
+/* 390 (card 531b6277): the same story on the board drawn top to bottom. Into it from the sidebar, dev picked so its lines
+   light, into one of its sessions, back out, the same message to Alfred, and back on the board before dev's block grows:
+   so the two taps after the send are quick ones */
 var NARROW = [
-  { sel: '.sf-b', move: 600, hold: 0, stay: 2200 },
-  { sel: '.sv-row[data-id="drag"]', move: 600, hold: 0, stay: 5000 },
-  { sel: '[data-act="paneClose"]', move: 600, hold: 0, stay: 1800 },
-  { sel: '.back', move: 500, hold: 0, stay: 1200 },
+  { sel: '.sv-ov', move: 600, hold: 0, stay: 1600 },
+  { sel: '.ov-agent[data-k="a:dev"]', move: 600, hold: 0, stay: 2400 },
+  { sel: '.ov-block[data-id="export"]', move: 600, hold: 0, stay: 4600 },
+  { sel: '[data-act="paneClose"]', move: 600, hold: 0, stay: 1500 },
+  { sel: '.back', move: 500, hold: 0, stay: 1000 },
   { sel: '.al-b[data-id="alfred"]', move: 600, hold: 0, stay: 2000 },
-  { sel: '.opt[data-act="suggest"][data-i="1"]', move: 600, hold: 0, stay: 1100, send: true },
-  { sel: '.back', move: 500, hold: 0, stay: 9000, arrive: true }
+  { sel: '.opt[data-act="suggest"][data-i="1"]', move: 600, hold: 0, stay: 600, send: true },
+  { sel: '.back', move: 400, hold: 0, stay: 300 },
+  { sel: '.sv-ov', move: 400, hold: 0, stay: 1500, arrive: true },
+  { sel: '.ov-block[data-id^="spawn-"]', move: 600, hold: null, stay: 6900 }
 ];
 
 /* per step: start (glide begins), click (null for a point-only step), end; total = the loop's length */

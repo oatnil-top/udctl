@@ -190,3 +190,170 @@ test('a square ring reaches further out toward its corners, not at all straight 
   const c = SX.squareExtra(21, Math.SQRT1_2, Math.SQRT1_2);
   assert.ok(c > 3 && c < 21 * (Math.SQRT2 - 1), `at 45 degrees ${c}`);
 });
+
+// ---------- the board at phone width (card 531b6277): sessions.js layoutTall ----------
+// 334, 364 and 404 are what the demo gets inside the homepage on a 360, 390 and 430 wide phone; the other three are the
+// demo opened in a window of its own
+const PHONE = [334, 364, 404, 360, 390, 430];
+const tallOf = (lang, width, extra = {}) => {
+  const { D, list, agents } = workspace(lang);
+  return { D, list, agents, lay: SX.layoutTall(list, D.MACHINES, agents, { server: D.SERVER, me: 'me', links: D.LINKS, width, ...extra }) };
+};
+const agentBoxes = (lay) => lay.agents.map((a) => ({ id: 'agent ' + a.id, ...SX.tallBox(a) }));
+// every box a line must stay out of: agents with their names, session blocks, cards with their thread rows
+const solids = (lay) => [
+  ...agentBoxes(lay),
+  ...lay.blocks.map((b) => ({ id: 'block ' + b.key, x: b.x, y: b.y, w: lay.geometry.blockW, h: lay.sizes.BLOCK_H })),
+  ...lay.cards.map((c) => ({ id: 'card ' + c.title, x: c.x, y: c.top, w: lay.geometry.cardW, h: c.h })),
+];
+const segments = (e) => e.points.slice(1).map((p, i) => [e.points[i], p]);
+const inside = ([a, b], r) => Math.max(a.x, b.x) > r.x + 0.5 && Math.min(a.x, b.x) < r.x + r.w - 0.5 && Math.max(a.y, b.y) > r.y + 0.5 && Math.min(a.y, b.y) < r.y + r.h - 0.5;
+const crossings = (edges) => {
+  let n = 0;
+  const segs = edges.map((e) => segments(e));
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) for (const [a, b] of segs[i]) for (const [c, d] of segs[j]) {
+    const h = a.y === b.y ? [a, b] : c.y === d.y ? [c, d] : null, v = a.x === b.x ? [a, b] : c.x === d.x ? [c, d] : null;
+    if (!h || !v || h === v || (h[0] === a) === (v[0] === a)) continue;
+    const x = v[0].x, y = h[0].y;
+    if (x > Math.min(h[0].x, h[1].x) + 0.5 && x < Math.max(h[0].x, h[1].x) - 0.5 && y > Math.min(v[0].y, v[1].y) + 0.5 && y < Math.max(v[0].y, v[1].y) - 0.5) n++;
+  }
+  return n;
+};
+
+for (const lang of ['zh', 'en']) {
+  test(`${lang} phone: at every width all of it is there and inside the width, nothing to swipe sideways for`, () => {
+    for (const w of PHONE) {
+      const { list, lay, D } = tallOf(lang, w);
+      assert.equal(lay.tall, true); assert.equal(lay.width, w);
+      assert.deepEqual(lay.blocks.map((b) => b.key).sort(), list.map((x) => x.key).sort(), 'a block per session');
+      assert.deepEqual(lay.frames.map((f) => f.name), D.MACHINES.filter((m) => m[1] === 'on').map((m) => m[0]).concat([D.SERVER], D.MACHINES.filter((m) => m[1] !== 'on').map((m) => m[0])));
+      assert.equal(lay.cards.reduce((n, c) => n + c.threads.length, 0), new Set(list.map((x) => x.conv)).size, 'a row per thread');
+      assert.deepEqual(lay.links.map((l) => [l.key, !!l.d]), [['alfred>dev', true], ['dev>tester', true]], 'both dispatch lines drawn as lines');
+      assert.deepEqual(lay.more, []);
+      const boxes = [...solids(lay), ...lay.frames.map((f) => ({ id: 'frame ' + f.name, x: f.x, y: f.y, w: f.w, h: f.h })), ...lay.rest.map((r) => ({ id: 'rest ' + r.id, x: r.x, y: r.y, w: r.w, h: 1 }))];
+      for (const b of boxes) assert.ok(b.x >= 0 && b.x + b.w <= w && b.y >= 0 && b.y + b.h <= lay.height, `${w}: ${b.id} at ${b.x}..${b.x + b.w}`);
+      for (const e of lay.edges) for (const p of e.points) assert.ok(p.x >= 2 && p.x <= w - 2 && p.y <= lay.height, `${w}: ${e.key} reaches x ${p.x}`);
+    }
+  });
+
+  test(`${lang} phone: top to bottom: the agents, then each machine, each session with its card and thread right under it`, () => {
+    const { lay, list } = tallOf(lang, 364), Z = lay.sizes;
+    const first = lay.frames[0];
+    assert.ok(Math.max(...agentBoxes(lay).map((b) => b.y + b.h)) < first.y, 'agents above the first machine');
+    assert.ok(first.y <= 300, `the first machine starts at ${first.y}, on the first screen`);
+    for (const c of lay.cards) {
+      const b = lay.blocks.find((q) => q.key === c.under), f = lay.frames.find((q) => q.key === b.frame);
+      assert.ok(c.keys.includes(c.under));
+      assert.ok(c.top >= b.y + Z.BLOCK_H && c.top - (b.y + Z.BLOCK_H) <= 8, `${c.title} starts ${c.top - b.y - Z.BLOCK_H} under its session`);
+      assert.ok(c.top + c.h <= f.y + f.h, `${c.title} is inside ${f.name}`);
+      assert.ok(c.x > b.x, 'set in from its session');
+    }
+    assert.equal(lay.cards.length, new Set(list.map((x) => x.card)).size);
+    // nothing sits on anything else
+    const all = solids(lay).filter((r) => !r.id.startsWith('agent'));
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) assert.ok(all[i].y + all[i].h <= all[j].y || all[j].y + all[j].h <= all[i].y, `${all[i].id} and ${all[j].id} overlap`);
+  });
+
+  test(`${lang} phone: every session has a line to its thread and its agent a line to it; lines run beside things, never across them`, () => {
+    for (const w of PHONE) {
+      const { lay, list } = tallOf(lang, w), g = lay.geometry, all = solids(lay), Z = lay.sizes;
+      for (const x of list) {
+        const c = lay.edges.find((e) => e.key === 'c:' + x.key), a = lay.edges.find((e) => e.key === 'a:' + x.key), b = lay.blocks.find((q) => q.key === x.key);
+        const th = lay.cards.flatMap((q) => q.threads).find((t) => t.conv === x.conv);
+        // the starting data has one session per card: each line is the short one, from the session's foot to its thread's left
+        assert.equal(c.near, true);
+        assert.deepEqual([c.from, c.to], [{ x: b.x + SX.TALL.FOOT_X, y: b.y + Z.BLOCK_H }, { x: g.cardX, y: th.y }], `${x.key} to its thread`);
+        assert.ok(c.to.y - c.from.y <= 70, `${x.key}: ${c.to.y - c.from.y} px from session to thread`);
+        assert.deepEqual(a.to, { x: b.x, y: b.cy }, `${x.key} from its agent`);
+        assert.equal(a.way, 'down');
+      }
+      assert.equal(lay.lanes, 0);
+      for (const e of lay.edges) for (const s of segments(e)) for (const r of all) assert.ok(!inside(s, r), `${w}: ${e.key} runs across ${r.id}`);
+      assert.equal(crossings(lay.edges.filter((e) => e.side === 'card')), 0, 'no session line crosses another');
+    }
+  });
+
+  test(`${lang} phone: a finger's height, and the lines of one lit agent share the left edge`, () => {
+    const { lay } = tallOf(lang, 334), Z = lay.sizes;
+    assert.ok(Z.BLOCK_H >= 44 && Z.THREAD_H >= 40 && Z.FRAME_HEAD >= 36 && Z.CARD_HEAD_H >= 36);
+    for (const b of agentBoxes(lay)) assert.ok(b.w >= 34 && b.h >= 44, `${b.id} is ${b.w} x ${b.h}`);
+    assert.ok(lay.geometry.blockW >= 236, `a block is ${lay.geometry.blockW} wide, the wide board's is 236`);
+    const dev = lay.edges.filter((e) => e.agent === 'dev');
+    assert.equal(dev.length, 2);
+    for (const e of dev) assert.ok(e.points.some((p) => p.x === SX.TALL.WIRE_X) && SX.TALL.WIRE_X < lay.geometry.frameX);
+  });
+}
+
+// made-up workspaces, for what the starting data never reaches
+const made = (n, links, where = () => 'm1') => {
+  const agents = Array.from({ length: n }, (_, i) => ({ id: 'a' + i, name: 'bot' + i }));
+  const list = agents.map((a, i) => ({ key: 'c' + i + ':' + a.id, conv: 'c' + i, actor: a.id, name: 'thread ' + i, card: 'card ' + i, waiting: false, ago: i, where: where(i), state: i % 2 ? 'run' : 'idle', sec: i }));
+  return { agents, list, links: links.map(([f, t]) => ({ from: 'a' + f, to: 'a' + t })) };
+};
+test('phone: the graph holds one agent with six round it at 334; a seventh partner or a second ring is drawn small with its lines as rows', () => {
+  const star = (k) => made(k + 1, Array.from({ length: k }, (_, i) => [0, i + 1]));
+  const six = star(6), l6 = SX.layoutTall(six.list, [['m1', 'on']], six.agents, { server: 's', me: 'me', links: six.links, width: 334 });
+  assert.deepEqual(l6.more, []); assert.equal(l6.links.filter((l) => l.d).length, 6);
+  for (const b of l6.agents.map((a) => SX.tallBox(a))) assert.ok(b.x >= 0 && b.x + b.w <= 334);
+  const deep = made(9, [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [1, 7], [7, 8]]);
+  const l = SX.layoutTall(deep.list, [['m1', 'on']], deep.agents, { server: 's', me: 'me', links: deep.links, width: 334 });
+  assert.deepEqual(l.more, ['a7', 'a8']);
+  assert.deepEqual(l.links.filter((x) => x.row).map((x) => x.key), ['a1>a7', 'a7>a8']);
+  assert.equal(l.links.filter((x) => x.d).length, 6);
+  for (const id of l.more) { const a = l.agents.find((x) => x.id === id); assert.ok(a.more && a.lone && a.keys.length === 1, `${id} is still there, small, with its session`); }
+  // rows, small avatars and the graph do not sit on each other
+  const rows = l.links.filter((x) => x.row).map((x) => x.row), boxes = l.agents.map((a) => SX.tallBox(a)).concat(rows);
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const p = boxes[i], q = boxes[j];
+    assert.ok(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y, `boxes ${i} and ${j} overlap`);
+  }
+});
+
+test('phone: a lit agent\'s line leaves downward, else to the left, else over the top, and says when none is free', () => {
+  const n = (id, x, y) => ({ id, x, y, r: 17, nameW: 56 });
+  const me = n('me', 160, 100), ch = [200], top = 20;
+  assert.equal(SX.wireRoute(me, [me], ch, top).way, 'down');
+  assert.equal(SX.wireRoute(me, [me, n('below', 160, 160)], ch, top).way, 'left');
+  assert.equal(SX.wireRoute(me, [me, n('below', 160, 160), n('left', 70, 100)], ch, top).way, 'up');
+  const shut = SX.wireRoute(me, [me, n('below', 160, 160), n('left', 70, 100), n('above', 160, 40)], ch, top);
+  assert.equal(shut.way, 'under');
+  assert.deepEqual(shut.points.at(-1), { x: SX.TALL.WIRE_X, y: 200 });
+});
+
+test('phone: a card with several sessions sits under the last; the others reach it by a lane right of the frames, also from another machine', () => {
+  const agents = ['a', 'b', 'c'].map((id) => ({ id, name: id }));
+  const row = (actor, conv, where) => ({ key: conv + ':' + actor, conv, actor, name: conv, card: 'one card', waiting: false, ago: 1, where, state: 'run', sec: 1 });
+  const list = [row('a', 't1', 'm1'), row('b', 't1', 'm1'), row('c', 't2', 'm2')];
+  const l = SX.layoutTall(list, [['m1', 'on'], ['m2', 'on']], agents, { server: 's', me: 'me', links: [], width: 334 }), g = l.geometry;
+  assert.equal(l.cards.length, 1); assert.equal(l.cards[0].under, 't2:c'); assert.equal(l.cards[0].threads.length, 2);
+  const e = Object.fromEntries(l.edges.filter((x) => x.side === 'card').map((x) => [x.session, x]));
+  assert.equal(e['t2:c'].near, true);
+  for (const k of ['t1:a', 't1:b']) {
+    assert.equal(e[k].near, false);
+    assert.ok(e[k].points[1].x >= g.frameX + g.frameW + 6 && e[k].points[1].x <= 332, 'its lane is right of the frames');
+    assert.deepEqual(e[k].to, { x: g.cardX + g.cardW, y: l.cards[0].threads.find((t) => t.conv === 't1').y });
+  }
+  assert.equal(e['t1:a'].points[1].x, e['t1:b'].points[1].x, 'two sessions of one thread share its lane');
+  assert.equal(l.lanes, 1);
+  const all = solids(l);
+  for (const x of l.edges) for (const sg of segments(x)) for (const r of all) assert.ok(!inside(sg, r), `${x.key} runs across ${r.id}`);
+});
+
+test('phone: many sessions make the page longer, never narrower than a block can be read; past 14 lanes side by side they are shared', () => {
+  const big = made(20, []), l = SX.layoutTall(big.list, [['m1', 'on']], big.agents, { server: 's', me: 'me', links: [], width: 334 });
+  assert.equal(l.blocks.length, 20); assert.equal(l.cards.length, 20); assert.equal(l.lanes, 0);
+  assert.equal(l.geometry.blockW, 334 - 14 - 14 - 24);
+  // 16 threads with two sessions each, the second sessions all below the first: 16 lanes wanted, 14 drawn
+  const agents = Array.from({ length: 32 }, (_, i) => ({ id: 'a' + i, name: 'bot' + i }));
+  const list = agents.map((a, i) => ({ key: 'c' + (i % 16) + ':' + a.id, conv: 'c' + (i % 16), actor: a.id, name: 't', card: 'card ' + (i % 16), waiting: false, ago: i, where: 'm1', state: 'idle', sec: 0 }));
+  const l2 = SX.layoutTall(list, [['m1', 'on']], agents, { server: 's', me: 'me', links: [], width: 334 });
+  assert.equal(l2.lanes, 16);
+  assert.equal(new Set(l2.edges.filter((e) => e.side === 'card' && !e.near).map((e) => e.points[1].x)).size, 14);
+  assert.ok(l2.geometry.blockW >= 220, `block ${l2.geometry.blockW} wide`);
+  for (const e of l2.edges) for (const p of e.points) assert.ok(p.x >= 2 && p.x <= 332);
+});
+
+test('phone: a corner is rounded and the line still ends where it should', () => {
+  assert.equal(SX.orthoPath([{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 30 }], 5), 'M0 0L15 0Q20 0 20 5L20 30');
+  assert.equal(SX.orthoPath([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 30 }], 5), 'M0 0L2 0Q4 0 4 2L4 30');
+});

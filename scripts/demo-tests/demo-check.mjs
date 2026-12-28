@@ -11,6 +11,10 @@
 //   - 390 wide: not starting on the sidebar's conversations, back button not returning to the list,
 //     input font under 16px, a pin shown on a row that is not pinned, sideways overflow, the title's list off the screen (card 20659489)
 //   - the agents' green borders not breathing together every 5 s, or breathing with reduced motion (card 20659489)
+//   - 360, 390 and 430 wide (card 531b6277): the overview not reached from the first screen, not drawn top to bottom, wider
+//     than the screen, a session, thread, agent or line missing, any text under 12px, a line over text, an agent a finger
+//     cannot hit, a tap on an agent not lighting its own and dimming the rest (or the page jumping, or the light staying
+//     after the second tap), the line's words not fitting the screen
 //   - "reset" not returning to the starting screen (the sessions overview in tab 2, card 4d34dcff)
 //   - the auto tour (embed=1, card 4d34dcff note 8dc0db37 9): not moving by itself within 12 s at 1440 and 390, moving
 //     focus off <body>, going on after a real click, no "replay" after it; with reduced motion moving by itself, no
@@ -302,7 +306,7 @@ async function narrow(browser, lang) {
   page.on('pageerror', (e) => fail(`${lang} 390`, `page error: ${e.message}`));
   await page.goto(`${base}?lang=${lang}&theme=dark&embed=1`);
   await page.waitForSelector('#app > *', { state: 'attached' });
-  // starts on the sidebar's conversations (card 20659489; below 760 the product has no overview)
+  // starts on the sidebar's conversations (card 20659489); the overview is one tap away, see phoneBoard below
   const s0 = await page.evaluate(() => ({
     list: getComputedStyle(document.querySelector('.side')).display !== 'none' && getComputedStyle(document.querySelector('.main')).display === 'none' && !!document.querySelector('.vtab[data-v="conv"][aria-selected="true"]') && !!document.querySelector('.al-r'),
     tabs: !!document.querySelector('.wtab'),
@@ -354,6 +358,109 @@ async function narrow(browser, lang) {
   if (!(await page.evaluate(() => getComputedStyle(document.querySelector('.main')).display !== 'none'))) fail(`${lang} 390`, 'the Agent page did not open from the list');
   await page.tap('.back');
   if (await page.evaluate(() => getComputedStyle(document.querySelector('.side')).display === 'none')) fail(`${lang} 390`, 'back from the Agent page did not return to the list');
+  await ctx.close();
+}
+
+// The overview on a phone (card 531b6277): reached from the first screen, everything there top to bottom, readable,
+// tappable. h is short on purpose (the homepage's frame is at most 600 tall), so the board is longer than the screen.
+async function phoneBoard(browser, lang, w, theme) {
+  const where = `${lang} board ${w} ${theme}`;
+  const ctx = await browser.newContext({ viewport: { width: w, height: 600 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => fail(where, `page error: ${e.message}`));
+  await page.goto(`${base}?lang=${lang}&theme=${theme}`);
+  await page.waitForSelector('#app > *', { state: 'attached' });
+  await page.tap('.sv-ov');
+  await page.waitForTimeout(200);
+  // what is on the board, read the same way before and after a tap
+  const read = () => page.evaluate(() => {
+    const pg = document.querySelector('#main .ov-page.tall'), box = pg && pg.querySelector('.ov-in');
+    if (!box) return null;
+    const shown = (e) => getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+    const all = (q) => [...box.querySelectorAll(q)].filter(shown);
+    // the part of a box that shows: cut by every ancestor that hides what sticks out (a long name ends in an ellipsis)
+    const seen = (b, el) => {
+      const r = { l: b.left, r: b.right, top: b.top, b: b.bottom };
+      for (let p = el; p && p.id !== 'main'; p = p.parentElement) {
+        if (getComputedStyle(p).overflowX === 'visible') continue;
+        const c = p.getBoundingClientRect(); r.l = Math.max(r.l, c.left); r.r = Math.min(r.r, c.right); r.top = Math.max(r.top, c.top); r.b = Math.min(r.b, c.bottom);
+      }
+      return r.r > r.l && r.b > r.top ? r : null;
+    };
+    // every piece of text, by the box of its own characters
+    const texts = [];
+    const tw = document.createTreeWalker(pg.closest('#main'), NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!n.nodeValue.trim() || !shown(n.parentElement) || n.parentElement.closest('svg')) continue;
+      const r = document.createRange(); r.selectNodeContents(n);
+      const cs = getComputedStyle(n.parentElement);
+      for (const b of r.getClientRects()) { const v = seen(b, n.parentElement); if (v) texts.push({ t: n.nodeValue.trim().slice(0, 24), font: parseFloat(cs.fontSize), ...v }); }
+    }
+    // every drawn line, as points 3px apart
+    const over = [];
+    for (const path of all('.ov-e, .ov-ln')) {
+      const m = path.getScreenCTM(), len = path.getTotalLength();
+      for (let d = 0; d <= len; d += 3) {
+        const q = path.getPointAtLength(d), x = q.x * m.a + m.e, y = q.y * m.d + m.f;
+        const hit = texts.find((t) => x > t.l + 0.5 && x < t.r - 0.5 && y > t.top + 1 && y < t.b - 1);
+        if (hit) { over.push(`${path.getAttribute('data-s') || 'dispatch line'} over "${hit.t}"`); break; }
+      }
+    }
+    const agents = all('.ov-agent').map((a) => { const r = a.getBoundingClientRect(); return { k: a.dataset.k, w: r.width, h: r.height, dim: a.classList.contains('dim') }; });
+    const tops = (q) => all(q).map((e) => Math.round(e.getBoundingClientRect().top + pg.scrollTop));
+    return {
+      wide: Math.max(document.documentElement.scrollWidth - innerWidth, Math.round(Math.max(...[...box.querySelectorAll('*')].filter((e) => shown(e) && !e.closest('svg')).map((e) => (seen(e.getBoundingClientRect(), e.parentElement) || { r: 0 }).r)) - innerWidth)),
+      scrolls: getComputedStyle(pg).overflowY === 'auto' && pg.scrollHeight > pg.clientHeight, top: pg.scrollTop, zoom: !!document.querySelector('.ov-zoom'),
+      back: getComputedStyle(document.querySelector('#main .band .back')).display !== 'none',
+      agents, blocks: all('.ov-block').length, threads: all('.ov-th').length, frames: all('.ov-frame').length, cards: all('.ov-card').length,
+      lines: all('.ov-e[data-e="c"]').length, dispatch: all('.ov-ln').length, wires: all('.ov-e.wire.show').length,
+      dimBlocks: all('.ov-block.dim').length, dimAny: box.querySelectorAll('.dim').length, only: !!document.querySelector('.ov-only'),
+      small: texts.filter((t) => t.font < 12).map((t) => `${t.t} ${t.font}px`), over,
+      order: [Math.max(...tops('.ov-agent')), Math.min(...tops('.ov-frame')), Math.min(...tops('.ov-cgrp'))],
+    };
+  });
+  const b0 = await read();
+  if (!b0) { fail(where, 'the overview key on the first screen did not open the board'); await ctx.close(); return; }
+  if (b0.wide > 0) fail(where, `${b0.wide} px wider than the screen`);
+  if (!b0.scrolls || b0.zoom) fail(where, `the board should scroll down and have no zoom keys: scrolls ${b0.scrolls}, zoom ${b0.zoom}`);
+  if (!b0.back) fail(where, 'no back key on the board');
+  const count = [b0.agents.length, b0.frames, b0.blocks, b0.cards, b0.threads, b0.lines, b0.dispatch].join();
+  if (count !== '5,4,6,6,6,6,2') fail(where, `agents, machines, sessions, cards, threads, session lines, dispatch lines: ${count}, not 5,4,6,6,6,6,2`);
+  if (!(b0.order[0] < b0.order[1] && b0.order[1] < b0.order[2])) fail(where, `not top to bottom (agents end, machines start, cards start): ${b0.order}`);
+  if (b0.small.length) fail(where, `text under 12px: ${b0.small.slice(0, 6).join(' | ')}`);
+  if (b0.over.length) fail(where, `a line over text: ${b0.over.join(' | ')}`);
+  for (const a of b0.agents) if (a.w < 34 || a.h < 44) fail(where, `${a.k} is ${a.w} x ${a.h}, too small for a finger`);
+  if (b0.wires || b0.dimAny) fail(where, 'something lit before any tap');
+  // a tap on dev: its two sessions, their cards, Alfred and tester stay; the rest fades; its two lines are drawn; the page stays put
+  await page.tap('.ov-agent[data-k="a:dev"]');
+  await page.waitForTimeout(250);
+  const b1 = await read();
+  const lit = b1.agents.filter((a) => !a.dim).map((a) => a.k).sort().join();
+  if (lit !== 'a:alfred,a:dev,a:tester' || b1.dimBlocks !== 4 || b1.wires !== 2 || !b1.only) fail(where, `dev tapped: lit ${lit}, ${b1.dimBlocks} sessions faded, ${b1.wires} lines from it, chip ${b1.only}`);
+  if (b1.over.length) fail(where, `dev lit, a line over text that is not faded: ${b1.over.join(' | ')}`);
+  if (b1.top !== b0.top) fail(where, 'the page moved when dev was tapped');
+  await page.tap('.ov-agent[data-k="a:dev"]');
+  await page.waitForTimeout(250);
+  const b2 = await read();
+  if (b2.wires || b2.dimAny || b2.only) fail(where, `second tap on dev: still lit (${b2.wires} lines, ${b2.dimAny} faded)`);
+  // scrolled down, a tap on a machine's name keeps the place; then the chip on top takes it off
+  await page.evaluate(() => { const pg = document.querySelector('.ov-page.tall'); pg.scrollTop = pg.scrollHeight; });
+  const down = (await read()).top;
+  await page.tap('.ov-fh[data-act="ovOnly"] >> nth=1');
+  await page.waitForTimeout(250);
+  const b3 = await read();
+  if (b3.top !== down || !b3.only || !b3.dimBlocks) fail(where, `machine tapped while scrolled: top ${down} -> ${b3.top}, chip ${b3.only}, ${b3.dimBlocks} faded`);
+  await page.tap('.ov-only');
+  await page.evaluate(() => { document.querySelector('.ov-page.tall').scrollTop = 0; });
+  // the dispatch line: its words open inside the screen
+  await page.evaluate(() => document.querySelector('.ov-lhit[data-k="alfred>dev"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  await page.waitForTimeout(200);
+  const pop = await page.evaluate(() => { const q = document.querySelector('.ov-pop'); if (!q) return null; const r = q.getBoundingClientRect(); return { in: r.left >= 0 && r.right <= innerWidth, keys: q.querySelectorAll('button').length }; });
+  if (!pop || !pop.in || pop.keys !== 2) fail(where, `the dispatch line's words: ${JSON.stringify(pop)}`);
+  // into a session from its block, and the back key leaves it
+  await page.tap('.ov-block[data-id="export"]');
+  await page.waitForTimeout(250);
+  if (!(await page.evaluate(() => !!document.querySelector('#main .pane, #main .msgs') && !document.querySelector('#main .ov-page')))) fail(where, 'a tap on a session did not open it');
   await ctx.close();
 }
 
@@ -449,6 +556,7 @@ try {
     // a date far from December: nothing may still read as December
     walk(browser, lang, { clockAt: new Date(2027, 2, 15, 11, 0) }).catch(stopped(`${lang} 2027-03`)),
     narrow(browser, lang).catch(stopped(`${lang} 390`)),
+    ...[[334, 'dark'], [360, 'dark'], [364, 'light'], [390, 'dark'], [404, 'dark'], [430, 'light']].map(([w, theme]) => phoneBoard(browser, lang, w, theme).catch(stopped(`${lang} board ${w}`))),
   ]));
   await Promise.all(langs.flatMap((lang) => [breath(browser, lang).catch(stopped(`${lang} breath`)),
     ...(process.env.DEMO_CHECK_NO_TOUR ? [] : [tour(browser, lang, 1440, 900).catch(stopped(`${lang} tour 1440`)), tour(browser, lang, 390, 844).catch(stopped(`${lang} tour 390`)), tourReduced(browser, lang).catch(stopped(`${lang} tour reduced`))])]));
@@ -462,4 +570,4 @@ if (failures.length) {
   process.exit(1);
 }
 if (process.env.DEMO_CHECK_VERBOSE) console.log('missed clicks:', missed.join(' | '));
-console.log(`demo-check: ok (${missed.length} click(s) found nothing; ${dir}; ${process.env.DEMO_LANG || 'en+zh'}, ${WALK.length} screens each, now and 2027-03-15, 390 wide${process.env.DEMO_CHECK_NO_TOUR ? '' : ', auto tour 1440/390/reduced'})`);
+console.log(`demo-check: ok (${missed.length} click(s) found nothing; ${dir}; ${process.env.DEMO_LANG || 'en+zh'}, ${WALK.length} screens each, now and 2027-03-15, 390 wide, the board at 334 to 430${process.env.DEMO_CHECK_NO_TOUR ? '' : ', auto tour 1440/390/reduced'})`);

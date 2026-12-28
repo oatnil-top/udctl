@@ -99,7 +99,7 @@ function sepFor(nameW) { return Math.ceil(Math.hypot(nameW, 2 * (GRAPH_R + RING_
 /* Where each linked agent stands, relative to the circle's centre: the one with the most partners in the middle,
    ring n holding those n steps from it; ring 1 evenly from straight up, linked neighbours side by side; further out
    under the one it hangs from; neighbours pushed apart to `sep`. */
-function ringPlaces(ids, lines, sep) {
+function ringPlaces(ids, lines, sep, a0) {
   var rank = {}, nb = {};
   ids.forEach(function (id, i) { rank[id] = i; nb[id] = {}; });
   lines.forEach(function (l) { if (nb[l.from] && nb[l.to]) { nb[l.from][l.to] = 1; nb[l.to][l.from] = 1; } });
@@ -139,7 +139,7 @@ function ringPlaces(ids, lines, sep) {
     for (var q = [rest[0]]; q.length;) Object.keys(nb[q.shift()]).forEach(function (b) { if (!group[b]) { group[b] = 1; q.push(b); } });
     walk(most(ids.filter(function (id) { return group[id]; })), 2);
   }
-  var T = 2 * Math.PI, at = {}, ang = {}, radius = 0;
+  var T = 2 * Math.PI, at = {}, ang = {}, radius = 0, A0 = a0 === undefined ? -T / 4 : a0; /* straight up, unless told */
   if (hub) at[hub] = { x: 0, y: 0 };
   for (var g = 1; g <= MAX_RING; g++) {
     var ls = reached.filter(function (id) { return ring[id] === g; });
@@ -150,17 +150,17 @@ function ringPlaces(ids, lines, sep) {
     var A = {}, kids = {}, kidOrder = [];
     ls.forEach(function (id) { var p = parent[id]; if (p !== undefined && p !== hub) { if (!kids[p]) { kids[p] = []; kidOrder.push(p); } kids[p].push(id); } });
     kidOrder.forEach(function (p) {
-      var ks = kids[p], base = ang[p] !== undefined ? ang[p] : A[p] !== undefined ? A[p] : -T / 4;
+      var ks = kids[p], base = ang[p] !== undefined ? ang[p] : A[p] !== undefined ? A[p] : A0;
       chain(ks).forEach(function (id, i) { A[id] = base + (i - (ks.length - 1) / 2) * gap; });
     });
     var free = ls.filter(function (id) { return A[id] === undefined; });
-    if (!Object.keys(A).length) chain(free).forEach(function (id, i) { A[id] = -T / 4 + (i * T) / n; });
+    if (!Object.keys(A).length) chain(free).forEach(function (id, i) { A[id] = A0 + (i * T) / n; });
     else free.forEach(function (id) { A[id] = widestGapMiddle(Object.keys(A).map(function (k) { return A[k]; })); });
     var ord = ls.slice().sort(function (a, b) { return A[a] - A[b]; });
     var spread = spreadAngles(ord.map(function (id) { return A[id]; }), gap);
     ord.forEach(function (id, i) { ang[id] = spread[i]; at[id] = { x: radius * Math.cos(spread[i]), y: radius * Math.sin(spread[i]) }; });
   }
-  return { hub: hub, at: at, parent: parent, radius: radius };
+  return { hub: hub, at: at, parent: parent, radius: radius, ring: ring };
 }
 function widestGapMiddle(angles) {
   var T = 2 * Math.PI, s = angles.map(function (a) { return ((a % T) + T) % T; }).sort(function (a, b) { return a - b; });
@@ -241,7 +241,7 @@ function ringLink(p, q, centre, tree, lane, toNameW) {
 
 /* agents: my agents [{ id, name }]; list: sessionRows(); links: dispatch lines [{ from, to, ... }] (the data's and the
    scripts'); me: never a line's end. Returns the nodes, the lines, the 「没有往来」 grid and the column width it needs. */
-function layoutAgentGraph(agents, list, links, left, top, width, me, loneExpanded) {
+function graphInput(agents, list, links, me) {
   var info = {}, infoOrder = [];
   list.forEach(function (x, i) {
     var a = info[x.actor];
@@ -258,12 +258,20 @@ function layoutAgentGraph(agents, list, links, left, top, width, me, loneExpande
   var linked = {}; lines.forEach(function (l) { linked[l.from] = 1; linked[l.to] = 1; });
   var order = agents.map(function (a) { return a.id; }).concat(infoOrder, lines.reduce(function (o, l) { return o.concat([l.from, l.to]); }, []));
   var graphIds = order.filter(function (id, i) { return order.indexOf(id) === i && linked[id]; });
+  var ringOf = function (id) { var a = info[id]; return !a ? 'ended' : a.working ? 'working' : 'idle'; };
+  /* 「没有往来」: you first, then working, then the data's order */
+  var loneIds = infoOrder.filter(function (id) { return !linked[id]; }).sort(function (p, q) {
+    return ((q === me) - (p === me)) || (info[q].working - info[p].working) || (info[p].order - info[q].order);
+  });
+  return { nameOf: nameOf, seen: seen, lines: lines, graphIds: graphIds, ringOf: ringOf, loneIds: loneIds };
+}
+function layoutAgentGraph(agents, list, links, left, top, width, me, loneExpanded) {
+  var gi = graphInput(agents, list, links, me), nameOf = gi.nameOf, seen = gi.seen, lines = gi.lines, graphIds = gi.graphIds, ringOf = gi.ringOf;
   var nameW = Math.min(NAME_W_MAX, Math.max.apply(null, [NAME_W_MIN].concat(graphIds.map(function (id) { return nameWidth(nameOf(id)) + NAME_SLACK; }))));
   var rings = ringPlaces(graphIds, lines, sepFor(nameW));
   var R = rings.radius, pad = nameW / 2 + 4;
   var colW = Math.max(width, graphIds.length ? Math.ceil(2 * R + 2 * pad) : 0);
   var cx = left + colW / 2, cy = top + R + GRAPH_R + RING_GAP + 2;
-  var ringOf = function (id) { var a = info[id]; return !a ? 'ended' : a.working ? 'working' : 'idle'; };
   var nodes = graphIds.map(function (id) {
     var p = rings.at[id];
     return { id: id, name: nameOf(id), x: cx + p.x, y: cy + p.y, r: GRAPH_R, ring: ringOf(id), you: false, lone: false, nameW: nameW };
@@ -271,10 +279,8 @@ function layoutAgentGraph(agents, list, links, left, top, width, me, loneExpande
   var pos = {}; nodes.forEach(function (n) { pos[n.id] = n; });
   var boxBottom = function (n) { return n.y - n.r - RING_GAP + 2 * (n.r + RING_GAP) + NAME_GAP - RING_GAP + NAME_H; };
   var bottom = nodes.length ? Math.max.apply(null, [top].concat(nodes.map(boxBottom))) + 4 : top;
-  /* 「没有往来」: you first, then working, then the data's order; as many to a row as the column holds */
-  var loneIds = infoOrder.filter(function (id) { return !linked[id]; }).sort(function (p, q) {
-    return ((q === me) - (p === me)) || (info[q].working - info[p].working) || (info[p].order - info[q].order);
-  });
+  /* 「没有往来」: as many to a row as the column holds */
+  var loneIds = gi.loneIds;
   var lone = null;
   if (loneIds.length) {
     var fold = foldList(loneIds, loneExpanded), y = nodes.length ? bottom + 8 : top;
@@ -333,6 +339,13 @@ function stack(nodes, gap) {
 }
 var THREAD_RANK = { on: 0, you: 1, quiet: 2 };
 
+/* frames: online machines, the server, offline machines; a machine a session names that the list lacks counts as online */
+function frameOrder(list, machines, server) {
+  var frameOf = function (x) { return x.where === server ? SERVER : x.where; };
+  var known = machines.map(function (m) { return { key: m[0], name: m[0], online: m[1] === 'on' }; });
+  list.forEach(function (x) { var k = frameOf(x); if (k !== SERVER && !known.some(function (f) { return f.key === k; })) known.push({ key: k, name: k, online: true }); });
+  return known.filter(function (f) { return f.online; }).concat([{ key: SERVER, name: server, online: true, server: true }], known.filter(function (f) { return !f.online; }));
+}
 /* list: sessionRows(); machines: D.MACHINES rows [name, 'on'|'off', ...]; agents: my agents [{ id, name }] in order;
    opts: { server: the server's name (its rows go to the dashed frame), me, links: dispatch lines, restExpanded, loneExpanded }. */
 function layout(list, machines, agents, opts) {
@@ -344,10 +357,7 @@ function layout(list, machines, agents, opts) {
   var rank = {};
   list.forEach(function (x) { if (rank[x.actor] === undefined) rank[x.actor] = Object.keys(rank).length; });
   var frameOf = function (x) { return x.where === server ? SERVER : x.where; };
-  /* frames: online machines, the server, offline machines; a machine a session names that the list lacks counts as online */
-  var known = machines.map(function (m) { return { key: m[0], name: m[0], online: m[1] === 'on' }; });
-  list.forEach(function (x) { var k = frameOf(x); if (k !== SERVER && !known.some(function (f) { return f.key === k; })) known.push({ key: k, name: k, online: true }); });
-  var order = known.filter(function (f) { return f.online; }).concat([{ key: SERVER, name: server, online: true, server: true }], known.filter(function (f) { return !f.online; }));
+  var order = frameOrder(list, machines, server);
   var frames = [], blocks = [], y = TOP;
   order.forEach(function (f) {
     var mine = list.filter(function (x) { return frameOf(x) === f.key; }).sort(function (a, b) { return (rank[a.actor] - rank[b.actor]) || ((b.state === 'run') - (a.state === 'run')); });
@@ -415,6 +425,221 @@ function layout(list, machines, agents, opts) {
     cards: cards.map(function (c) { return { title: c.title, x: c.x, y: c.y, top: c.top, h: c.h, sessions: c.sessions, keys: c.keys, threads: c.threads }; }),
     edges: edges };
 }
+/* ---------- the board at phone width (card 531b6277): the same things, top to bottom ----------
+   No columns: the agents' graph on top (ring 1 starts at the left, so a short chain lies flat), then each machine's
+   frame; in it every session, and straight under a session the card it sits on with that card's threads, a short line
+   from the session's foot to its thread. A card with several sessions goes under the last of them; the others reach
+   their thread by a lane right of the frames. A lit agent's lines run down the left edge. Lines only ever cross lines.
+   Everything is at least 12px and a finger's height; the page scrolls down, never sideways, and has no zoom.
+   What does not fit: linked agents the width cannot hold are drawn small under the graph and their lines become rows
+   「who → who」; more than LANES_MAX lanes side by side are shared. Sessions, threads and cards are never cut. */
+var TALL = { MIN_W: 320, PAD: 14, WIRE_X: 7, TOP: 32, LABEL_H: 20, NAME_K: 12 / 11, NAME_H: 16, NAME_W_MIN: 56, NAME_W_MAX: 72, CHANNEL: 8,
+  LINK_ROW_H: 40, CHIP_H: 30, CHIP_AV: 22, TOGGLE_H: 32,
+  FRAME_HEAD: 36, FRAME_INSET: 12, FRAME_PAD: 4, FRAME_GAP: 14, BLOCK_H: 66, BLOCK_GAP: 12, GROUP_GAP: 6,
+  CARD_INDENT: 18, FOOT_X: 10, CARD_HEAD_H: 36, THREAD_H: 40, THREAD_INDENT: 8, CARD_FOOT: 4, CARD_GAP: 8,
+  LANE_GAP: 7, LANE_MIN: 4, LANE_ROOM: 56, LANE_PAD: 8, LANES_MAX: 14, CORNER: 5 };
+/* a name's width at 12px, as nameWidth estimates it at 11 */
+function tallNameW(name) { return Math.ceil(nameWidth(name) * TALL.NAME_K) + NAME_SLACK; }
+/* a line of straight pieces with its corners rounded */
+function orthoPath(points, r) {
+  var f = function (n) { return Math.round(n * 10) / 10; };
+  var pts = points.filter(function (p, i) { return !i || p.x !== points[i - 1].x || p.y !== points[i - 1].y; });
+  var d = 'M' + f(pts[0].x) + ' ' + f(pts[0].y);
+  for (var i = 1; i < pts.length; i++) {
+    var p = pts[i], a = pts[i - 1], b = pts[i + 1];
+    if (!b) { d += 'L' + f(p.x) + ' ' + f(p.y); break; }
+    var l1 = Math.hypot(p.x - a.x, p.y - a.y), l2 = Math.hypot(b.x - p.x, b.y - p.y), k = Math.min(r, l1 / 2, l2 / 2);
+    d += 'L' + f(p.x - ((p.x - a.x) / l1) * k) + ' ' + f(p.y - ((p.y - a.y) / l1) * k)
+      + 'Q' + f(p.x) + ' ' + f(p.y) + ' ' + f(p.x + ((b.x - p.x) / l2) * k) + ' ' + f(p.y + ((b.y - p.y) / l2) * k);
+  }
+  return d;
+}
+/* an agent node's box: its ring and the name under it */
+function tallBox(n) {
+  var ring = n.r + RING_GAP, w = Math.max(2 * ring, n.nameW);
+  return { x: n.x - w / 2, y: n.y - ring, w: w, h: 2 * ring + NAME_GAP - RING_GAP + TALL.NAME_H };
+}
+/* How a lit agent's line leaves the agents' band for the left edge without running over another agent: straight down to
+   the free strip under its row, else straight left, else up over the top; if all three are taken, down all the same
+   (the line is drawn under the others). channels: the free strips' y, top-down. Returns the corner points. */
+function wireRoute(n, nodes, channels, topY) {
+  var own = tallBox(n), others = nodes.filter(function (o) { return o !== n; }).map(tallBox), X = TALL.WIRE_X;
+  var hitV = function (x, y1, y2) { return others.some(function (b) { return x > b.x - 2 && x < b.x + b.w + 2 && y2 > b.y && y1 < b.y + b.h; }); };
+  var hitH = function (y, x1, x2) { return others.some(function (b) { return y > b.y - 2 && y < b.y + b.h + 2 && x2 > b.x && x1 < b.x + b.w; }); };
+  var ch = channels.filter(function (c) { return c >= own.y + own.h; })[0];
+  var down = [{ x: n.x, y: own.y + own.h }, { x: n.x, y: ch }, { x: X, y: ch }];
+  if (!hitV(n.x, own.y + own.h, ch)) return { way: 'down', points: down };
+  if (!hitH(n.y, X, own.x)) return { way: 'left', points: [{ x: n.x - n.r - RING_GAP, y: n.y }, { x: X, y: n.y }] };
+  if (!hitV(n.x, topY, own.y)) return { way: 'up', points: [{ x: n.x, y: own.y }, { x: n.x, y: topY }, { x: X, y: topY }] };
+  return { way: 'under', points: down };
+}
+/* The agents' band at width W: the graph (as many linked agents as the width holds, the furthest out left off first),
+   then those left off in small, a row per line that lost an end, 「没有往来」 in small, each row with a free strip under it. */
+function layoutAgentBand(agents, list, links, W, me, loneExpanded) {
+  var T = TALL, gi = graphInput(agents, list, links, me), left = T.PAD, width = W - 2 * T.PAD, top = T.TOP;
+  var ids = gi.graphIds.slice(), more = [], rings, nameW, box;
+  var joined = function (id) { return gi.lines.some(function (l) { return (l.from === id && ids.indexOf(l.to) >= 0) || (l.to === id && ids.indexOf(l.from) >= 0); }); };
+  for (;;) {
+    nameW = Math.min(T.NAME_W_MAX, Math.max.apply(null, [T.NAME_W_MIN].concat(ids.map(function (id) { return tallNameW(gi.nameOf(id)); }))));
+    rings = ringPlaces(ids, gi.lines, Math.ceil(Math.hypot(nameW, 2 * (GRAPH_R + RING_GAP) + NAME_GAP - RING_GAP + T.NAME_H)) + 4, Math.PI);
+    var xs = ids.map(function (id) { return rings.at[id].x; }), ys = ids.map(function (id) { return rings.at[id].y; });
+    box = { minX: Math.min.apply(null, [0].concat(xs)), maxX: Math.max.apply(null, [0].concat(xs)), minY: Math.min.apply(null, [0].concat(ys)) };
+    if (ids.length <= 2 || box.maxX - box.minX + nameW + 8 <= width) break;
+    var out = ids.slice().sort(function (a, b) { return (rings.ring[b] - rings.ring[a]) || (ids.indexOf(b) - ids.indexOf(a)); })[0];
+    ids.splice(ids.indexOf(out), 1); more.push(out);
+    /* one left with no line inside the graph goes too */
+    for (var alone = ids.filter(function (id) { return !joined(id); }); alone.length; alone = ids.filter(function (id) { return !joined(id); })) { ids.splice(ids.indexOf(alone[0]), 1); more.push(alone[0]); }
+  }
+  more = gi.graphIds.filter(function (id) { return more.indexOf(id) >= 0; });
+  var cx = Math.round(left + width / 2 - (box.minX + box.maxX) / 2), cy = Math.round(top - box.minY + GRAPH_R + RING_GAP);
+  var nodes = ids.map(function (id) { var p = rings.at[id]; return { id: id, name: gi.nameOf(id), x: cx + p.x, y: cy + p.y, r: GRAPH_R, ring: gi.ringOf(id), you: false, lone: false, nameW: nameW }; });
+  var pos = {}; nodes.forEach(function (n) { pos[n.id] = n; });
+  var channels = [], y = top;
+  if (nodes.length) { y = Math.ceil(Math.max.apply(null, nodes.map(function (n) { var b = tallBox(n); return b.y + b.h; }))); channels.push(y + T.CHANNEL / 2); y += T.CHANNEL; }
+  /* a row of small avatars with their names, wrapped; a free strip under each row */
+  var rowH = 2 * (LONE_R + RING_GAP) + NAME_GAP - RING_GAP + T.NAME_H;
+  var small = function (list, extra) {
+    var x = left, rowTop = y;
+    list.forEach(function (id) {
+      var w = id === me ? 2 * (LONE_R + RING_GAP) : Math.min(T.NAME_W_MAX, width, Math.max(2 * (LONE_R + RING_GAP), tallNameW(gi.nameOf(id))));
+      if (x > left && x + w > left + width) { x = left; channels.push(rowTop + rowH + T.CHANNEL / 2); rowTop += rowH + T.CHANNEL; }
+      var n = { id: id, name: gi.nameOf(id), x: x + w / 2, y: rowTop + LONE_R + RING_GAP, r: LONE_R, ring: gi.ringOf(id), you: id === me, lone: true, nameW: w };
+      for (var k in extra) n[k] = extra[k];
+      nodes.push(n); x += w + LONE_SPACE;
+    });
+    if (list.length) { channels.push(rowTop + rowH + T.CHANNEL / 2); y = rowTop + rowH + T.CHANNEL; }
+  };
+  small(more, { more: true });
+  var centre = { x: cx, y: cy }, out2 = gi.lines.filter(function (l) { return !pos[l.from] || !pos[l.to]; });
+  var linkList = gi.lines.filter(function (l) { return pos[l.from] && pos[l.to]; }).map(function (l) {
+    var p = pos[l.from], q = pos[l.to], tree = rings.parent[l.to] === l.from || rings.parent[l.from] === l.to;
+    var g = ringLink(p, q, centre, tree, gi.seen[l.to + '>' + l.from] ? LANE : 0, Math.min(nameW, tallNameW(q.name)));
+    return { key: l.key, from: l.from, to: l.to, link: l.link, d: g.d, mid: g.mid, head: g.head };
+  }).concat(out2.map(function (l) {
+    var row = { x: left, y: y, w: width, h: T.LINK_ROW_H }; y += T.LINK_ROW_H;
+    return { key: l.key, from: l.from, to: l.to, link: l.link, d: null, head: null, row: row, mid: { x: left + 56, y: row.y + row.h - 12 } };
+  }));
+  if (out2.length) y += 4;
+  var lone = null;
+  if (gi.loneIds.length) {
+    var fold = foldList(gi.loneIds, loneExpanded);
+    lone = { y: y, hidden: fold.hidden, toggle: fold.foldable, toggleY: 0 };
+    y += T.LABEL_H; small(fold.shown, {});
+    if (fold.foldable) { lone.toggleY = y; y += T.TOGGLE_H; }
+  }
+  return { nodes: nodes, links: linkList, lines: gi.lines, hub: rings.hub, more: more, lone: lone, nameW: nameW, bottom: y, channels: channels, topY: top - 5 };
+}
+/* Same arguments as layout(), plus opts.width: the window's. Returns the same shape with `tall: true`, every edge
+   carrying its own path `d`, `sizes` (what ui.js reads from SIZES on the wide board), `labels` (the two heads),
+   `rest` as chips with places, and `lanes` (how many thread lanes run side by side). */
+function layoutTall(list, machines, agents, opts) {
+  opts = opts || {};
+  var T = TALL, W = Math.max(T.MIN_W, Math.floor(opts.width || 360)), server = opts.server, links = opts.links || [];
+  var band = layoutAgentBand(agents, list, links, W, opts.me, opts.loneExpanded);
+  var y = band.bottom;
+  /* 「现在没有会话」: chips side by side, folded as on the wide board */
+  var drawn = {}; list.forEach(function (x) { drawn[x.actor] = 1; }); band.lines.forEach(function (l) { drawn[l.from] = 1; drawn[l.to] = 1; });
+  var fold = foldList(agents.filter(function (a) { return !drawn[a.id]; }), opts.restExpanded), rest = [], restY = y, restToggleY = 0;
+  if (fold.shown.length) {
+    var cx = T.PAD, ry = y + T.LABEL_H;
+    fold.shown.forEach(function (a) {
+      var w = Math.min(W - 2 * T.PAD, T.CHIP_AV + 6 + tallNameW(a.name) + 6);
+      if (cx > T.PAD && cx + w > W - T.PAD) { cx = T.PAD; ry += T.CHIP_H; }
+      rest.push({ id: a.id, name: a.name, x: cx, y: ry, w: w }); cx += w + 8;
+    });
+    if (fold.foldable) { ry += T.CHIP_H; restToggleY = ry; }
+    y = ry + T.CHIP_H;
+  }
+  var labels = { agents: { x: T.PAD + 2, y: 8 }, machines: { x: T.PAD + 2, y: y + 12 } };
+  y += 12 + T.LABEL_H + 2;
+  var rank = {};
+  list.forEach(function (x) { if (rank[x.actor] === undefined) rank[x.actor] = Object.keys(rank).length; });
+  var frameOf = function (x) { return x.where === server ? SERVER : x.where; };
+  var order = frameOrder(list, machines, server);
+  var frames = [], blocks = [], cards = [], cmap = {}, corder = [];
+  var mineOf = order.map(function (f) {
+    return list.filter(function (x) { return frameOf(x) === f.key; }).sort(function (a, b) { return (rank[a.actor] - rank[b.actor]) || ((b.state === 'run') - (a.state === 'run')); });
+  });
+  /* a card goes under the last of its sessions, in the order the board lists them */
+  mineOf.forEach(function (mine) { mine.forEach(function (x) {
+    var c = cmap[x.card];
+    if (!c) { c = cmap[x.card] = { title: x.card, keys: [], threads: {}, torder: [], under: x.key }; corder.push(x.card); }
+    c.under = x.key; c.keys.push(x.key);
+    var th = c.threads[x.conv];
+    if (!th) { th = c.threads[x.conv] = { conv: x.conv, name: x.name, ago: x.ago, waiting: x.waiting, rows: [] }; c.torder.push(x.conv); }
+    th.rows.push(x);
+  }); });
+  order.forEach(function (f, fi) {
+    var mine = mineOf[fi], top0 = y;
+    y += T.FRAME_HEAD;
+    mine.forEach(function (x, i) {
+      if (i) y += T.BLOCK_GAP;
+      blocks.push({ key: x.key, row: x, frame: f.key, x: 0, y: y, cy: y + T.BLOCK_H / 2 }); y += T.BLOCK_H;
+      corder.filter(function (t) { return cmap[t].under === x.key; }).forEach(function (t) {
+        var c = cmap[t];
+        var threads = c.torder.map(function (k) {
+          var th = c.threads[k], working = th.rows.filter(function (r) { return r.state === 'run'; });
+          var actors = th.rows.slice().sort(function (a, b) { return (b.state === 'run') - (a.state === 'run'); }).map(function (r) { return r.actor; });
+          return { conv: th.conv, name: th.name, ago: th.ago, state: working.length ? 'on' : th.waiting ? 'you' : 'quiet',
+            clockKey: working.length ? working.slice().sort(function (a, b) { return b.sec - a.sec; })[0].key : null,
+            actors: actors.filter(function (a, i) { return actors.indexOf(a) === i; }), y: 0 };
+        }).sort(function (a, b) { return (THREAD_RANK[a.state] - THREAD_RANK[b.state]) || (a.ago - b.ago); });
+        y += T.GROUP_GAP;
+        threads.forEach(function (th, i) { th.y = y + T.CARD_HEAD_H + i * T.THREAD_H + T.THREAD_H / 2; });
+        var ch = T.CARD_HEAD_H + threads.length * T.THREAD_H + T.CARD_FOOT;
+        cards.push({ title: c.title, x: 0, y: y + T.CARD_HEAD_H / 2, top: y, h: ch, sessions: c.keys.length, keys: c.keys, under: c.under, threads: threads });
+        y += ch;
+      });
+    });
+    if (mine.length) y += T.BLOCK_GAP;
+    frames.push({ key: f.key, name: f.name, server: !!f.server, online: f.online, x: T.PAD, y: top0, w: 0, h: y - top0,
+      running: mine.filter(function (x) { return x.state === 'run'; }).length, idle: mine.filter(function (x) { return x.state === 'idle'; }).length,
+      keys: mine.map(function (x) { return x.key; }) });
+    y += T.FRAME_GAP;
+  });
+  /* a session that is not the one its card sits under reaches its thread by a lane right of the frames: one lane per
+     such thread, from its highest such session down to its row; the shortest innermost; a lane is reused once free */
+  var trunks = [], far = function (c, th) { return blocks.filter(function (b) { return b.row.conv === th.conv && b.row.card === c.title && b.key !== c.under; }); };
+  cards.forEach(function (c) { c.threads.forEach(function (th) {
+    var cys = far(c, th).map(function (b) { return b.cy; });
+    if (cys.length) trunks.push({ conv: th.conv, top: Math.min.apply(null, cys), bottom: th.y, lane: -1 });
+  }); });
+  trunks.slice().sort(function (a, b) { return (a.bottom - a.top) - (b.bottom - b.top); }).forEach(function (t) {
+    var used = {};
+    trunks.forEach(function (o) { if (o.lane >= 0 && o.top < t.bottom + 4 && t.top < o.bottom + 4) used[o.lane] = 1; });
+    t.lane = 0; while (used[t.lane]) t.lane++;
+  });
+  var lanes = trunks.length ? Math.max.apply(null, trunks.map(function (t) { return t.lane; })) + 1 : 0, shown = Math.min(lanes, T.LANES_MAX);
+  var gap = shown <= 8 ? T.LANE_GAP : Math.max(T.LANE_MIN, T.LANE_ROOM / shown);
+  var gutter = Math.max(T.PAD, lanes ? 2 * T.LANE_PAD + (shown - 1) * gap : 0);
+  var laneX = function (conv) { var t = trunks.filter(function (o) { return o.conv === conv; })[0]; return W - gutter + T.LANE_PAD + (t.lane % T.LANES_MAX) * gap; };
+  var g = { width: W, agentX: T.PAD, agentW: W - 2 * T.PAD, frameX: T.PAD, frameW: W - T.PAD - gutter };
+  g.blockX = g.frameX + T.FRAME_INSET; g.blockW = g.frameW - 2 * T.FRAME_INSET; g.cardX = g.blockX + T.CARD_INDENT; g.cardW = g.blockW - T.CARD_INDENT;
+  frames.forEach(function (f) { f.w = g.frameW; }); blocks.forEach(function (b) { b.x = g.blockX; }); cards.forEach(function (c) { c.x = g.cardX; });
+  var edges = [];
+  cards.forEach(function (c) { c.threads.forEach(function (th) {
+    blocks.filter(function (b) { return b.row.conv === th.conv && b.row.card === c.title; }).forEach(function (b) {
+      var near = b.key === c.under, x = near ? g.blockX + T.FOOT_X : laneX(th.conv);
+      var from = near ? { x: x, y: b.y + T.BLOCK_H } : { x: g.blockX + g.blockW, y: b.cy }, to = near ? { x: g.cardX, y: th.y } : { x: g.cardX + g.cardW, y: th.y };
+      var pts = near ? [from, { x: x, y: to.y }, to] : [from, { x: x, y: from.y }, { x: x, y: to.y }, to];
+      edges.push({ key: 'c:' + b.key, side: 'card', kind: b.row.state === 'run' ? 'on' : 'idle', session: b.key, card: c.title, thread: th.conv, near: near, from: from, to: to, points: pts, d: orthoPath(pts, T.CORNER) });
+    });
+  }); });
+  var agentNodes = band.nodes.map(function (n) {
+    var bs = blocks.filter(function (b) { return b.row.actor === n.id; }), run = bs.filter(function (b) { return b.row.state === 'run'; }).length;
+    var route = bs.length ? wireRoute(n, band.nodes, band.channels, band.topY) : null;
+    bs.forEach(function (b) {
+      var to = { x: b.x, y: b.cy }, pts = route.points.concat([{ x: T.WIRE_X, y: b.cy }, to]);
+      edges.push({ key: 'a:' + b.key, side: 'agent', kind: b.row.state === 'run' ? 'on' : 'idle', session: b.key, agent: n.id, from: route.points[0], to: to, way: route.way, points: pts, d: orthoPath(pts, T.CORNER) });
+    });
+    return { id: n.id, name: n.name, x: n.x, y: n.y, r: n.r, ring: n.ring, you: n.you, lone: n.lone, more: !!n.more, nameW: n.nameW, running: run, idle: bs.length - run, keys: bs.map(function (b) { return b.key; }) };
+  });
+  return { tall: true, geometry: g, width: W, height: y - T.FRAME_GAP + 12, frames: frames, blocks: blocks, agents: agentNodes, links: band.links, lone: band.lone, more: band.more, nameW: band.nameW,
+    rest: rest, restHidden: fold.hidden, restToggle: fold.foldable, restY: restY, restToggleY: restToggleY, labels: labels, lanes: lanes, laneGap: gap,
+    cards: cards, edges: edges,
+    sizes: { BLOCK_H: T.BLOCK_H, FRAME_HEAD: T.FRAME_HEAD, CARD_HEAD_H: T.CARD_HEAD_H, THREAD_H: T.THREAD_H, THREAD_INDENT: T.THREAD_INDENT, REST_LABEL_H: T.LABEL_H, REST_ROW_H: T.CHIP_H,
+      RING_GAP: RING_GAP, NAME_GAP: NAME_GAP, NAME_H: T.NAME_H, LONE_TOGGLE_H: T.TOGGLE_H, ARROW_LIT_SCALE: ARROW_LIT_SCALE, MAX_THREAD_AVATARS: MAX_THREAD_AVATARS } };
+}
 /* a line: a horizontal S-curve between its ends */
 function edgePath(e) {
   var r = function (n) { return Math.round(n * 10) / 10; }, mx = r((e.from.x + e.to.x) / 2);
@@ -454,7 +679,7 @@ function capsuleText(l, live, now, ov) { return !live ? ov.capEnded : ov.capDisp
 
 var DemoSessions = { foldList: foldList, visibleTiles: visibleTiles, state: state, sessionRows: sessionRows, runningOf: runningOf, workingAgents: workingAgents, runningBy: runningBy, runningFirst: runningFirst,
   nameWidth: nameWidth, squareExtra: squareExtra, ringPlaces: ringPlaces, spreadAngles: spreadAngles, arrowPolygon: arrowPolygon, nameBox: nameBox, layoutAgentGraph: layoutAgentGraph,
-  boardGeometry: boardGeometry, widenAgentColumn: widenAgentColumn, layout: layout, edgePath: edgePath,
+  boardGeometry: boardGeometry, widenAgentColumn: widenAgentColumn, layout: layout, edgePath: edgePath, layoutTall: layoutTall, wireRoute: wireRoute, tallBox: tallBox, orthoPath: orthoPath, TALL: TALL,
   stepFactor: stepFactor, fitScale: fitScale, clampView: clampView, fitView: fitView, embedStartView: embedStartView, EMBED_MIN: EMBED_MIN, zoomAt: zoomAt, panBy: panBy, agoShort: agoShort, capsuleText: capsuleText,
   SIZES: { BLOCK_H: BLOCK_H, FRAME_HEAD: FRAME_HEAD, CARD_HEAD_H: CARD_HEAD_H, THREAD_H: THREAD_H, THREAD_INDENT: THREAD_INDENT, REST_LABEL_H: REST_LABEL_H, REST_ROW_H: REST_ROW_H,
     RING_GAP: RING_GAP, NAME_GAP: NAME_GAP, NAME_H: NAME_H, LONE_TOGGLE_H: LONE_TOGGLE_H, ARROW_LIT_SCALE: ARROW_LIT_SCALE, MAX_THREAD_AVATARS: MAX_THREAD_AVATARS,

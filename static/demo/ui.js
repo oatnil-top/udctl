@@ -594,7 +594,7 @@ function ovPopover() {
   var at = l.mid, live = ovLive(l.link), W = 300;
   if (ovLay.tall) W = Math.min(W, ovLay.width - 16);
   return '<div class="ov-pop" role="dialog" style="left:' + Math.max(8, Math.min(at.x - 40, ovLay.width - W - 8)) + 'px;top:' + (at.y + 14) + 'px;width:' + W + 'px">'
-    + '<div class="mu" style="font-size:11px;margin-bottom:6px">' + esc(SX.capsuleText(l.link, live, Date.now(), T.ov) + ' · ' + T.ov.linkPair(MEMBERS[l.from].name, MEMBERS[l.to].name)) + '</div>'
+    + '<div class="mu" style="font-size:' + (ovLay.tall ? 12 : 11) + 'px;margin-bottom:6px">' + esc(SX.capsuleText(l.link, live, Date.now(), T.ov) + ' · ' + T.ov.linkPair(MEMBERS[l.from].name, MEMBERS[l.to].name)) + '</div>'
     + '<div>' + esc(T.ov.popCard(l.link.card)) + '<span class="mu"> · ' + esc(T.ov.fromComment) + (live ? '' : ' · ' + esc(T.ov.popEnded)) + '</span></div>'
     + '<div class="ov-ex">' + esc(l.link.excerpt) + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:8px"><button class="ov-pb fill" data-act="ovThread" data-id="' + esc(l.link.conv) + '">' + esc(T.ov.openThread) + '</button>'
@@ -1622,11 +1622,12 @@ document.addEventListener('mousedown', function (e) {
   document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
 });
 /* a finger does not hover: the mouseover a tap leaves behind would keep its target lit after the tap that takes the pick
-   off (card 531b6277). The tour's own mouseover is not a tap and still lights */
+   off (card 531b6277). Only at 760 and below: on the wide board a tap lights as it always did. The tour's own mouseover
+   is not a tap and still lights */
 var ovTouch = false;
 document.addEventListener('pointerdown', function (e) { ovTouch = e.pointerType === 'touch'; }, true);
 document.addEventListener('mouseover', function (e) {
-  if (e.target.closest && !(ovTouch && e.isTrusted)) {
+  if (e.target.closest && !(ovTouch && e.isTrusted && isWeb())) {
     var ovt = e.target.closest('.ov-in') && e.target.closest('[data-ov]'), ov = ovt ? ovt.getAttribute('data-ov') : '';
     var kinds = { a: 'agent', s: 'session', c: 'card', t: 'thread', l: 'link' };
     ovLight(ov && kinds[ov.charAt(0)] ? { kind: kinds[ov.charAt(0)], id: ov.slice(2) } : ov.charAt(0) === 'f' ? { kind: 'frame', keys: ovt.getAttribute('data-keys').split(' ').filter(Boolean) } : null);

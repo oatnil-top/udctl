@@ -363,6 +363,42 @@ async function narrow(browser, lang) {
 
 // The overview on a phone (card 531b6277): reached from the first screen, everything there top to bottom, readable,
 // tappable. h is short on purpose (the homepage's frame is at most 600 tall), so the board is longer than the screen.
+/* the wide board under a finger (a tablet on its side, a laptop with a touch screen) is as it was before card 531b6277:
+   a tap on a machine's empty part lights that machine, and the mouse lights again straight after a touch */
+async function wideTouch(browser, lang) {
+  const where = `${lang} wide board, touch`;
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => fail(where, `page error: ${e.message}`));
+  await page.goto(`${base}?lang=${lang}`);
+  await page.waitForSelector('#app > *', { state: 'attached' });
+  await page.tap('.sv-ov');
+  await page.waitForSelector('#main .ov-canvas:not(.tall) .ov-frame');
+  const at = await page.evaluate(() => {
+    const f = document.querySelector('#main .ov-frame'), r = f.getBoundingClientRect();
+    for (let y = r.bottom - 3; y > r.top; y -= 2) for (let x = r.left + 3; x < r.right; x += 6) if (document.elementFromPoint(x, y) === f) return { x, y };
+    return null;
+  });
+  if (!at) { fail(where, 'no empty part of the first machine to tap'); return ctx.close(); }
+  // read at the tap's own click: the browser's mouse, parked elsewhere, may send a mouseover of its own right after
+  const before = await page.evaluate(() => {
+    const faded = () => document.querySelectorAll('#main .ov-in [data-ov].dim').length;
+    document.addEventListener('click', () => { window.__tapFaded = faded(); }, true);
+    return faded();
+  });
+  if (before) fail(where, 'something is faded before any tap');
+  await page.touchscreen.tap(at.x, at.y);
+  await page.waitForTimeout(250);
+  const tapFaded = await page.evaluate(() => window.__tapFaded);
+  if (!tapFaded) fail(where, `a finger on a machine's empty part lit nothing (${tapFaded} faded at the tap)`);
+  await page.mouse.move(2, 2);
+  await page.hover('.ov-agent[data-k="a:tester"]');
+  await page.waitForTimeout(250);
+  const lit = await page.evaluate(() => [...document.querySelectorAll('#main .ov-agent')].filter((a) => !a.classList.contains('dim')).map((a) => a.dataset.k).sort().join());
+  if (lit !== 'a:dev,a:tester') fail(where, `the mouse on tester after a touch: lit ${lit}`);
+  await ctx.close();
+}
+
 async function phoneBoard(browser, lang, w, theme) {
   const where = `${lang} board ${w} ${theme}`;
   const ctx = await browser.newContext({ viewport: { width: w, height: 600 }, hasTouch: true, isMobile: true });
@@ -457,6 +493,9 @@ async function phoneBoard(browser, lang, w, theme) {
   await page.waitForTimeout(200);
   const pop = await page.evaluate(() => { const q = document.querySelector('.ov-pop'); if (!q) return null; const r = q.getBoundingClientRect(); return { in: r.left >= 0 && r.right <= innerWidth, keys: q.querySelectorAll('button').length }; });
   if (!pop || !pop.in || pop.keys !== 2) fail(where, `the dispatch line's words: ${JSON.stringify(pop)}`);
+  // the words that opened are read too: nothing under 12px in them either
+  const popSmall = (await read()).small;
+  if (popSmall.length) fail(where, `the dispatch line's words, text under 12px: ${popSmall.slice(0, 6).join(' | ')}`);
   // into a session from its block, and the back key leaves it
   await page.tap('.ov-block[data-id="export"]');
   await page.waitForTimeout(250);
@@ -557,6 +596,7 @@ try {
     walk(browser, lang, { clockAt: new Date(2027, 2, 15, 11, 0) }).catch(stopped(`${lang} 2027-03`)),
     narrow(browser, lang).catch(stopped(`${lang} 390`)),
     ...[[334, 'dark'], [360, 'dark'], [364, 'light'], [390, 'dark'], [404, 'dark'], [430, 'light']].map(([w, theme]) => phoneBoard(browser, lang, w, theme).catch(stopped(`${lang} board ${w}`))),
+    wideTouch(browser, lang).catch(stopped(`${lang} wide touch`)),
   ]));
   await Promise.all(langs.flatMap((lang) => [breath(browser, lang).catch(stopped(`${lang} breath`)),
     ...(process.env.DEMO_CHECK_NO_TOUR ? [] : [tour(browser, lang, 1440, 900).catch(stopped(`${lang} tour 1440`)), tour(browser, lang, 390, 844).catch(stopped(`${lang} tour 390`)), tourReduced(browser, lang).catch(stopped(`${lang} tour reduced`))])]));

@@ -4911,72 +4911,6 @@
                 }
             }
         },
-        "/ai/refine": {
-            "post": {
-                "security": [
-                    {
-                        "Bearer": []
-                    }
-                ],
-                "description": "Refines user input text to be more clear, concise, and professional",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "AI"
-                ],
-                "summary": "Refine text using AI",
-                "parameters": [
-                    {
-                        "description": "Refine text request",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_web_ai.RefineTextRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_adapter_web_ai.RefineTextResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/ai/text": {
             "post": {
                 "security": [
@@ -6585,6 +6519,214 @@
                     },
                     "429": {
                         "description": "Too many pending logins",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/key-requests/decide": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The signed-in person confirms, with the permissions left ticked and the lifetime chosen. The key is created here, under their login.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Give or refuse the API key asked for",
+                "operationId": "keyRequestDecide",
+                "parameters": [
+                    {
+                        "description": "The answer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestDecideRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestDecideResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "A permission that was not asked for, none at all, or a lifetime not allowed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "Needs the person's own login (AUTH_HUMAN_LOGIN_REQUIRED), or a permission not held",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Expired, unknown or somebody else's",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Already decided",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/key-requests/redeem": {
+            "post": {
+                "description": "The site sends the device code from start and the grant from the address it was sent back to. Works once, within two minutes of the confirmation.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Collect the API key a person gave",
+                "operationId": "keyRequestRedeem",
+                "parameters": [
+                    {
+                        "description": "Both halves",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestRedeemRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestRedeemResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Nothing to collect with these two: wrong, used or expired",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/key-requests/start": {
+            "post": {
+                "description": "A site calls this without a token and gets a device code; an agent calls it with its session token and gets none. No key exists until the person confirms.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Ask a person for an API key",
+                "operationId": "keyRequestStart",
+                "parameters": [
+                    {
+                        "description": "What the key is for",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestStartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestStartResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Permission, lifetime or address not allowed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "This deployment has no API keys, or the token is not an agent's",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/key-requests/{code}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the confirm page (#/connect) shows. A code that is unknown, lapsed or somebody else's answers 200 with status expired.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Read a request for an API key",
+                "operationId": "keyRequestGet",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User code",
+                        "name": "code",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Needs the person's own login (AUTH_HUMAN_LOGIN_REQUIRED)",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -10006,6 +10148,52 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_adapter_web_conversation.ConversationDTO"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_ginutil.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_ginutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{rootCommentId}/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the sessions of the thread rooted at rootCommentId did while they were in it, merged into lines: one per agent and thing between two things a person said, placed at first_at. Cards, notes, files and calls to other agents; session starts and ends are not here, nor calls made in the thread itself, which have a dispatch receipt under the message. Covers the newest 2000 acts (truncated). Read-scoped twice: the thread's card as in GET /conversations/{rootCommentId}/sessions (404 CONVERSATION_NOT_FOUND), then each act's own card. What the caller cannot read leaves no trace, in count and truncated included; an act on no card is shown to its owner only. The owner's pages get the SSE event conversation_event {session_id} when there is something new.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "conversations"
+                ],
+                "summary": "List what agents did in a conversation thread",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "The thread's root comment id",
+                        "name": "rootCommentId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_adapter_web_conversation.ConversationEventsResponse"
                         }
                     },
                     "401": {
@@ -15089,7 +15277,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create or update user preferences using upsert operation. color_scheme is refused here (COLOR_SCHEME_RESERVED): PATCH that key.",
+                "description": "Create or update user preferences using upsert operation. color_scheme is refused here (COLOR_SCHEME_RESERVED): PATCH that key. Settings only the person changes are refused to a workspace session (PREFERENCE_OWNER_ONLY).",
                 "consumes": [
                     "application/json"
                 ],
@@ -15128,6 +15316,15 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "PREFERENCE_OWNER_ONLY",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
@@ -15145,7 +15342,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Remove all user preferences",
+                "description": "Remove all user preferences. Refused to a workspace session (PREFERENCE_OWNER_ONLY).",
                 "tags": [
                     "Preferences"
                 ],
@@ -15154,6 +15351,15 @@
                 "responses": {
                     "204": {
                         "description": "Preferences deleted successfully"
+                    },
+                    "403": {
+                        "description": "PREFERENCE_OWNER_ONLY",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
                     },
                     "500": {
                         "description": "Internal server error",
@@ -15172,7 +15378,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Update a specific nested key within preferences using dot notation. The value replaces what is stored, except for color_scheme and the keys below it: there only what is written changes, null removes an item (a variable goes back to automatic, a theme is deleted, a side goes back to default), and with any problem nothing is written and details.problems lists every {path, message}. A change pushes SSE event color_scheme_changed to the caller's connections.",
+                "description": "Update a specific nested key within preferences using dot notation. The value replaces what is stored, except for color_scheme and the keys below it: there only what is written changes, null removes an item (a variable goes back to automatic, a theme is deleted, a side goes back to default), and with any problem nothing is written and details.problems lists every {path, message}. A change pushes SSE event color_scheme_changed to the caller's connections. Settings only the person changes (workspace.globalInstruction, resourcePlugins, auto_description, alfred.onboarding, and the keys above and below them) are refused to a workspace session (PREFERENCE_OWNER_ONLY).",
                 "consumes": [
                     "application/json"
                 ],
@@ -15207,6 +15413,15 @@
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    },
+                    "403": {
+                        "description": "PREFERENCE_OWNER_ONLY",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     },
                     "409": {
@@ -27270,6 +27485,10 @@
                     "description": "Day is the owner-local date (YYYY-MM-DD) of an IM day thread's root; empty\nfor app conversations. Non-empty means \"this is a day thread\" (card 4cf3df76).",
                     "type": "string"
                 },
+                "direct_agent_id": {
+                    "description": "DirectAgentID is the agent whose direct chat with the caller this thread is of (Telegram and the like included): what is said here without an @ goes to it, whether or not it has a session. Empty in any other thread.",
+                    "type": "string"
+                },
                 "id": {
                     "description": "ID is root_comment_id once the conversation has a message, task_id before.",
                     "type": "string"
@@ -27292,7 +27511,7 @@
                     }
                 },
                 "needs_me": {
-                    "description": "NeedsMe: someone mentioned the caller here and the caller has not written since.",
+                    "description": "NeedsMe: someone mentioned the caller here, or an agent working for the caller asked it to pick an option, and the caller has not written since.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_conversation.NeedsMeDTO"
@@ -27341,6 +27560,13 @@
                 },
                 "title": {
                     "type": "string"
+                },
+                "unanswered_agents": {
+                    "description": "UnansweredAgents are the agents a person @-mentioned here whose session ended without a word since: \"no reply\". Empty once the conversation is closed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -27443,6 +27669,20 @@
             "type": "object",
             "properties": {
                 "by_user_id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is mention (someone @-mentioned the caller) or question (an agent working for the caller wrote options to pick from and mentioned nobody): both end when the caller writes in the thread. permission or choice: a session of the caller's stopped in its terminal to be allowed something or told which; it ends when the session goes on. When several wait, the earliest is reported.",
+                    "type": "string",
+                    "enum": [
+                        "mention",
+                        "question",
+                        "permission",
+                        "choice"
+                    ]
+                },
+                "session_id": {
+                    "description": "SessionID is the session whose terminal to open, with permission and choice only.",
                     "type": "string"
                 },
                 "since": {
@@ -27554,6 +27794,10 @@
                 },
                 "running": {
                     "type": "integer"
+                },
+                "unanswered": {
+                    "description": "Unanswered: this agent was @-mentioned in the group's newest conversation and its session ended without a word (that conversation's unanswered_agents). Absent by card.",
+                    "type": "boolean"
                 },
                 "user_id": {
                     "description": "By member: the member.",
@@ -30321,34 +30565,6 @@
                 }
             }
         },
-        "internal_adapter_web_ai.RefineTextRequest": {
-            "type": "object",
-            "required": [
-                "context_type"
-            ],
-            "properties": {
-                "context": {
-                    "description": "Additional context (e.g., description when refining title)",
-                    "type": "string"
-                },
-                "context_type": {
-                    "description": "\"title\" or \"description\"",
-                    "type": "string"
-                },
-                "text": {
-                    "description": "Text to refine (optional if generating from context)",
-                    "type": "string"
-                }
-            }
-        },
-        "internal_adapter_web_ai.RefineTextResponse": {
-            "type": "object",
-            "properties": {
-                "refined_text": {
-                    "type": "string"
-                }
-            }
-        },
         "internal_adapter_web_ai.ReorderProvidersRequest": {
             "type": "object",
             "required": [
@@ -30799,7 +31015,19 @@
                 "createdAt": {
                     "type": "string"
                 },
+                "description": {
+                    "description": "what the asking side said it was for",
+                    "type": "string"
+                },
                 "expiresAt": {
+                    "type": "string"
+                },
+                "grantedTo": {
+                    "description": "a site's host, or an agent's name",
+                    "type": "string"
+                },
+                "grantedVia": {
+                    "description": "site | agent; absent = the person made it themselves",
                     "type": "string"
                 },
                 "id": {
@@ -31276,6 +31504,188 @@
             "type": "object",
             "properties": {
                 "inviteCode": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestDecideRequest": {
+            "type": "object",
+            "required": [
+                "user_code"
+            ],
+            "properties": {
+                "approve": {
+                    "type": "boolean"
+                },
+                "expires_in": {
+                    "description": "empty = as asked; also \"never\"",
+                    "type": "string"
+                },
+                "permissions": {
+                    "description": "what stays ticked; required to approve",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "user_code": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestDecideResponse": {
+            "type": "object",
+            "properties": {
+                "api_key": {
+                    "description": "shown to the person once, never available again",
+                    "type": "string"
+                },
+                "key_id": {
+                    "type": "string"
+                },
+                "redirect_url": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "approved | denied",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestPermissionResponse": {
+            "type": "object",
+            "properties": {
+                "held": {
+                    "description": "false: the signed-in person does not have it, so it cannot be given",
+                    "type": "boolean"
+                },
+                "permission": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestRedeemRequest": {
+            "type": "object",
+            "required": [
+                "device_code",
+                "grant"
+            ],
+            "properties": {
+                "device_code": {
+                    "description": "from start",
+                    "type": "string"
+                },
+                "grant": {
+                    "description": "ud_grant from the address it was sent back to",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestRedeemResponse": {
+            "type": "object",
+            "properties": {
+                "api_key": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestResponse": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "description": "when the request itself lapses",
+                    "type": "string"
+                },
+                "first_time": {
+                    "description": "no key of this person's was given to that host yet",
+                    "type": "boolean"
+                },
+                "granted_to": {
+                    "description": "the site's host, or the agent's name",
+                    "type": "string"
+                },
+                "granted_via": {
+                    "description": "site | agent",
+                    "type": "string"
+                },
+                "key_expires_in": {
+                    "description": "the lifetime asked for",
+                    "type": "string"
+                },
+                "key_id": {
+                    "description": "once approved",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_auth.KeyRequestPermissionResponse"
+                    }
+                },
+                "purpose": {
+                    "type": "string"
+                },
+                "redirect_uri": {
+                    "description": "a site's: the whole address the browser goes back to",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "pending | approved | denied | expired",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestStartRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "permissions"
+            ],
+            "properties": {
+                "expires_in": {
+                    "description": "1h, 1d, 7d, 30d, 90d (default) or 1y",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "description": "administrator permissions are refused",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "purpose": {
+                    "description": "what it is for, in the asking side's words",
+                    "type": "string"
+                },
+                "redirect_uri": {
+                    "description": "RedirectURI is where the browser goes after the person confirms: https, or\nhttp://localhost. Required for a site; an agent must leave it out.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_auth.KeyRequestStartResponse": {
+            "type": "object",
+            "properties": {
+                "device_code": {
+                    "description": "DeviceCode is the site's half for redeem. Absent for an agent.",
+                    "type": "string"
+                },
+                "expires_in": {
+                    "description": "seconds",
+                    "type": "integer"
+                },
+                "user_code": {
+                    "description": "e.g. \"BCDF-GHJK\"",
+                    "type": "string"
+                },
+                "verification_url": {
+                    "description": "the confirm page with the code filled in",
                     "type": "string"
                 }
             }
@@ -32156,6 +32566,10 @@
                     "description": "Day is the owner-local date (YYYY-MM-DD) of an IM day thread's root; empty\nfor app conversations. Non-empty means \"this is a day thread\" (card 4cf3df76).",
                     "type": "string"
                 },
+                "direct_agent_id": {
+                    "description": "DirectAgentID is the agent whose direct chat with the caller this thread is of (Telegram and the like included): what is said here without an @ goes to it, whether or not it has a session. Empty in any other thread.",
+                    "type": "string"
+                },
                 "id": {
                     "description": "ID is root_comment_id once the conversation has a message, task_id before.",
                     "type": "string"
@@ -32178,7 +32592,7 @@
                     }
                 },
                 "needs_me": {
-                    "description": "NeedsMe: someone mentioned the caller here and the caller has not written since.",
+                    "description": "NeedsMe: someone mentioned the caller here, or an agent working for the caller asked it to pick an option, and the caller has not written since.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/internal_adapter_web_conversation.NeedsMeDTO"
@@ -32227,6 +32641,119 @@
                 },
                 "title": {
                     "type": "string"
+                },
+                "unanswered_agents": {
+                    "description": "UnansweredAgents are the agents a person @-mentioned here whose session ended without a word since: \"no reply\". Empty once the conversation is closed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_adapter_web_conversation.ConversationEventDTO": {
+            "type": "object",
+            "properties": {
+                "actor_id": {
+                    "type": "string"
+                },
+                "actor_name": {
+                    "type": "string"
+                },
+                "card_id": {
+                    "description": "CardID is the card itself, the card a note or file is on, or the card an agent was called on; empty for a file on no card.",
+                    "type": "string"
+                },
+                "card_title": {
+                    "type": "string"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "first_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID is the first act's and stays while Count grows.",
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "created",
+                        "updated",
+                        "status_changed",
+                        "deleted",
+                        "restored",
+                        "called",
+                        "opened"
+                    ]
+                },
+                "last_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is what the thing is called now, or was called when it is gone. Empty for a note without a heading.",
+                    "type": "string"
+                },
+                "object_id": {
+                    "type": "string"
+                },
+                "object_type": {
+                    "type": "string",
+                    "enum": [
+                        "card",
+                        "note",
+                        "file",
+                        "agent",
+                        "commit",
+                        "pr"
+                    ]
+                },
+                "openable": {
+                    "description": "Openable is false for what is deleted, or on a card in the recycle bin. What the caller\ncannot read is not in the list.",
+                    "type": "boolean"
+                },
+                "state": {
+                    "description": "State is how the last call went, for called only.",
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "running",
+                        "startup_failed",
+                        "reused",
+                        "delivered",
+                        "unanswered",
+                        "undelivered",
+                        "unconfirmed"
+                    ]
+                },
+                "status": {
+                    "description": "Status is what a card was set to last, for status_changed only; empty is a document.",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "URL is a pull request's page.",
+                    "type": "string"
+                },
+                "version": {
+                    "description": "Version is a file's last one.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_adapter_web_conversation.ConversationEventsResponse": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_conversation.ConversationEventDTO"
+                    }
+                },
+                "truncated": {
+                    "description": "Truncated: only the newest 2000 acts are covered, and there were more.",
+                    "type": "boolean"
                 }
             }
         },
@@ -32242,6 +32769,27 @@
                     "description": "Title of the conversation's card; the client sends it localized. Empty means\n\"New conversation\".",
                     "type": "string",
                     "maxLength": 500
+                }
+            }
+        },
+        "internal_adapter_web_conversation.HeldMessageDTO": {
+            "type": "object",
+            "properties": {
+                "message_id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "permission",
+                        "choice",
+                        "unknown",
+                        "unreadable",
+                        "briefing",
+                        "queued",
+                        "machine_away",
+                        "resend"
+                    ]
                 }
             }
         },
@@ -32346,6 +32894,20 @@
                 "by_user_id": {
                     "type": "string"
                 },
+                "reason": {
+                    "description": "Reason is mention (someone @-mentioned the caller) or question (an agent working for the caller wrote options to pick from and mentioned nobody): both end when the caller writes in the thread. permission or choice: a session of the caller's stopped in its terminal to be allowed something or told which; it ends when the session goes on. When several wait, the earliest is reported.",
+                    "type": "string",
+                    "enum": [
+                        "mention",
+                        "question",
+                        "permission",
+                        "choice"
+                    ]
+                },
+                "session_id": {
+                    "description": "SessionID is the session whose terminal to open, with permission and choice only.",
+                    "type": "string"
+                },
                 "since": {
                     "type": "string"
                 }
@@ -32409,6 +32971,13 @@
                 },
                 "ended_at": {
                     "type": "string"
+                },
+                "held_messages": {
+                    "description": "HeldMessages are the messages of this thread kept back from the session, by its machine or, when it is out of reach, by the server (machine_away, resend): they go in by themselves later. Reason as in GET /workspace/sessions/{id}/inputs.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_conversation.HeldMessageDTO"
+                    }
                 },
                 "muted": {
                     "type": "boolean"
@@ -32547,6 +33116,10 @@
                 },
                 "running": {
                     "type": "integer"
+                },
+                "unanswered": {
+                    "description": "Unanswered: this agent was @-mentioned in the group's newest conversation and its session ended without a word (that conversation's unanswered_agents). Absent by card.",
+                    "type": "boolean"
                 },
                 "user_id": {
                     "description": "By member: the member.",
@@ -38623,6 +39196,10 @@
                 "lastRunError": {
                     "type": "string"
                 },
+                "lastRunOutcome": {
+                    "description": "shown in place of lastRunStatus when present",
+                    "type": "string"
+                },
                 "lastRunStatus": {
                     "type": "string"
                 },
@@ -40068,7 +40645,7 @@
                     "type": "string"
                 },
                 "only_mentioned": {
-                    "description": "OnlyMentioned: deliver this reply to the members it mentions only: no thread\nbroadcast, no direct answer. The conversation page's 「Send to」 row sends it\nwhen an agent is switched off for this message (card 2f67cb40). Absent = false,\nso the CLI, IM bridges and older clients route as before.",
+                    "description": "OnlyMentioned: deliver this reply to the members it mentions only: no thread\nbroadcast. The conversation page's 「Send to」 row sends it\nwhen an agent is switched off for this message (card 2f67cb40). Absent = false,\nso the CLI, IM bridges and older clients route as before.",
                     "type": "boolean"
                 }
             }
@@ -42400,12 +42977,15 @@
         "internal_adapter_web_workspace.SessionOutputItemDTO": {
             "type": "object",
             "required": [
-                "data",
                 "session_id"
             ],
             "properties": {
+                "box": {
+                    "description": "Box numbers the box open on the screen once this output is drawn, 0 for none. Each box that opens has a number of its own.",
+                    "type": "integer"
+                },
                 "data": {
-                    "description": "base64-encoded PTY output, as on the single-session route",
+                    "description": "base64-encoded PTY output, as on the single-session route; empty when only box is new",
                     "type": "string"
                 },
                 "session_id": {

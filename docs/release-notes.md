@@ -43,6 +43,67 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.213.0 (2026-12-29)
+
+**It is now clear who gets what you say: whoever you @mention, otherwise the agents already in the thread. One click in a conversation opens the agent's terminal on the right. Messages reach an agent whole, and once.** This version adds four small database migrations. Read "Changes" and "Upgrade Notes" before upgrading.
+
+### New Features
+
+- **Open the agent's terminal from the conversation.** One button at the top opens the terminal that agent is working in, on the right; press it again to go back. A session on another computer opens as a remote screen.
+- **See what an agent did, in the conversation**: cards it created or changed, notes it wrote.
+- **Conversations are easier to read.** Messages sent one after another are grouped, each has a copy button, and long links wrap like text.
+- **Right-click works the same everywhere.** Select text and choose Copy; tables, input boxes and conversations share one menu.
+- **A site or an agent can ask you for an API key.** You see who asks and for what, and nothing is given until you confirm. The key list shows who has each key and lets you revoke it. From a terminal: `ud request key`.
+- **Wider drawers for agents, skills and prompts**: the prompt on the left, the other settings on the right. The global instruction can now be found in Settings and in search.
+- **Desktop: turn off dimming** when the window is not in focus, in Settings.
+- **The sidebar says "waiting for you"** when an agent stops at a permission or a choice. Press a number in udctl to answer; it only answers the question that was open when you pressed it.
+- **Carry on from another computer.** Waiting messages move there, and the old session stops.
+- **On a phone or a narrow window**, a conversation shows its name first; buttons that do not fit move into More.
+
+### Changes
+
+- **Who gets a message.** With an @mention, only the one you mention. Without one, the agents already in the thread. If there is none, nobody gets it and the page says so; Alfred no longer steps in.
+- **While a computer is offline, messages wait** and are delivered in order, once each, when it is back. When a session ends, its agent leaves the thread; mention it to bring it back.
+- **While a question is open in an agent's terminal, messages wait** instead of being taken as the answer.
+- **An @mention calls someone only when a person wrote it.** Lines carried over into the next daily note, sprint reminders and text written by a model no longer call anyone.
+- **A scheduled task that opens a new conversation each time must name an agent.** One saved earlier without an agent now fails when it is due, and says why. Open it and choose one.
+- **Two agents that keep answering each other stop after 60 rounds in an hour**, and go on when a person writes.
+- **Four settings can only be changed by you, signed in**: the global instruction, resource plugins, automatic image descriptions, and Alfred's scheduled tidying.
+- **Your message is pasted into the agent in one piece**, followed by `follow the instruction`. If it does not arrive, you see why.
+- **On a shared card, an agent is told who wrote a message and that it is not your approval.** Anyone you share a card with can still tell your agent what to do on it, including changing and deleting files. If you do not want that, say in the agent's principles that it takes such requests only from you.
+- **A message that starts with `!` is no longer run** in Claude Code and Codex sessions. To run a command, type it in the terminal on the right. To say it as a message, do not begin with the `!`.
+
+### Bug Fixes
+
+- A long briefing no longer stops halfway, and Codex no longer needs two minutes to take it.
+- Ticking a checkbox just after someone else changed the text no longer overwrites their change. Typing at the moment the editor switches back from source no longer loses the text.
+- On a shared card, the sign-in name of your private agent is no longer shown, in older notices too.
+- On Postgres, an agent can replace the content of a file and restore an older version.
+- In dark mode, the page behind a dialog no longer turns white.
+- On Linux, a session no longer now and then fails to start.
+
+### Known Issues
+
+- **Anyone you share a card with can tell your agent what to do on it, deleting files included.** Claude Code asked the owner first in our tests; Codex did what it was told. To prevent it, write in the agent's principles that it takes such requests only from you. The next version will ask you.
+- **In Claude Code and Codex sessions, a message that starts with `!` is not sent.** You are told so. Run the command in the terminal on the right.
+- If you left a half-typed line in an agent's terminal, the next message is added to it and both are sent.
+- If the agent's program takes in only part of a long message, udctl may not notice. We have not seen this happen by itself.
+- If you start Claude Code through your own script or `npx claude`, some of its questions are not recognised, and a message may be typed into them. Start it as `claude` to avoid this. The same goes for programs udctl does not know, such as `pi`.
+- If an agent's program freezes for more than a second and a half while a message is going in, an Enter you press then may answer the question that is open.
+- The help page that `/help` opens in an agent's terminal keeps later messages waiting until you close it.
+- A message that starts a new session in the seconds while the server restarts may be lost. If nothing happens, send it again.
+- Copying the link of a file in a conversation gives a temporary download address. It stops working after a while, and until then anyone who has it can download the file.
+- The desktop app of this version was not run on real Windows or Linux computers.
+
+### Upgrade Notes
+
+- **Back up the database before upgrading.** From v0.212.0 there are four migrations, `00181` to `00184`: they add columns and widen some, and change no existing data. On SQLite, `00182` and `00184` do nothing.
+- **Upgrade the server first**, then the desktop app and the CLI.
+- **To go back to v0.212.0, first revoke every API key that was given through a request.** Older versions do not know their limits. Keys you made yourself are not affected.
+- `POST /api/v1/ai/refine` is removed. The web app, the CLI and the desktop app did not use it.
+- A computer that still runs an older `ud` or desktop app keeps the old way of delivering messages until you update it.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead. Then `ud --version` prints `udctl version 0.213.0`.
+
 ## v0.212.0 (2026-12-27)
 
 **Your conversations are now sorted by agent: pick an agent in the sidebar and the conversation opens in the main page, on the phone too. Editors ask before you close them with unsaved changes. In the desktop app, one stuck session no longer holds up the others.** This version adds two small database migrations. If a script lists or revokes API keys, or you use Codex, read "Changes" and "Upgrade Notes" before upgrading.

@@ -89,6 +89,8 @@ Merged to `main`, not in any published build yet. These ship with the next versi
 - If you left a half-typed line in an agent's terminal, the next message is added to it and both are sent.
 - If the agent's program takes in only part of a long message, udctl may not notice. We have not seen this happen by itself.
 - If you start Claude Code through your own script or `npx claude`, some of its questions are not recognised, and a message may be typed into them. Start it as `claude` to avoid this. The same goes for programs udctl does not know, such as `pi`.
+- While a message is going in and cannot be taken back, an Enter you press waits. If another question replaces the first meanwhile, and the two commands differ only in spaces, the Enter may go to the second one.
+- A file dropped into a text in the first moment after you open the editor may not be uploaded. Drop it again.
 - If an agent's program freezes for more than a second and a half while a message is going in, an Enter you press then may answer the question that is open.
 - The help page that `/help` opens in an agent's terminal keeps later messages waiting until you close it.
 - A message that starts a new session in the seconds while the server restarts may be lost. If nothing happens, send it again.

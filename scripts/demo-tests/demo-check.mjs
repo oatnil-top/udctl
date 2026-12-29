@@ -93,23 +93,23 @@ const WALK = [
   ['sidebar: pages blocks open', (p) => openAll(p, '.sb-t[aria-expanded="false"]')],
   ['sidebar: machines open', (p) => click(p, '.mach-hd')],
   // card 20659489: on another view the conversations tab carries what runs and what waits on you
-  ['sidebar: badges on the conversations tab', (p) => expect(p, () => { const t = document.querySelector('.vtab[data-v="conv"]'); return document.querySelectorAll('.vtab').length === 3 && t.querySelector('.vlive').textContent === '4' && t.querySelector('.pill').textContent === '3'; }, 'three tabs, 4 running, 3 waiting')],
-  ['sidebar: conversations', async (p) => { await click(p, '.vtab[data-v="conv"]'); await expect(p, () => !document.querySelector('.vlive') && [...document.querySelectorAll('.side .al-b')].map((b) => b.dataset.id).join() === 'alfred,dev,arch,tester,quote,rel,docs,infra,blog,none' && !document.querySelector('.side .th-b, .ags'), 'one row per agent, Alfred first, the ones without an agent last'); }],
+  ['sidebar: badges on the conversations tab', (p) => expect(p, () => { const t = document.querySelector('.vtab[data-v="conv"]'); return document.querySelectorAll('.vtab').length === 3 && t.querySelector('.vlive').textContent === '4' && t.querySelector('.pill').textContent === '4'; }, 'three tabs, 4 running, 4 waiting (tester stopped at a box counts, card f452a540)')],
+  ['sidebar: conversations', async (p) => { await click(p, '.vtab[data-v="conv"]'); await expect(p, () => !document.querySelector('.vlive') && [...document.querySelectorAll('.side .al-b')].map((b) => b.dataset.id).join() === 'alfred,dev,tester,arch,quote,rel,docs,infra,blog,none' && !document.querySelector('.side .th-b, .ags'), 'one row per agent, Alfred first, the ones without an agent last'); }],
   // card 357da259's rule: yellow waits on you, green works, one rule for the list, the overview and the rail; agents square, no dots
   ['borders: sidebar and overview', (p) => expect(p, () => {
     const of = (q, k) => [...document.querySelectorAll(q)].map((e) => [k(e), (e.querySelector('.av').className.match(/waiting|working/) || [''])[0]]).filter((x) => x[1]).join(' ');
     const sq = [...document.querySelectorAll('.av.agent')].every((a) => getComputedStyle(a).borderRadius === '25%'), none = document.querySelector('.al-b[data-id="none"] .av');
-    return of('.side .al-b', (e) => e.dataset.id) === 'alfred,working dev,waiting arch,waiting none,waiting' && of('.ov-agent', (e) => e.dataset.k) === 'a:alfred,working a:dev,waiting a:arch,waiting'
+    return of('.side .al-b', (e) => e.dataset.id) === 'alfred,working dev,waiting tester,waiting arch,waiting none,waiting' && of('.ov-agent', (e) => e.dataset.k) === 'a:alfred,working a:dev,waiting a:tester,waiting a:arch,waiting'
       && sq && getComputedStyle(none).borderRadius === '50%' && getComputedStyle(none, '::after').borderRadius === '50%' && !document.querySelector('.al-b .c-dot, .al-b .live, .av .dot');
   }, 'the same borders in both, squares, no dots')],
-  ['sidebar: sessions row open', async (p) => { await click(p, '.sf-b'); await expect(p, () => document.querySelectorAll('.sf-l .sv-row').length === 6, 'four running and two standby sessions'); }],
+  ['sidebar: sessions row open', async (p) => { await click(p, '.sf-b'); await expect(p, () => document.querySelectorAll('.sf-l .sv-row').length === 7, 'four running and three standby sessions'); }],
   ['sidebar: an agent pinned', async (p) => {
     await click(p, '.al-pin[data-id="blog"]');
     await expect(p, () => [...document.querySelectorAll('.side .al-b')].slice(0, 3).map((b) => b.dataset.id).join() === 'alfred,blog,dev', 'writer right after Alfred');
     await click(p, '.al-pin[data-id="blog"]');
     await expect(p, () => [...document.querySelectorAll('.side .al-b')][1].dataset.id === 'dev', 'unpinned');
   }],
-  ['sidebar: only who waits', async (p) => { await click(p, '.needbtn'); await expect(p, () => [...document.querySelectorAll('.side .al-b')].map((b) => b.dataset.id).join() === 'dev,arch,none', 'three rows'); await click(p, '.needbtn'); }],
+  ['sidebar: only who waits', async (p) => { await click(p, '.needbtn'); await expect(p, () => [...document.querySelectorAll('.side .al-b')].map((b) => b.dataset.id).join() === 'dev,tester,arch,none', 'four rows, each with a yellow border'); await click(p, '.needbtn'); }],
   ['sessions overview', (p) => click(p, '.sv-ov')],
   ['sessions overview: only dev', async (p) => { await click(p, '.ov-agent[data-k="a:dev"]'); await expect(p, () => document.querySelectorAll('.ov-e.wire.show').length === 2, "dev's two lines to its sessions drawn"); }],
   // card 85aef998: a dispatch line's popover, then the zoom control and back to the whole board
@@ -132,7 +132,7 @@ const WALK = [
   // the key asks for the whole screen; granted or not, the board fills the page, and the key gives it back
   ['sessions overview: fullscreen', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => { const r = document.querySelector('.ov-canvas').getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight; }, 'the board fills the page'); }],
   ['sessions overview: fullscreen left', async (p) => { await click(p, '[data-act="ovFull"]', { wait: 400 }); await expect(p, () => !document.fullscreenElement && document.querySelector('.ov-canvas').getBoundingClientRect().left > 200, 'the board is back in its place'); }],
-  ['rail', async (p) => { await click(p, '[data-act="rail"]'); await expect(p, () => [...document.querySelectorAll('.rscroll .rcell')].map((b) => b.dataset.id).join() === 'alfred,dev,arch,tester,quote,rel,docs,infra,blog,none' && document.querySelectorAll('.rscroll .cell').length === 2 && /dev.*(1|等你回|Waiting).*2/.test(document.querySelector('.rcell[data-id="dev"]').dataset.tip), 'the same ten, in the same order, then the Agent page and the overview'); await expect(p, () => [...document.querySelectorAll('.rcell .av.waiting, .rcell .av.working')].length === 4 && !document.querySelector('.rcell .rlive'), 'four borders, no dots on agents'); }],
+  ['rail', async (p) => { await click(p, '[data-act="rail"]'); await expect(p, () => [...document.querySelectorAll('.rscroll .rcell')].map((b) => b.dataset.id).join() === 'alfred,dev,tester,arch,quote,rel,docs,infra,blog,none' && document.querySelectorAll('.rscroll .cell').length === 2 && /dev.*(1|等你回|Waiting).*2/.test(document.querySelector('.rcell[data-id="dev"]').dataset.tip), 'the same ten, in the same order, then the Agent page and the overview'); await expect(p, () => [...document.querySelectorAll('.rcell .av.waiting, .rcell .av.working')].length === 5 && !document.querySelector('.rcell .rlive'), 'five borders, no dots on agents'); }],
   ['rail: an agent', async (p) => { await click(p, '.rcell[data-id="arch"]'); await expect(p, () => document.querySelector('.rcell.here').dataset.id === 'arch' && !!document.querySelector('#main .msgs') && !document.querySelector('.peek'), "designer's conversation, no flyout"); }],
   ['rail folders flyout', (p) => click(p, '.rviews [data-v="tree"]')],
   ['rail pages flyout', (p) => click(p, '.rviews [data-v="pages"]')],

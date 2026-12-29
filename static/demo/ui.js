@@ -131,7 +131,7 @@ function clock(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ':'
 function asks(s) { return !!s && !s.run && !!s.idle && !!s.ask; }
 /* an agent with a session open and none of them needed above it: the grey border (AG.agentMark's third answer) */
 function standbyOf(id) { return sessList().some(function (x) { return x.actor === id && x.state === 'idle'; }); }
-function sessMark(s, n) { var st = SX.state(s); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, n) + '</span>' : st === 'idle' ? '<span class="idlem' + (asks(s) ? ' ask' : '') + '" style="display:flex">' + svg(I.circle, n) + '</span>' : svg(I.check, n); }
+function sessMark(s, n) { var st = SX.state(s); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, n) + '</span>' : st === 'idle' ? '<span class="idlem' + (asks(s) ? ' pick' : '') + '" style="display:flex">' + svg(I.circle, n) + '</span>' : svg(I.check, n); }
 function sessWord(s) { var st = SX.state(s); return st === 'run' ? T.running : st === 'idle' ? (asks(s) ? T.ask : T.idle) : T.ended; }
 /* ---------- the page of all conversations: flat, one row per conversation (card 20659489; product ThreadList.tsx, ThreadRow.tsx) ---------- */
 /* Alfred's chat (row.direct) is not in it: his row in the agent list is the way there */
@@ -247,7 +247,7 @@ function miniAv(id) { return '<span class="pp">' + avatar(id, false) + '</span>'
 function sessLine(x) {
   var cur = S.view === 'thread' && S.conv === x.conv && (x.turn || (S.pane === 'stream' && S.sess === x.key));
   return '<button class="sv-row hov" data-act="sess" data-id="' + esc(x.conv) + '" data-s="' + esc(x.actor) + '"' + (cur ? ' aria-current="true"' : '') + '>'
-    + '<span class="sv-l1">' + (x.state === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="idlem' + (x.ask ? ' ask' : '') + '" style="display:flex"' + (x.ask ? ' title="' + esc(T.ask) + '"' : '') + '>' + svg(I.circle, 12) + '</span>')
+    + '<span class="sv-l1">' + (x.state === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="idlem' + (x.ask ? ' pick' : '') + '" style="display:flex"' + (x.ask ? ' title="' + esc(T.ask) + '"' : '') + '>' + svg(I.circle, 12) + '</span>')
     + '<span class="t" style="flex:1">' + esc(x.name) + '</span>' + (x.state === 'run' ? '<span class="mono" data-tick="' + tickKey(x) + '">' + clock(x.sec) + '</span>' : '') + '</span>'
     + '<span class="sv-l2">' + miniAv(x.actor) + '<span style="flex-shrink:0">' + esc(MEMBERS[x.actor].name) + '</span>' + (x.card && x.card !== x.name ? '<span class="t">· ' + esc(x.card) + '</span>' : '')
     + '<span class="where" style="margin-left:auto">' + esc(x.where) + '</span></span></button>';
@@ -542,7 +542,7 @@ function sessionsPage() {
     var tip = [name + ' · ' + status, x.repo ? (x.worktree ? T.ov.tipRepoWorktree(x.repo) : T.ov.tipRepo(x.repo)) : '', x.branch ? T.ov.tipBranch(x.branch) : '', upText, x.name].filter(Boolean).join('\n');
     h += '<button class="ov-block' + (on ? ' on' : '') + '" data-act="sess" data-id="' + esc(x.conv) + '" data-s="' + esc(x.actor) + '" data-ov="s:' + esc(b.key) + '" style="' + pos(b.x, b.y, g.blockW, Z.BLOCK_H) + '" title="' + esc(tip) + '">'
       + '<span class="ov-b1"><span class="t"' + (on ? ' style="font-weight:500"' : '') + '>' + esc(name) + '</span>' + (x.cli ? '<span class="ov-cli">' + esc(x.cli) + '</span>' : '') + '</span>'
-      + '<span class="ov-b2"><span class="ov-sd' + (on ? ' run' : x.ask ? ' ask' : '') + '"></span><span>' + esc(status) + '</span>'
+      + '<span class="ov-b2"><span class="ov-sd' + (on ? ' run' : x.ask ? ' pick' : '') + '"></span><span>' + esc(status) + '</span>'
       + (x.cwd ? '<span class="t mono ov-cwd">' + esc((x.worktree ? T.ov.worktree + ' ' : '') + x.cwd) + '</span>' : '') + '<span style="flex:1"></span>'
       + (on ? '<span class="mono" data-tick="' + tickKey(x) + '">' + clock(x.sec) + '</span>' : upText ? '<span>' + esc(upText) + '</span>' : '') + '</span>'
       + (x.repo ? '<span class="ov-b3 mono"><span class="ov-repo">' + esc(x.repo) + '</span>' + svg(BRANCH_IC, 10) + '<span class="t">' + esc(midCut(x.branch, 20)) + '</span></span>'
@@ -848,7 +848,7 @@ function streamPane(row) {
     var who = row.answering ? MEMBERS[row.answering].name : null;
     return h + '<div class="log"><div><div class="lbl">' + esc(who ? T.thisTurn(who) : T.thisConv) + '</div><div class="think">' + esc(who ? T.turnPending : T.noSession) + '</div></div></div>';
   }
-  if (ss.length > 1) h += '<div class="tabs" role="tablist">' + ss.map(function (x) { var k = row.id + ':' + x.actor; return '<button class="tab" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (k === S.sess) + '"><span class="sdot' + (x.run ? ' run' : asks(x) ? ' ask' : x.idle ? ' idle' : '') + '"></span>' + esc(MEMBERS[x.actor].name) + '</button>'; }).join('') + '</div>';
+  if (ss.length > 1) h += '<div class="tabs" role="tablist">' + ss.map(function (x) { var k = row.id + ':' + x.actor; return '<button class="tab" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (k === S.sess) + '"><span class="sdot' + (x.run ? ' run' : asks(x) ? ' pick' : x.idle ? ' idle' : '') + '"></span>' + esc(MEMBERS[x.actor].name) + '</button>'; }).join('') + '</div>';
   h += '<div class="meta"><span style="color:var(--ink)">' + esc(MEMBERS[s.actor].name + ' · ' + s.name) + '</span><span>·</span><span>' + esc(s.where) + '</span><span>·</span><span' + (s.run ? ' data-tick="' + S.sess + '"' : '') + '>' + clock(s.sec) + '</span><span>·</span><span>' + esc(sessWord(s)) + '</span></div>';
   h += '<div class="term" id="term" data-term="' + esc(S.sess) + '">' + (st ? termHtml(st, s) : '') + '</div>' + termCtl(S.sess, 'term-input');
   return h;
@@ -1075,7 +1075,7 @@ function tabStrip() {
 function stabOn() { return !!S.stab && !isWeb(); }
 function rowOfKey(k) { return ROWS.filter(function (r) { return r.id === k.split(':')[0]; })[0]; }
 function sessTitle(k) { var s = sessOf(k); return (asks(s) ? T.tab.waiting + ' · ' : '') + s.name + ' · ' + MEMBERS[s.actor].name; }
-function stabMark(k) { var st = SX.state(sessOf(k)); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="stab-m ' + st + (asks(sessOf(k)) ? ' ask' : '') + '"></span>'; }
+function stabMark(k) { var st = SX.state(sessOf(k)); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="stab-m ' + st + (asks(sessOf(k)) ? ' pick' : '') + '"></span>'; }
 function sessTab(k) {
   var s = sessOf(k), on = stabOn() && S.stab === k;
   return '<span class="wtab stab' + (on ? ' on' : '') + '" data-k="' + esc(k) + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-act="stab" data-k="' + esc(k) + '" title="' + esc(sessTitle(k)) + '">'

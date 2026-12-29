@@ -325,9 +325,9 @@ button.cpill:hover,button.cpill[aria-expanded="true"]{background:var(--hover)}
 .pnote{align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-4px}
 @media (prefers-reduced-motion: reduce){.msg.arrive{animation:none}}
 /* ---------- sessions (card 4bc39a0c, design note ebe93e71; product v0.202.0, then v0.205.0 (card 85aef998): SidebarSessionsView, SessionsOverview, new-tab) ---------- */
-.idlem{color:var(--muted)}.idlem.ask{color:var(--waits)}
+.idlem{color:var(--muted)}.idlem.pick{color:var(--waits)}
 /* a session's dot, the same wherever it is drawn: standby grey, stopped at a choice or permission box yellow, working green */
-.sdot.idle{background:var(--standby)}.sdot.ask{background:var(--waits)}
+.sdot.idle{background:var(--standby)}.sdot.pick{background:var(--waits)}
 /* four view tabs: when the words do not fit (measured, fitVtabs), the unselected ones keep only their icon */
 .vtab{padding:0 6px;box-sizing:border-box}
 .vtabs.tight .vtab-w{flex:0 0 auto}.vtabs.tight .vtab-w.on{flex:1}.vtabs.tight .vtab{padding:0 8px}
@@ -411,7 +411,7 @@ button.ov-fh:hover{background:var(--hover)}
 .ov-b1 .t{flex:1 1 0}
 .ov-cli{flex-shrink:0;max-width:120px;height:15px;padding:0 5px;border:1px solid var(--line);border-radius:4px;font-size:9.5px;line-height:13px;color:var(--muted);box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ov-b2{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
-.ov-sd{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--standby)}.ov-sd.ask{background:var(--waits)}.ov-sd.run{background:#10b981}
+.ov-sd{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--standby)}.ov-sd.pick{background:var(--waits)}.ov-sd.run{background:#10b981}
 .ov-cwd{max-width:96px;flex-shrink:0}
 .ov-b3{height:14px;gap:4px;font-size:10px;line-height:14px;color:var(--muted);white-space:nowrap}
 .ov-b3 svg{flex-shrink:0;opacity:.7}.ov-repo{flex-shrink:0;max-width:104px;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
@@ -566,7 +566,7 @@ button.ov-fh:hover{background:var(--hover)}
 .tl-r{display:flex;align-items:flex-start}.tl-r:hover,.tl-r:focus-within{background:var(--hover)}
 .tl-b{flex:1;min-width:0;display:flex;align-items:flex-start;gap:8px;padding:7px 4px 7px 12px;line-height:18px}.tl-b .stab-i{height:18px;align-items:center}.tl-b svg{color:inherit}
 .tl-n{min-width:0;overflow-wrap:anywhere}.tl-x{margin:2px 4px 0 0}.tl :focus-visible{outline-offset:-2px}
-.stab-m{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;opacity:.6}.stab-m.ask{background:var(--waits);opacity:1}
+.stab-m{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;opacity:.6}.stab-m.pick{background:var(--waits);opacity:1}
 /* a session's page */
 .sp{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
 .sp-top{height:36px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 8px 0 12px;border-bottom:1px solid var(--line);background:var(--panel)}

@@ -838,8 +838,20 @@ function bodyHtml(text) {
   return esc(text).replace(/\[\[card:(.+?)\]\]/g, function (_, c) { return '<button class="cardlink" data-act="card" data-c="' + c + '">' + c + '</button>'; });
 }
 /* under a terminal: a line to type into it, or that it has ended */
+/* a session stopped at a permission box shows the box where its input is; an answer ends the stop: the border, the dot, the word
+   and the count all go back together, since each of them reads s.ask (card f452a540) */
+function pickBox(key, s) {
+  return '<div class="ctl pickbox" role="group" aria-label="' + esc(T.boxAria) + '"><span class="sdot pick"></span><span class="t" style="margin-right:auto">' + esc(s.box.text) + '</span>'
+    + '<button type="button" class="btn" data-act="pickNo" data-k="' + esc(key) + '">' + esc(T.boxNo) + '</button><button type="button" class="btn pri" data-act="pickYes" data-k="' + esc(key) + '">' + esc(T.boxYes) + '</button></div>';
+}
+function pick(key, yes) {
+  var s = sessOf(key); if (!s || !asks(s) || !s.box) return;
+  var ts = liveStream(key); ['<you>> ' + (yes ? T.boxYes : T.boxNo) + '</you>', yes ? s.box.yes : s.box.no].forEach(function (ln) { ts.lines.push(ln); }); ts.shown = ts.lines.length;
+  s.ask = false; draw(); drawWins();
+}
 function termCtl(key, id) {
   var s = sessOf(key);
+  if (asks(s) && s.box) return pickBox(key, s);
   return s.run || s.idle ? '<form class="ctl" data-form="term" data-k="' + esc(key) + '"><input' + (id ? ' id="' + id + '"' : '') + ' aria-label="' + esc(T.termAria) + '" autocomplete="off" placeholder="' + esc(T.termPh) + '">' + (s.run ? '<button type="button" class="btn" data-act="stop" data-id="' + esc(key.split(':')[0]) + '">' + esc(T.stop) + '</button>' : '') + '</form>'
     : '<div class="ctl mu" style="font-size:12px">' + esc(T.sessionEnded) + '</div>';
 }
@@ -1329,6 +1341,7 @@ function onClick(e) {
   else if (a === 'sclose') closeSess(el.getAttribute('data-k'));
   else if (a === 'askNo') { S.ask = null; drawPop(); }
   else if (a === 'askEnd') endSess(S.ask);
+  else if (a === 'pickYes' || a === 'pickNo') pick(el.getAttribute('data-k'), a === 'pickYes');
   else if (a === 'wclose') { var wid = +el.getAttribute('data-id'), wi = S.tabs.map(function (t) { return t.id; }).indexOf(wid); stripDrop(wi); S.tabs.splice(wi, 1); if (wid === S.tabId) { var nx = S.tabs[wi] || S.tabs[wi - 1]; S.tabId = nx.id; load(nx.st); } draw(); }
   /* the plus opens a new-conversation tab; while one has not sent its first message, pressing again returns to it */
   else if (a === 'wnew') { var ntab = ownerOf('n', null); S.ntMode = 'chat'; S.peek = false; S.stab = null;

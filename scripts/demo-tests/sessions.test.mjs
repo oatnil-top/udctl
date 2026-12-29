@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import { sessions as SX, workspace } from './load.mjs';
 
 for (const lang of ['zh', 'en']) {
-  test(`${lang}: the starting data gives 4 working, 2 on standby, 3 agents at work`, () => {
+  test(`${lang}: the starting data gives 4 working, 3 on standby, 3 agents at work`, () => {
     const { list } = workspace(lang);
     assert.equal(SX.runningOf(list).length, 4);
-    assert.equal(list.filter((x) => x.state === 'idle').length, 2);
+    assert.equal(list.filter((x) => x.state === 'idle').length, 3); // designer and tester stopped at a box, release idle
     assert.equal(SX.workingAgents(list), 3);
     // working first, shortest clock first: Alfred's turn (48 s) leads
-    assert.deepEqual(list.map((x) => x.key), ['alfred:alfred', 'export:dev', 'drag:dev', 'empty:arch', 'settings:arch', 'rel:rel']);
+    assert.deepEqual(list.map((x) => x.key), ['alfred:alfred', 'export:dev', 'drag:dev', 'empty:arch', 'settings:arch', 'login-reg:tester', 'rel:rel']);
     assert.equal(list[0].sec, 48);
   });
 
@@ -48,7 +48,7 @@ for (const lang of ['zh', 'en']) {
 
   const board = (lang) => { const w = workspace(lang); return { ...w, lay: SX.layout(w.list, w.D.MACHINES, w.agents, { server: w.D.SERVER, me: 'me', links: w.D.LINKS }) }; };
 
-  test(`${lang}: the agent graph: dev in the middle, Alfred and tester on the first ring, tester's ring ended`, () => {
+  test(`${lang}: the agent graph: dev in the middle, Alfred and tester on the first ring, tester on standby (stopped at a box)`, () => {
     const { lay } = board(lang);
     const at = (id) => lay.agents.find((a) => a.id === id);
     const dev = at('dev'), alfred = at('alfred'), tester = at('tester');
@@ -56,7 +56,7 @@ for (const lang of ['zh', 'en']) {
     // ring 1 at 107 from dev (sepFor(84)): Alfred straight up, tester straight down
     assert.ok(Math.abs(alfred.x - dev.x) < 0.01 && Math.abs(dev.y - alfred.y - 107) < 0.01, `Alfred at ${alfred.x},${alfred.y}, dev at ${dev.x},${dev.y}`);
     assert.ok(Math.abs(tester.x - dev.x) < 0.01 && Math.abs(tester.y - dev.y - 107) < 0.01, `tester at ${tester.x},${tester.y}`);
-    assert.deepEqual([dev.ring, alfred.ring, tester.ring], ['working', 'working', 'ended']);
+    assert.deepEqual([dev.ring, alfred.ring, tester.ring], ['working', 'working', 'idle']);
     // designer and release have sessions but no line: the 「没有往来」 grid, small; docs, ops, writer: 「现在没有会话」
     assert.deepEqual(lay.agents.filter((a) => a.lone).map((a) => a.id), ['arch', 'rel']);
     assert.deepEqual(lay.agents.filter((a) => a.lone).map((a) => a.ring), ['working', 'idle']);
@@ -181,8 +181,8 @@ test('a session stopped at a choice or permission box is still on standby in eve
   assert.deepEqual(rows.map((x) => [x.state, x.ask]), [['idle', true], ['idle', false]]);
   for (const lang of ['zh', 'en']) {
     const asks = workspace(lang).D.ROWS.flatMap((r) => r.sessions || []).filter((s) => s.ask);
-    assert.equal(asks.length, 1, lang + ': the starting data shows one such session');
-    assert.ok(asks[0].idle && !asks[0].run, lang + ': it is open and not working');
+    assert.deepEqual(asks.map((x) => x.actor), ['arch', 'tester'], lang + ': the starting data shows two, designer (whose conversation waits too) and tester (card f452a540)');
+    assert.ok(asks.every((x) => x.idle && !x.run), lang + ': open and not working');
   }
 });
 

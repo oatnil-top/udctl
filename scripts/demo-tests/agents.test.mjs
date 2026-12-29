@@ -126,6 +126,18 @@ test('a session stopped at a choice or permission box makes its agent wait on yo
   assert.ok(rows.findIndex((r) => r.id === 'rel') < rows.findIndex((r) => r.id === 'tester'), 'sorted with those that wait on you');
 });
 
+test('the demo opens with tester stopped at a permission box and nothing else of it waiting, in both languages (card f452a540)', () => {
+  for (const lang of ['zh', 'en']) {
+    const { w } = world(lang);
+    const asking = (r) => (r.sessions || []).filter((x) => !x.run && x.idle && x.ask).map((x) => x.actor);
+    const t = AG.agentRows({ ...w, asking }, []).filter((r) => r.id === 'tester')[0];
+    assert.deepEqual([t.needs, t.asks, t.askOnly], [0, 1, 1], lang);
+    assert.equal(AG.agentMark(t), 'waiting', lang);
+    const box = w.rows.filter((r) => r.id === 'login-reg')[0].sessions[0].box;
+    assert.ok(box && box.text && box.yes && box.no, lang + ': the box says what it asks and what each answer leaves in the terminal');
+  }
+});
+
 test('the border of an avatar: waiting on you wins over at work; neither, none', () => {
   assert.equal(AG.agentMark({ needs: 1, running: 2 }), 'waiting');
   assert.equal(AG.agentMark({ needs: 0, running: 1 }), 'working');

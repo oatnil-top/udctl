@@ -339,7 +339,7 @@ async function narrow(browser, lang) {
     wide: document.documentElement.scrollWidth - innerWidth,
   }));
   if (vis.pins) fail(`${lang} 390`, `${vis.pins} unpinned rows show a pin`);
-  if (vis.sessions !== 6) fail(`${lang} 390`, `the sessions row lists ${vis.sessions}, not 6`);
+  if (vis.sessions !== 7) fail(`${lang} 390`, `the sessions row lists ${vis.sessions}, not 7`);
   if (vis.wide > 0) fail(`${lang} 390`, `${vis.wide} px wider than the screen`);
   // card 20659489: the title's list fits the phone, opening it does not raise the keyboard
   await page.tap('.al-b[data-id="dev"]'); await page.tap('.sw-b');
@@ -461,7 +461,7 @@ async function phoneBoard(browser, lang, w, theme) {
   if (!b0.scrolls || b0.zoom) fail(where, `the board should scroll down and have no zoom keys: scrolls ${b0.scrolls}, zoom ${b0.zoom}`);
   if (!b0.back) fail(where, 'no back key on the board');
   const count = [b0.agents.length, b0.frames, b0.blocks, b0.cards, b0.threads, b0.lines, b0.dispatch].join();
-  if (count !== '5,4,6,6,6,6,2') fail(where, `agents, machines, sessions, cards, threads, session lines, dispatch lines: ${count}, not 5,4,6,6,6,6,2`);
+  if (count !== '5,4,7,7,7,7,2') fail(where, `agents, machines, sessions, cards, threads, session lines, dispatch lines: ${count}, not 5,4,7,7,7,7,2`);
   if (!(b0.order[0] < b0.order[1] && b0.order[1] < b0.order[2])) fail(where, `not top to bottom (agents end, machines start, cards start): ${b0.order}`);
   if (b0.small.length) fail(where, `text under 12px: ${b0.small.slice(0, 6).join(' | ')}`);
   if (b0.over.length) fail(where, `a line over text: ${b0.over.join(' | ')}`);
@@ -472,7 +472,7 @@ async function phoneBoard(browser, lang, w, theme) {
   await page.waitForTimeout(250);
   const b1 = await read();
   const lit = b1.agents.filter((a) => !a.dim).map((a) => a.k).sort().join();
-  if (lit !== 'a:alfred,a:dev,a:tester' || b1.dimBlocks !== 4 || b1.wires !== 2 || !b1.only) fail(where, `dev tapped: lit ${lit}, ${b1.dimBlocks} sessions faded, ${b1.wires} lines from it, chip ${b1.only}`);
+  if (lit !== 'a:alfred,a:dev,a:tester' || b1.dimBlocks !== 5 || b1.wires !== 2 || !b1.only) fail(where, `dev tapped: lit ${lit}, ${b1.dimBlocks} sessions faded, ${b1.wires} lines from it, chip ${b1.only}`);
   if (b1.over.length) fail(where, `dev lit, a line over text that is not faded: ${b1.over.join(' | ')}`);
   if (b1.top !== b0.top) fail(where, 'the page moved when dev was tapped');
   await page.tap('.ov-agent[data-k="a:dev"]');

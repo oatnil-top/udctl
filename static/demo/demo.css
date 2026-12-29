@@ -111,6 +111,8 @@ input{font:inherit;color:inherit}
 span.cur{display:inline-block;width:7px;height:13px;background:#d6d8dc;vertical-align:-2px;animation:pulse 1.1s steps(2) infinite}
 .ctl{flex-shrink:0;border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:center}
 .ctl input{flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:7px;padding:0 10px;background:var(--bg)}
+/* a session stopped at a permission box: the box takes the place of the input (card f452a540) */
+.pickbox{font-size:12px}.pickbox .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono,ui-monospace,monospace)}.pickbox .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn{height:32px;padding:0 11px;border:1px solid var(--line);border-radius:7px;font-size:12px;white-space:nowrap}.btn:hover{background:var(--hover)}
 .log{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:1.6}
 .log .lbl{font-size:11px;color:var(--muted);margin-bottom:2px}

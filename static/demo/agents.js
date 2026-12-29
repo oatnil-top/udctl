@@ -60,8 +60,9 @@ function target(w, id) {
 }
 
 /* the border of an agent's avatar, one rule for the sidebar, the rail and the overview: yellow while something of it waits on
-   you, else green while it works, else none (product agentMark). r: its agentRows() row, if it has one; atWork: a session of it works */
-function agentMark(r, atWork) { return r && r.needs ? 'waiting' : atWork || (r && r.running) ? 'working' : ''; }
+   you, else green while it works, else grey while a session of it is open and does not work (standby, product card 90bed506), else
+   none (product agentMark). r: its agentRows() row, if it has one; atWork: a session of it works; standby: one is open on standby */
+function agentMark(r, atWork, standby) { return r && r.needs ? 'waiting' : atWork || (r && r.running) ? 'working' : standby ? 'standby' : ''; }
 
 /* what the title lists: pinned, waiting, then a week's activity or at work; the rest by month, newest first; those that are
    over apart, pinned ones too. Read page by page from the newest (o.read rows so far); pins, what waits and the open one

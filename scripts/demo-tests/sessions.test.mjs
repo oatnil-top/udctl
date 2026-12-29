@@ -175,6 +175,17 @@ test('three states: working, on standby, ended; only a turn mode of turn makes a
   assert.equal(SX.sessionRows([{ id: 'x', title: 'x', answering: 'dev', turnMode: 'turn' }], members, opts).length, 1);
 });
 
+test('a session stopped at a choice or permission box is still on standby in every count, and says so on its row (card e66ea644)', () => {
+  const members = { dev: { kind: 'agent', owner: 'me' } }, opts = { me: 'me', mac: 'Mac', cardOf: () => '' };
+  const rows = SX.sessionRows([{ id: 'a', title: 'a', sessions: [{ actor: 'dev', where: 'Mac', idle: true, ask: true }] }, { id: 'b', title: 'b', sessions: [{ actor: 'dev', where: 'Mac', idle: true }] }], members, opts);
+  assert.deepEqual(rows.map((x) => [x.state, x.ask]), [['idle', true], ['idle', false]]);
+  for (const lang of ['zh', 'en']) {
+    const asks = workspace(lang).D.ROWS.flatMap((r) => r.sessions || []).filter((s) => s.ask);
+    assert.equal(asks.length, 1, lang + ': the starting data shows one such session');
+    assert.ok(asks[0].idle && !asks[0].run, lang + ': it is open and not working');
+  }
+});
+
 test('embedded: a board that fits only under 70% starts at 70%, left edge 16 in; one that fits at 70% or more is fitted', () => {
   const board = { width: 1052, height: 700 };
   const small = SX.embedStartView(board, { width: 545, height: 520 });

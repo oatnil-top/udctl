@@ -126,9 +126,13 @@ function participants(people, max, size, mutedIn) {
   return '<span class="pp' + (size === 'md' ? ' md' : '') + '" aria-label="' + esc(T.participants(people.map(function (p) { return MEMBERS[p].name; }))) + '"><span class="pp-avs">' + shown.map(function (p) { return av(p); }).join('') + (extra > 0 ? '<span class="pp-more">+' + extra + '</span>' : '') + '</span><span class="pp-pop">' + pop + '</span></span>';
 }
 function clock(sec) { var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
-/* a session's mark in every list: spinning ring = working, hollow circle = on standby, tick = ended (sessions.js state) */
-function sessMark(s, n) { var st = SX.state(s); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, n) + '</span>' : st === 'idle' ? '<span class="idlem" style="display:flex">' + svg(I.circle, n) + '</span>' : svg(I.check, n); }
-function sessWord(s) { var st = SX.state(s); return st === 'run' ? T.running : st === 'idle' ? T.idle : T.ended; }
+/* a session's mark in every list: spinning ring = working, hollow circle = on standby (grey; yellow when it stopped at a choice
+   or permission box), tick = ended (sessions.js state) */
+function asks(s) { return !!s && !s.run && !!s.idle && !!s.ask; }
+/* an agent with a session open and none of them needed above it: the grey border (AG.agentMark's third answer) */
+function standbyOf(id) { return sessList().some(function (x) { return x.actor === id && x.state === 'idle'; }); }
+function sessMark(s, n) { var st = SX.state(s); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, n) + '</span>' : st === 'idle' ? '<span class="idlem' + (asks(s) ? ' ask' : '') + '" style="display:flex">' + svg(I.circle, n) + '</span>' : svg(I.check, n); }
+function sessWord(s) { var st = SX.state(s); return st === 'run' ? T.running : st === 'idle' ? (asks(s) ? T.ask : T.idle) : T.ended; }
 /* ---------- the page of all conversations: flat, one row per conversation (card 20659489; product ThreadList.tsx, ThreadRow.tsx) ---------- */
 /* Alfred's chat (row.direct) is not in it: his row in the agent list is the way there */
 function threads() { return ROWS.filter(function (r) { return !r.direct; }); }
@@ -174,7 +178,7 @@ function W() { return { rows: ROWS, members: MEMBERS, me: ME, runners: runners }
 function agentName(id) { return id === AG.NONE ? T.al.none : MEMBERS[id].name; }
 var USERS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870M16 3.130a4 4 0 0 1 0 7.750"/>';
 /* an agents row's avatar with its border; the row without an agent has a round one */
-function agentAv(r) { var m = AG.agentMark(r); return r.id === AG.NONE ? '<span class="av user noag' + (m ? ' ' + m : '') + '" style="' + breathAt(m) + '">' + svg(USERS, 15) + '</span>' : avatar(r.id, m); }
+function agentAv(r) { var m = AG.agentMark(r, false, standbyOf(r.id)); return r.id === AG.NONE ? '<span class="av user noag' + (m ? ' ' + m : '') + '" style="' + breathAt(m) + '">' + svg(USERS, 15) + '</span>' : avatar(r.id, m); }
 /* whose conversation the main area shows: the agent it was opened from, else the conversation's own */
 function curAgent() {
   if (S.view === 'compose') return S.to;
@@ -243,7 +247,7 @@ function miniAv(id) { return '<span class="pp">' + avatar(id, false) + '</span>'
 function sessLine(x) {
   var cur = S.view === 'thread' && S.conv === x.conv && (x.turn || (S.pane === 'stream' && S.sess === x.key));
   return '<button class="sv-row hov" data-act="sess" data-id="' + esc(x.conv) + '" data-s="' + esc(x.actor) + '"' + (cur ? ' aria-current="true"' : '') + '>'
-    + '<span class="sv-l1">' + (x.state === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="idlem" style="display:flex">' + svg(I.circle, 12) + '</span>')
+    + '<span class="sv-l1">' + (x.state === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="idlem' + (x.ask ? ' ask' : '') + '" style="display:flex"' + (x.ask ? ' title="' + esc(T.ask) + '"' : '') + '>' + svg(I.circle, 12) + '</span>')
     + '<span class="t" style="flex:1">' + esc(x.name) + '</span>' + (x.state === 'run' ? '<span class="mono" data-tick="' + tickKey(x) + '">' + clock(x.sec) + '</span>' : '') + '</span>'
     + '<span class="sv-l2">' + miniAv(x.actor) + '<span style="flex-shrink:0">' + esc(MEMBERS[x.actor].name) + '</span>' + (x.card && x.card !== x.name ? '<span class="t">· ' + esc(x.card) + '</span>' : '')
     + '<span class="where" style="margin-left:auto">' + esc(x.where) + '</span></span></button>';
@@ -253,7 +257,7 @@ function railConv() {
   var run = SX.runningOf(sessList()).length, cur = curAgent();
   var cell = function (act, body, tip, on) { return '<button class="cell' + (on ? ' on' : '') + '" style="height:32px" ' + act + ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + body + '</button>'; };
   return '<div class="rscroll">' + AG.agentRows(W(), S.apins).map(function (r) {
-    var need = needWords(r), tip = [agentName(r.id), need, r.running ? T.runN(r.running) : ''].filter(Boolean).join(T.sep);
+    var need = needWords(r), tip = [agentName(r.id), need, r.running ? T.runN(r.running) : '', AG.agentMark(r, false, standbyOf(r.id)) === 'standby' ? T.idle : ''].filter(Boolean).join(T.sep);
     return '<button class="rcell' + (cur === r.id ? ' here' : '') + '" data-act="agent" data-id="' + esc(r.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + agentAv(r) + '</button>';
   }).join('')
     + cell('data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '"', svg(IS.bot, 16), T.al.page, S.view === 'home' && S.page === D.PAGE_AGENTS)
@@ -470,7 +474,7 @@ function sessionsPage() {
   var lay = ovLay = tall ? SX.layoutTall(list, D.MACHINES, agents, lo) : SX.layout(list, D.MACHINES, agents, lo);
   var g = lay.geometry, Z = lay.sizes || SX.SIZES;
   /* the borders say what the sidebar's say: same rows, same rule */
-  var arows = AG.agentRows(W(), S.apins), markOf = function (id, atWork) { return AG.agentMark(arows.filter(function (r) { return r.id === id; })[0], atWork); };
+  var arows = AG.agentRows(W(), S.apins), markOf = function (id, atWork) { return AG.agentMark(arows.filter(function (r) { return r.id === id; })[0], atWork, standbyOf(id)); };
   var run = SX.runningOf(list).length, online = D.MACHINES.filter(function (m) { return m[1] === 'on'; }).length;
   var pos = function (x, y, w, h) { return 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px' + (h ? ';height:' + h + 'px' : ''); };
   var r1 = function (n) { return Math.round(n * 10) / 10; };
@@ -516,7 +520,7 @@ function sessionsPage() {
       + '<span class="ov-lcap">' + esc(SX.capsuleText(l.link, ovLive(l.link), Date.now(), T.ov)) + '</span></button>';
   });
   if (lay.lone) h += '<span class="ov-lone" style="' + pos(g.agentX, lay.lone.y, g.agentW) + '">' + esc(T.ov.noLinks) + '</span>';
-  /* an agent is its avatar and its name; the border alone says how it is: yellow or green, else a grey ring (product AgentNode) */
+  /* an agent is its avatar and its name; the border alone says how it is: yellow, green or grey; a faded dashed ring when its sessions are over (product AgentNode) */
   lay.agents.forEach(function (a) {
     var mark = markOf(a.id, a.ring === 'working'), tipOf = mark || a.ring, ring = a.r + Z.RING_GAP, w = Math.max(2 * ring, a.nameW);
     var counts = [a.running ? T.ov.agentRunning(a.running) : '', a.idle ? T.ov.agentIdle(a.idle) : ''].filter(Boolean).join(' · ');
@@ -534,11 +538,11 @@ function sessionsPage() {
     + (lay.restToggle ? foldToggle(lay.restHidden, lay.rest.length + lay.restHidden, 'ovRest', 'ov-fold', 'height:' + Z.REST_ROW_H + 'px') : '') + '</div>';
   /* a session block: agent and CLI; status, a worktree's directory, the clock or how long it has been up; repository and branch */
   lay.blocks.forEach(function (b) { var x = b.row, on = x.state === 'run', name = MEMBERS[x.actor].name;
-    var status = on ? T.ov.stRunning : T.ov.stAwaiting, upText = !on && x.up ? T.ov.up(x.up >= 60 ? T.ov.upHours(Math.floor(x.up / 60)) : T.ov.upMinutes(x.up)) : '';
+    var status = on ? T.ov.stRunning : x.ask ? T.ov.stAsk : T.ov.stAwaiting, upText = !on && x.up ? T.ov.up(x.up >= 60 ? T.ov.upHours(Math.floor(x.up / 60)) : T.ov.upMinutes(x.up)) : '';
     var tip = [name + ' · ' + status, x.repo ? (x.worktree ? T.ov.tipRepoWorktree(x.repo) : T.ov.tipRepo(x.repo)) : '', x.branch ? T.ov.tipBranch(x.branch) : '', upText, x.name].filter(Boolean).join('\n');
     h += '<button class="ov-block' + (on ? ' on' : '') + '" data-act="sess" data-id="' + esc(x.conv) + '" data-s="' + esc(x.actor) + '" data-ov="s:' + esc(b.key) + '" style="' + pos(b.x, b.y, g.blockW, Z.BLOCK_H) + '" title="' + esc(tip) + '">'
       + '<span class="ov-b1"><span class="t"' + (on ? ' style="font-weight:500"' : '') + '>' + esc(name) + '</span>' + (x.cli ? '<span class="ov-cli">' + esc(x.cli) + '</span>' : '') + '</span>'
-      + '<span class="ov-b2"><span class="ov-sd' + (on ? ' run' : '') + '"></span><span>' + esc(status) + '</span>'
+      + '<span class="ov-b2"><span class="ov-sd' + (on ? ' run' : x.ask ? ' ask' : '') + '"></span><span>' + esc(status) + '</span>'
       + (x.cwd ? '<span class="t mono ov-cwd">' + esc((x.worktree ? T.ov.worktree + ' ' : '') + x.cwd) + '</span>' : '') + '<span style="flex:1"></span>'
       + (on ? '<span class="mono" data-tick="' + tickKey(x) + '">' + clock(x.sec) + '</span>' : upText ? '<span>' + esc(upText) + '</span>' : '') + '</span>'
       + (x.repo ? '<span class="ov-b3 mono"><span class="ov-repo">' + esc(x.repo) + '</span>' + svg(BRANCH_IC, 10) + '<span class="t">' + esc(midCut(x.branch, 20)) + '</span></span>'
@@ -844,7 +848,7 @@ function streamPane(row) {
     var who = row.answering ? MEMBERS[row.answering].name : null;
     return h + '<div class="log"><div><div class="lbl">' + esc(who ? T.thisTurn(who) : T.thisConv) + '</div><div class="think">' + esc(who ? T.turnPending : T.noSession) + '</div></div></div>';
   }
-  if (ss.length > 1) h += '<div class="tabs" role="tablist">' + ss.map(function (x) { var k = row.id + ':' + x.actor; return '<button class="tab" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (k === S.sess) + '"><span class="sdot' + (x.run ? ' run' : x.idle ? ' idle' : '') + '"></span>' + esc(MEMBERS[x.actor].name) + '</button>'; }).join('') + '</div>';
+  if (ss.length > 1) h += '<div class="tabs" role="tablist">' + ss.map(function (x) { var k = row.id + ':' + x.actor; return '<button class="tab" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (k === S.sess) + '"><span class="sdot' + (x.run ? ' run' : asks(x) ? ' ask' : x.idle ? ' idle' : '') + '"></span>' + esc(MEMBERS[x.actor].name) + '</button>'; }).join('') + '</div>';
   h += '<div class="meta"><span style="color:var(--ink)">' + esc(MEMBERS[s.actor].name + ' · ' + s.name) + '</span><span>·</span><span>' + esc(s.where) + '</span><span>·</span><span' + (s.run ? ' data-tick="' + S.sess + '"' : '') + '>' + clock(s.sec) + '</span><span>·</span><span>' + esc(sessWord(s)) + '</span></div>';
   h += '<div class="term" id="term" data-term="' + esc(S.sess) + '">' + (st ? termHtml(st, s) : '') + '</div>' + termCtl(S.sess, 'term-input');
   return h;
@@ -1067,11 +1071,11 @@ function tabStrip() {
   }).join('') + S.stabs.map(sessTab).join('') + '</span><button class="tk l" data-act="tk" data-k="l" aria-haspopup="dialog" hidden></button><button class="tk r" data-act="tk" data-k="r" aria-haspopup="dialog" hidden></button></div><button class="ic tabs-new" data-act="wnew" title="' + esc(T.newTab) + '" aria-label="' + esc(T.newTab) + '">' + svg(I.plus, 14) + '</button></div>';
 }
 /* ---------- a session as a tab of this window, or as a small window of its own (card 20659489; product tabs/SessionTabItem.tsx,
-   pages/workspace-page/): marked as its row everywhere: a ring while it works, amber while it waits for you, else grey ---------- */
+   pages/workspace-page/): marked as its row everywhere: a ring while it works, yellow while it is stopped at a choice or permission box, else grey ---------- */
 function stabOn() { return !!S.stab && !isWeb(); }
 function rowOfKey(k) { return ROWS.filter(function (r) { return r.id === k.split(':')[0]; })[0]; }
-function sessTitle(k) { var s = sessOf(k); return (SX.state(s) === 'idle' ? T.tab.waiting + ' · ' : '') + s.name + ' · ' + MEMBERS[s.actor].name; }
-function stabMark(k) { var st = SX.state(sessOf(k)); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="stab-m ' + st + '"></span>'; }
+function sessTitle(k) { var s = sessOf(k); return (asks(s) ? T.tab.waiting + ' · ' : '') + s.name + ' · ' + MEMBERS[s.actor].name; }
+function stabMark(k) { var st = SX.state(sessOf(k)); return st === 'run' ? '<span class="spin" style="color:var(--live);display:flex">' + svg(I.ring, 12) + '</span>' : '<span class="stab-m ' + st + (asks(sessOf(k)) ? ' ask' : '') + '"></span>'; }
 function sessTab(k) {
   var s = sessOf(k), on = stabOn() && S.stab === k;
   return '<span class="wtab stab' + (on ? ' on' : '') + '" data-k="' + esc(k) + '"><button class="wtab-b" role="tab" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-act="stab" data-k="' + esc(k) + '" title="' + esc(sessTitle(k)) + '">'
@@ -1133,7 +1137,7 @@ function tabsAt(side) {
   var all = S.tabs.map(function (t) { return { page: t }; }).concat(S.stabs.map(function (k) { return { sess: k }; })), o = TB.outside(s.scrollLeft, s.clientWidth, tabW(), all.length);
   return side === 'l' ? all.slice(0, o.left) : all.slice(all.length - o.right);
 }
-function tabWaits(x) { return !!x.sess && SX.state(sessOf(x.sess)) === 'idle'; }
+function tabWaits(x) { return !!x.sess && asks(sessOf(x.sess)); }
 function tabKeys() {
   var s = stripEl(); if (s) stripSeen = tabIn(s, tabOn(s));
   ['l', 'r'].forEach(function (side) {
@@ -1217,7 +1221,7 @@ function closeSess(k) { if (SX.state(sessOf(k)) === 'ended') endSess(k); else { 
 function endSess(k) {
   var row = rowOfKey(k), s = sessOf(k); S.ask = null; drawPop();
   if (s.run && row.answering === s.actor) { if (RUNS[row.id]) { RUNS[row.id].cancel(); delete RUNS[row.id]; } row.answering = null; }
-  s.run = s.idle = false; dropSess(k); draw(); drawWins();
+  s.run = s.idle = s.ask = false; dropSess(k); draw(); drawWins();
 }
 /* what stands over everything: a session tab's right-click menu, or the question before a session is ended */
 function drawPop() {
@@ -1478,7 +1482,7 @@ function patchStep(row, st) {
     row.sessions = row.sessions || [];
     s = row.sessions.filter(function (x) { return x.actor === st.who; })[0];
     if (!s) row.sessions.push(s = { actor: st.who, where: st.where, run: true, sec: 0, name: row.title, branch: D.BRANCHES[(row.scriptOf || {})[st.who]] || '' });
-    else { if (!s.run) s.sec = 0; s.run = true; s.idle = false; }
+    else { if (!s.run) s.sec = 0; s.run = true; s.idle = false; s.ask = false; }
     liveStream(key);
     if (paneOn(row) && !sessOf(S.sess)) S.sess = key;
     patchHeader(row); patchSess(row); rebuildPane(row); patchSessPages(key);

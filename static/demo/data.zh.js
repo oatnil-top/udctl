@@ -57,7 +57,7 @@ var T = {
   sw: { hint: '点开换一段，或找以前的', label: function (n) { return '和 ' + n + ' 的对话'; }, waitingMore: function (n) { return '还有 ' + n + ' 段等你'; }, goTo: function (c) { return '去「' + c + '」'; }, newWith: function (n) { return '和 ' + n + ' 开新对话'; },
     month: function (d, n, now) { return (d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '年') + (d.getMonth() + 1) + '月' + (n ? '，' + n + ' 段' : ''); },
     ended: function (n) { return '已结束' + (n ? '，' + n + ' 段' : ''); }, older: '再取更早的', loading: '正在取更早的…', search: '按标题或卡名找', none: function (q) { return '没有找到「' + q + '」'; } },
-  tab: { outside: function (side, n, waits) { return (side === 'l' ? '左边' : '右边') + '还有 ' + n + ' 个标签页' + (waits ? '，有会话在等你' : ''); }, close: function (c) { return '关闭：' + c; }, waiting: '等你', newWindow: '移到新窗口', toWindow: '移到窗口', toTab: '放回标签页', switchTask: '切换任务', board: '去看板', mainWindow: '在主窗口打开',
+  tab: { outside: function (side, n, waits) { return (side === 'l' ? '左边' : '右边') + '还有 ' + n + ' 个标签页' + (waits ? '，有会话在等你选' : ''); }, close: function (c) { return '关闭：' + c; }, waiting: '等你选', newWindow: '移到新窗口', toWindow: '移到窗口', toTab: '放回标签页', switchTask: '切换任务', board: '去看板', mainWindow: '在主窗口打开',
     askTitle: '结束这个会话？', askText: function (c) { return '「' + c + '」还没结束，关掉就停了。'; }, askEnd: '结束会话', askNo: '取消' },
   aq: { title: '问 Alfred', ph: '给 Alfred 发消息...', open: '打开完整对话', empty: '今天还没有对话。输入一句，或在跟进里点「就这条问」。' },
   gotIt: '知道了',
@@ -104,7 +104,7 @@ var T = {
   noCard: '没挂在卡上',
   /* sessions (card 4bc39a0c, then 85aef998). Words copied from the product v0.205.0, never written here:
      sv = pages.json sessionsView, ov = common.json workspaceViewer.overview, nt = common.json conversations.newTab */
-  idle: '待命',
+  idle: '待命', ask: '等你选',
   /* the auto tour (card 4d34dcff, note 8dc0db37 6): the label beside the fake pointer, and the footer's text key */
   tour: { label: '自动演示 · 点一下自己试', labelTouch: '自动演示 · 点一下自己试', replay: '重播演示', play: '播放演示' },
   sv: { running: '在跑', idle: '待命', ended: '结束了的会话' },
@@ -125,7 +125,7 @@ var T = {
        「滚轮或」 since there a plain wheel scrolls the homepage (note 407c83e2 section 2) */
     boardTip: '鼠标停在任何一个上面，亮出和它连着的；点 agent 或机器名只看它的，点会话进它所在的对话，点卡打开这张卡，点线看派工原句；按 Esc 取消。按住 Ctrl/⌘ 滚轮或双指捏合缩放，滚轮或拖动空白处平移，双击空白处回到整张图',
     boardTipEmbed: '鼠标停在任何一个上面，亮出和它连着的；点 agent 或机器名只看它的，点会话进它所在的对话，点卡打开这张卡，点线看派工原句；按 Esc 取消。拖动空白处平移，双击空白处回到整张图',
-    stRunning: '在跑', stAwaiting: '等输入', up: function (u) { return '开了 ' + u; },
+    stRunning: '在跑', stAwaiting: '待命', stAsk: '等你选', up: function (u) { return '开了 ' + u; },
     upMinutes: function (n) { return n + ' 分钟'; }, upHours: function (n) { return n + ' 小时'; },
     worktree: '工作树',
     tipRepo: function (r) { return '仓库：' + r; }, tipRepoWorktree: function (r) { return '仓库：' + r + '(工作树)'; }, tipBranch: function (b) { return '分支：' + b; },
@@ -133,7 +133,7 @@ var T = {
     noLinks: '没有往来', capDispatch: function (k, a) { return k + ' · ' + a; }, capEnded: '派工 · 发起会话已结束', dispComment: '@派工',
     fromComment: '来自评论', popCard: function (t) { return '卡「' + t + '」'; }, popEnded: '发起的会话已结束', linkPair: function (f, t) { return f + ' → ' + t; },
     openThread: '打开线程', openCard: '打开卡', zoomIn: '放大', zoomOut: '缩小', zoomFit: '回到整张图居中', full: '全屏(Esc 退出)', unfull: '退出全屏',
-    ringWorking: '绿框：在干活', ringWaiting: '黄框：在等你', ringIdle: '灰圈：只有待命会话', ringEnded: '虚线淡圈：会话已结束，但 2 小时内派过工',
+    ringWorking: '绿框：在干活', ringWaiting: '黄框：在等你', ringStandby: '灰框：有会话待命', ringEnded: '虚线淡圈：会话已结束，但 2 小时内派过工',
     agentLinesTip: '停在这里画出它到每个会话的线', linkDispatchTip: '派工：箭头指向接活的一方',
     cardLinesTip: '卡下面是它的线程；从左边连进来的线落在会话所在的线程上(会话没绑对话时落在卡名上)。流动的绿线 = 正在这根线程里回复，灰点线 = 它最新的线程，没在干活，细灰线 = 还订阅着这根线程',
     frameTip: '框：一台机器(daemon)，框里是在它上面跑的会话', serverFrameTip: '虚线框：服务器，不在任何机器上'
@@ -273,7 +273,7 @@ function data(now, H, R) {
     R('dev-undo', '删错了能撤销', '撤销删除', 'me', ['me','dev'], 151 * 1440, ['dev','删除后五秒内可以撤销，时间要不要再长一点']),
     R('dev-avatar', '头像上传后不刷新', '头像刷新', 'me', ['me','dev'], 186 * 1440, ['dev','换了文件名，不再读到旧的'], { status: 'resolved' }),
     R('dev-first', '先把开发环境跑起来', '开发环境', 'me', ['me','dev'], 215 * 1440, ['dev','一条命令能起，步骤写在卡上']),
-    R('settings', 'UI 设计：设置页信息架构', '设置页重排', 'me', ['me','arch'], 14, ['arch','「通知」单独成组，还是并进「账户」？'], { needBy: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', idle: true, sec: 0, branch: 'settings-ia', up: 42 }],
+    R('settings', 'UI 设计：设置页信息架构', '设置页重排', 'me', ['me','arch'], 14, ['arch','「通知」单独成组，还是并进「账户」？'], { needBy: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', idle: true, ask: true, sec: 0, branch: 'settings-ia', up: 42 }],
       msgs: [['me','@designer 设置页现在十四个入口平铺，重排一下。'],['arch','方案写在这张卡的 note 里：十四个入口收成四组。@你 「通知」单独成组，还是并进「账户」？']],
       choices: [['单独成组', true], ['并进账户', false]] }),
     R('empty', '空状态插画方向', '空状态统一', 'me', ['me','arch','mia'], 62, ['mia','我倾向线稿那一版'], { answering: 'arch', sessions: [{ actor: 'arch', where: '你的 Mac', run: true, sec: 2490, branch: 'empty-states' }] }),

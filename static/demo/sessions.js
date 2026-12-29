@@ -13,6 +13,8 @@
 'use strict';
 
 /* A session object in the data is { actor, where, run, idle, sec }: run = working, idle = open on standby, neither = ended.
+   ask (with idle) = stopped at a choice or permission box: still on standby in every count, but its dot is yellow and its word
+   says it needs a choice (product card e66ea644: standby grey, needs a choice yellow, working green, wherever a state is shown).
    Optional, for the block's lines 2 and 3: branch, cwd (only a worktree's, which the block names), worktree, up (minutes). */
 function state(s) { return s.run ? 'run' : s.idle ? 'idle' : 'ended'; }
 
@@ -33,7 +35,7 @@ function sessionRows(rows, members, opts) {
       var st = state(s), m = members[s.actor];
       if (st === 'ended' || !mine(s.actor)) return;
       var x = base(r, s.actor);
-      x.where = s.where; x.state = st; x.sec = s.sec;
+      x.where = s.where; x.state = st; x.ask = st === 'idle' && !!s.ask; x.sec = s.sec;
       x.cli = m.cli || null; x.repo = s.branch ? m.repo || '' : ''; x.branch = s.branch || ''; x.cwd = s.cwd || ''; x.dir = m.dir || ''; x.worktree = !!s.worktree; x.up = s.up || 0;
       out.push(x);
     });

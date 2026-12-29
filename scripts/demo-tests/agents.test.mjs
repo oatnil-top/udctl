@@ -119,6 +119,11 @@ test('the border of an avatar: waiting on you wins over at work; neither, none',
   assert.equal(AG.agentMark({ needs: 0, running: 0 }), '');
   assert.equal(AG.agentMark({ needs: 0, running: 0 }, true), 'working', 'a session of it works');
   assert.equal(AG.agentMark(undefined, false), '', 'an agent without a row');
+  // card 90bed506: a session open and not working is standby, after yellow and green; no session, no border
+  assert.equal(AG.agentMark({ needs: 0, running: 0 }, false, true), 'standby');
+  assert.equal(AG.agentMark(undefined, false, true), 'standby', 'an agent without a row, a session on standby');
+  assert.equal(AG.agentMark({ needs: 0, running: 0 }, true, true), 'working', 'one works, one stands by');
+  assert.equal(AG.agentMark({ needs: 1, running: 0 }, false, true), 'waiting');
   const { w } = world('zh'), rows = AG.agentRows(w, []);
   assert.deepEqual(rows.filter((r) => AG.agentMark(r)).map((r) => [r.id, AG.agentMark(r)]), [['alfred', 'working'], ['dev', 'waiting'], ['arch', 'waiting'], [AG.NONE, 'waiting']]);
 });

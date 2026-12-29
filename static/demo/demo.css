@@ -3,14 +3,14 @@
 /* layout: app shell = sidebar (sessions row, one row per agent) + main (page / thread / composer / session) */
 :root{
   --bg:#ffffff; --panel:#ffffff; --ink:#0f1115; --muted:#5f6570; --line:#e4e6ea; --hover:#f3f4f6;
-  --live:#0b8f60; --at-work:#059669; --waits:#eab308; --mine:#e9f1ff; --shadow:0 10px 30px rgba(15,17,21,.14);
+  --live:#0b8f60; --at-work:#059669; --waits:#eab308; --standby:color-mix(in srgb,#737373 40%,transparent); --mine:#e9f1ff; --shadow:0 10px 30px rgba(15,17,21,.14);
   --sans: "Inter Tight","Helvetica Neue","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --mono: ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){ --bg:#121418; --panel:#16191e; --ink:#eceef2; --muted:#a0a6b1; --line:#2a2e36; --hover:#1f232a; --live:#3ecf97; --at-work:#34d399; --waits:#facc15; --mine:#1c2c47; --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark; }
+  :root:not([data-theme="light"]){ --bg:#121418; --panel:#16191e; --ink:#eceef2; --muted:#a0a6b1; --line:#2a2e36; --hover:#1f232a; --live:#3ecf97; --at-work:#34d399; --waits:#facc15; --standby:color-mix(in srgb,#a3a3a3 60%,transparent); --mine:#1c2c47; --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark; }
 }
-:root[data-theme="dark"]{ --bg:#121418; --panel:#16191e; --ink:#eceef2; --muted:#a0a6b1; --line:#2a2e36; --hover:#1f232a; --live:#3ecf97; --at-work:#34d399; --waits:#facc15; --mine:#1c2c47; --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark; }
+:root[data-theme="dark"]{ --bg:#121418; --panel:#16191e; --ink:#eceef2; --muted:#a0a6b1; --line:#2a2e36; --hover:#1f232a; --live:#3ecf97; --at-work:#34d399; --waits:#facc15; --standby:color-mix(in srgb,#a3a3a3 60%,transparent); --mine:#1c2c47; --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark; }
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 var(--sans)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
@@ -252,8 +252,9 @@ button.cpill:hover,button.cpill[aria-expanded="true"]{background:var(--hover)}
 .av.agent{border-radius:25%}.av.user{border-radius:50%}
 /* an agent's state as a border, 2px off the avatar, taking no room (product AgentFrame.tsx): yellow = waiting on you, green = at work.
    The green ones breathe once per beat (ui.js breathe()); --bd puts one drawn during a breath in step with the others */
-.av.waiting:after,.av.working:after{content:"";position:absolute;inset:-4px;box-sizing:border-box;border:2px solid var(--at-work);border-radius:30%;pointer-events:none}
-.av.waiting:after{border-color:var(--waits)}.av.user:after{border-radius:50%}
+/* grey = a session of it is open and does not work (standby); it stands still like the yellow one */
+.av.waiting:after,.av.working:after,.av.standby:after{content:"";position:absolute;inset:-4px;box-sizing:border-box;border:2px solid var(--at-work);border-radius:30%;pointer-events:none}
+.av.waiting:after{border-color:var(--waits)}.av.standby:after{border-color:var(--standby)}.av.user:after{border-radius:50%}
 .agent-beat .av.working:after{animation:breath 2s ease-in-out var(--bd,0ms) 1}
 @keyframes breath{50%{opacity:.4}}
 .tag{font-size:9px;font-weight:600;letter-spacing:.06em;color:var(--muted);flex-shrink:0}
@@ -324,8 +325,9 @@ button.cpill:hover,button.cpill[aria-expanded="true"]{background:var(--hover)}
 .pnote{align-self:flex-end;font-size:11px;color:var(--muted);margin-top:-4px}
 @media (prefers-reduced-motion: reduce){.msg.arrive{animation:none}}
 /* ---------- sessions (card 4bc39a0c, design note ebe93e71; product v0.202.0, then v0.205.0 (card 85aef998): SidebarSessionsView, SessionsOverview, new-tab) ---------- */
-.idlem{color:var(--muted)}
-.sdot.idle{background:none;border:1px solid #d97706;box-sizing:border-box}
+.idlem{color:var(--muted)}.idlem.ask{color:var(--waits)}
+/* a session's dot, the same wherever it is drawn: standby grey, stopped at a choice or permission box yellow, working green */
+.sdot.idle{background:var(--standby)}.sdot.ask{background:var(--waits)}
 /* four view tabs: when the words do not fit (measured, fitVtabs), the unselected ones keep only their icon */
 .vtab{padding:0 6px;box-sizing:border-box}
 .vtabs.tight .vtab-w{flex:0 0 auto}.vtabs.tight .vtab-w.on{flex:1}.vtabs.tight .vtab{padding:0 8px}
@@ -388,7 +390,6 @@ button.ov-fh:hover{background:var(--hover)}
 .ov-ring{position:relative;flex-shrink:0}
 .ov-rm{position:absolute;inset:0;border-radius:30%;background:var(--bg);box-sizing:border-box}
 .ov-rm.you{border-radius:50%}
-.r-idle .ov-rm{border:2px solid color-mix(in srgb,var(--muted) 40%,transparent)}
 .r-ended .ov-rm{border:1.5px dashed color-mix(in srgb,var(--muted) 40%,transparent)}
 .ov-av{position:absolute;left:4px;top:4px}.r-ended .ov-av{opacity:.45}
 .ov-av .av{width:100%;height:100%;font-size:13px}.ov-agent.lone .ov-av .av{font-size:11px}
@@ -410,7 +411,7 @@ button.ov-fh:hover{background:var(--hover)}
 .ov-b1 .t{flex:1 1 0}
 .ov-cli{flex-shrink:0;max-width:120px;height:15px;padding:0 5px;border:1px solid var(--line);border-radius:4px;font-size:9.5px;line-height:13px;color:var(--muted);box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ov-b2{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
-.ov-sd{width:6px;height:6px;border-radius:50%;flex-shrink:0;box-sizing:border-box;border:1px solid #d97706}.ov-sd.run{border:0;background:#10b981}
+.ov-sd{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--standby)}.ov-sd.ask{background:var(--waits)}.ov-sd.run{background:#10b981}
 .ov-cwd{max-width:96px;flex-shrink:0}
 .ov-b3{height:14px;gap:4px;font-size:10px;line-height:14px;color:var(--muted);white-space:nowrap}
 .ov-b3 svg{flex-shrink:0;opacity:.7}.ov-repo{flex-shrink:0;max-width:104px;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
@@ -565,7 +566,7 @@ button.ov-fh:hover{background:var(--hover)}
 .tl-r{display:flex;align-items:flex-start}.tl-r:hover,.tl-r:focus-within{background:var(--hover)}
 .tl-b{flex:1;min-width:0;display:flex;align-items:flex-start;gap:8px;padding:7px 4px 7px 12px;line-height:18px}.tl-b .stab-i{height:18px;align-items:center}.tl-b svg{color:inherit}
 .tl-n{min-width:0;overflow-wrap:anywhere}.tl-x{margin:2px 4px 0 0}.tl :focus-visible{outline-offset:-2px}
-.stab-m{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;opacity:.6}.stab-m.idle{background:#d97706;opacity:1}
+.stab-m{width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;opacity:.6}.stab-m.ask{background:var(--waits);opacity:1}
 /* a session's page */
 .sp{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
 .sp-top{height:36px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 8px 0 12px;border-bottom:1px solid var(--line);background:var(--panel)}

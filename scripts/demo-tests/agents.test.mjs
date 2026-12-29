@@ -138,6 +138,28 @@ test('the demo opens with tester stopped at a permission box and nothing else of
   }
 });
 
+test('a click on an avatar with a yellow border goes to what its row says: the session stopped at a box first, the one waiting longest of several (card e4b6dbec)', () => {
+  const { w } = world('zh');
+  const at = (boxes) => ({ ...w, asking: (r) => Object.keys(boxes).filter((k) => k.split(':')[0] === r.id).map((k) => k.split(':')[1]), waited: (r, id) => boxes[r.id + ':' + id] });
+  // the box is in a conversation that does not wait on you, and is not the latest one of that agent
+  assert.deepEqual(AG.target(at({ 'login-reg:tester': 6 }), 'tester'), { conv: 'login-reg', sess: 'login-reg:tester' });
+  // a box and, elsewhere, a conversation waiting for an answer: the box first
+  assert.deepEqual(AG.target(at({ 'drag:dev': 3 }), 'dev'), { conv: 'drag', sess: 'drag:dev' });
+  // two boxes: the one waiting longest; answered, the next click goes to the other
+  assert.deepEqual(AG.target(at({ 'empty:arch': 2, 'settings:arch': 14 }), 'arch'), { conv: 'settings', sess: 'settings:arch' });
+  assert.deepEqual(AG.target(at({ 'empty:arch': 2 }), 'arch'), { conv: 'empty', sess: 'empty:arch' });
+  // the conversation is over: its box still waits
+  const over = at({ 'dev-old:dev': 9 });
+  assert.deepEqual(AG.target(over, 'dev'), { conv: 'dev-old', sess: 'dev-old:dev' });
+  // an agent with one chat: stopped at a box it goes to the box, else to the chat
+  assert.deepEqual(AG.target(at({ 'alfred:alfred': 1 }), 'alfred'), { conv: 'alfred', sess: 'alfred:alfred' });
+  assert.deepEqual(AG.target(at({}), 'alfred'), { conv: 'alfred' });
+  // no box (answered just before the click, or never one): as before
+  assert.deepEqual(AG.target(at({}), 'tester'), { conv: 'export' });
+  assert.deepEqual(AG.target(at({}), 'dev'), { conv: 'export' });
+  assert.deepEqual(AG.target(at({ 'login-reg:tester': 6 }), AG.NONE), { conv: 'demo' }, 'the row without an agent has no sessions');
+});
+
 test('the border of an avatar: waiting on you wins over at work; neither, none', () => {
   assert.equal(AG.agentMark({ needs: 1, running: 2 }), 'waiting');
   assert.equal(AG.agentMark({ needs: 0, running: 1 }), 'working');

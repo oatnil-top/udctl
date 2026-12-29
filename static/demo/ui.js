@@ -176,7 +176,8 @@ function threadRows(filter, avMax) {
   return l.pinned.map(draw1).join('') + (l.pinned.length && l.rest.length ? '<div class="th-line"></div>' : '') + l.rest.map(draw1).join('');
 }
 /* ---------- the agent list (card 20659489; product components/sidebar/AgentList.tsx, agent-rows.ts): one agent, one row ---------- */
-function W() { return { rows: ROWS, members: MEMBERS, me: ME, runners: runners, asking: askingIn }; }
+function waitedIn(r, id) { var s = (r.sessions || []).filter(function (x) { return x.actor === id && asks(x); })[0]; return s ? s.waited || 0 : 0; }
+function W() { return { rows: ROWS, members: MEMBERS, me: ME, runners: runners, asking: askingIn, waited: waitedIn }; }
 function agentName(id) { return id === AG.NONE ? T.al.none : MEMBERS[id].name; }
 var USERS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870M16 3.130a4 4 0 0 1 0 7.750"/>';
 /* an agents row's avatar with its border; the row without an agent has a round one */
@@ -222,6 +223,9 @@ function agentList() {
 /* where a click on an agent goes, as arguments of go() / openBg() */
 function agentDest(id) {
   var t = AG.target(W(), id);
+  /* stopped at a box: that conversation with its terminal open beside it, where the box is; nothing takes the caret, the
+     terminal is only shown (a click, a new tab and the rail all come through here) */
+  if (t.sess) { S.read[t.conv] = true; return ['thread', { conv: t.conv, under: id, pane: 'stream', sess: t.sess, full: false, menu: false }]; }
   return t.conv ? ['thread', { conv: t.conv, under: id, pane: null, full: false, menu: false }] : t.compose ? ['compose', { to: t.compose }] : ['all'];
 }
 /* one row; opened, it lists the sessions in place. Folded again on every load (product SessionsFold.tsx) */
@@ -840,13 +844,14 @@ function bodyHtml(text) {
 /* under a terminal: a line to type into it, or that it has ended */
 /* a session stopped at a permission box shows the box where its input is; an answer ends the stop: the border, the dot, the word
    and the count all go back together, since each of them reads s.ask (card f452a540) */
+function boxWords(s) { return s.box.opts || [T.boxNo, T.boxYes]; } /* a permission box: deny, allow; a choice box brings its own two */
 function pickBox(key, s) {
   return '<div class="ctl pickbox" role="group" aria-label="' + esc(T.boxAria) + '"><span class="sdot pick"></span><span class="t" style="margin-right:auto">' + esc(s.box.text) + '</span>'
-    + '<button type="button" class="btn" data-act="pickNo" data-k="' + esc(key) + '">' + esc(T.boxNo) + '</button><button type="button" class="btn pri" data-act="pickYes" data-k="' + esc(key) + '">' + esc(T.boxYes) + '</button></div>';
+    + '<button type="button" class="btn" data-act="pickNo" data-k="' + esc(key) + '">' + esc(boxWords(s)[0]) + '</button><button type="button" class="btn pri" data-act="pickYes" data-k="' + esc(key) + '">' + esc(boxWords(s)[1]) + '</button></div>';
 }
 function pick(key, yes) {
   var s = sessOf(key); if (!s || !asks(s) || !s.box) return;
-  var ts = liveStream(key); ['<you>> ' + (yes ? T.boxYes : T.boxNo) + '</you>', yes ? s.box.yes : s.box.no].forEach(function (ln) { ts.lines.push(ln); }); ts.shown = ts.lines.length;
+  var ts = liveStream(key); ['<you>> ' + boxWords(s)[yes ? 1 : 0] + '</you>', yes ? s.box.yes : s.box.no].forEach(function (ln) { ts.lines.push(ln); }); ts.shown = ts.lines.length;
   s.ask = false; draw(); drawWins();
 }
 function termCtl(key, id) {

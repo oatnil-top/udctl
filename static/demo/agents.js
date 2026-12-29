@@ -4,7 +4,7 @@
    agent-switch.ts (what the title of a conversation lists).
    A row here is a conversation of the data: { id, parts, ago (minutes), status, needBy, direct }.
    w (the workspace) = { rows, members, me, runners(row): the agents at work in it, asking(row): those of its agents with a session
-   stopped at a choice or permission box (optional) }.
+   stopped at a choice or permission box (optional), waited(row, id): for how long (optional) }.
    No DOM. ui.js draws what these return; scripts/demo-tests/agents.test.mjs checks them under node. */
 (function (root) {
 'use strict';
@@ -53,9 +53,17 @@ function agentRows(w, pins) {
   return none.last ? rows.concat([none]) : rows;
 }
 
-/* where a click on an agent goes: his one chat; else the conversation waiting on you; else the latest, ended ones
-   included; else a new conversation with it (without an agent: the page of all conversations) */
+/* where a click on an agent goes: what its row says. A session of it stopped at a choice or permission box first, in whatever
+   conversation that is (over or not, its one chat or not), the one waiting longest of several, with sess naming the terminal to
+   open beside it (card e4b6dbec). Else his one chat; else the conversation waiting on you; else the latest, ended ones
+   included; else a new conversation with it (without an agent: the page of all conversations).
+   w.waited(row, id): how long that box has waited, any unit, optional */
 function target(w, id) {
+  var boxes = !w.asking || id === NONE ? [] : w.rows.filter(function (r) { return w.asking(r).indexOf(id) >= 0; });
+  if (boxes.length) {
+    var ago = function (r) { return w.waited ? w.waited(r, id) || 0 : 0; }, b = boxes.slice().sort(function (x, y) { return ago(y) - ago(x); })[0];
+    return { conv: b.id, sess: b.id + ':' + id };
+  }
   var direct = w.rows.filter(function (r) { return r.direct && r.parts.indexOf(id) >= 0; })[0];
   if (direct) return { conv: direct.id };
   var own = latest(threads(w).filter(function (r) { return isUnder(w, r, id); }));

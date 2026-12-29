@@ -183,6 +183,7 @@ test('a session stopped at a choice or permission box is still on standby in eve
     const asks = workspace(lang).D.ROWS.flatMap((r) => r.sessions || []).filter((s) => s.ask);
     assert.deepEqual(asks.map((x) => x.actor), ['arch', 'tester'], lang + ': the starting data shows two, designer (whose conversation waits too) and tester (card f452a540)');
     assert.ok(asks.every((x) => x.idle && !x.run), lang + ': open and not working');
+    assert.ok(asks.every((x) => x.box && x.box.text && x.box.yes && x.box.no && x.waited > 0), lang + ': each has its box to answer and how long it has waited (card e4b6dbec)');
   }
 });
 

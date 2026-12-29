@@ -52,7 +52,7 @@ var T = {
   /* card 20659489: copied from the product v0.212.0, never written here. al = common.json nav.sidebarView.agents (the agent list),
      sw = pages.json conversations.switch (the title switcher), tab = sessionTabs, workspace and main/index.js (session tabs), aq = alfredQuick */
   al: { title: 'Agent', all: function (n) { return '全部 ' + n + ' 个'; }, openPage: '打开 Agent 页：全部 agent、它们的设置、机器', page: 'Agent 页', add: '新增 agent',
-    onlyWaiting: '只看在等你的', noneWaiting: '没有在等你的', waitingMany: function (n) { return n + ' 段等你'; }, running: '在跑', runningMany: function (n) { return n + ' 段在跑'; },
+    onlyWaiting: '只看在等你的', noneWaiting: '没有在等你的', waitingMany: function (n) { return n + ' 段等你'; }, asks: '等你选', asksMany: function (n) { return n + ' 个等你选'; }, asksTip: function (n) { return n + ' 个会话等你选'; }, running: '在跑', runningMany: function (n) { return n + ' 段在跑'; },
     said: function (n, x) { return n + '：' + x; }, none: '没有 agent 的对话', never: '还没说过话' },
   sw: { hint: '点开换一段，或找以前的', label: function (n) { return '和 ' + n + ' 的对话'; }, waitingMore: function (n) { return '还有 ' + n + ' 段等你'; }, goTo: function (c) { return '去「' + c + '」'; }, newWith: function (n) { return '和 ' + n + ' 开新对话'; },
     month: function (d, n, now) { return (d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '年') + (d.getMonth() + 1) + '月' + (n ? '，' + n + ' 段' : ''); },

@@ -142,7 +142,9 @@ function runners(row) {
   return row.status === 'open' ? out : [];
 }
 function othersOf(row) { return row.parts.filter(function (p) { return p !== ME; }); }
-function needTotal() { return threads().filter(needsMe).length; }
+/* what waits on you: conversations, and sessions of your agents stopped at a box, each conversation once (card f452a540) */
+function askingIn(r) { return (r.sessions || []).filter(function (s) { return asks(s) && MEMBERS[s.actor] && MEMBERS[s.actor].owner === ME; }).map(function (s) { return s.actor; }); }
+function needTotal() { return ROWS.filter(function (r) { return (!r.direct && needsMe(r)) || askingIn(r).length > 0; }).length; }
 /* waiting on you first, then the latest activity. Frozen in S.order so the row you just read does not jump under the
    pointer: it is taken again only on entering the view or switching the filter; a conversation born since goes on top */
 function refreshOrder() { S.order = threads().sort(function (a, b) { return (needsMe(b) - needsMe(a)) || (a.ago - b.ago); }).map(function (r) { return r.id; }); }
@@ -174,7 +176,7 @@ function threadRows(filter, avMax) {
   return l.pinned.map(draw1).join('') + (l.pinned.length && l.rest.length ? '<div class="th-line"></div>' : '') + l.rest.map(draw1).join('');
 }
 /* ---------- the agent list (card 20659489; product components/sidebar/AgentList.tsx, agent-rows.ts): one agent, one row ---------- */
-function W() { return { rows: ROWS, members: MEMBERS, me: ME, runners: runners }; }
+function W() { return { rows: ROWS, members: MEMBERS, me: ME, runners: runners, asking: askingIn }; }
 function agentName(id) { return id === AG.NONE ? T.al.none : MEMBERS[id].name; }
 var USERS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870M16 3.130a4 4 0 0 1 0 7.750"/>';
 /* an agents row's avatar with its border; the row without an agent has a round one */
@@ -185,7 +187,10 @@ function curAgent() {
   if (S.view !== 'thread') return null;
   var r = curRow(); return S.under && AG.isUnder(W(), r, S.under) ? S.under : AG.agentOf(W(), r);
 }
-function needWords(r) { return !r.needs ? '' : r.needs === 1 ? T.row.waiting : T.al.waitingMany(r.needs); }
+/* the row writes one thing: stopped at a box first, since that session cannot go on; the hover lists both */
+function convWords(r) { return !r.needs ? '' : r.needs === 1 ? T.row.waiting : T.al.waitingMany(r.needs); }
+function needWords(r) { return r.asks ? (r.asks > 1 ? T.al.asksMany(r.asks) : T.al.asks) : convWords(r); }
+function needTip(r) { return [r.asks ? T.al.asksTip(r.asks) : '', convWords(r)].filter(Boolean).join(T.sep); }
 /* the last thing said, by whom when it was not this agent; its description when nothing was */
 function lastWords(r) {
   if (!r.last) return MEMBERS[r.id].desc || T.al.never;
@@ -204,7 +209,7 @@ function agentRow(r, cur) {
     + (none ? '' : '<button class="al-pin" data-act="agentPin" data-id="' + esc(r.id) + '" aria-pressed="' + r.pinned + '" title="' + esc(pinTip) + '" aria-label="' + esc(pinTip) + '">' + svg(I2.pin, 13) + '</button>') + '</div>';
 }
 function agentList() {
-  var rows = AG.agentRows(W(), S.apins), n = needTotal(), cur = curAgent(), shown = S.sideNeed ? rows.filter(function (r) { return r.needs; }) : rows;
+  var rows = AG.agentRows(W(), S.apins), n = needTotal(), cur = curAgent(), shown = S.sideNeed ? rows.filter(function (r) { return r.needs || r.asks; }) : rows;
   return '<div class="blk"><span class="mu" style="flex-shrink:0">' + esc(T.al.title) + '</span>'
     + (n || S.sideNeed ? '<button class="needbtn" data-act="sideNeed" aria-pressed="' + S.sideNeed + '" title="' + esc(S.sideNeed ? T.showAll : T.al.onlyWaiting) + '"><span class="nd"></span>' + esc(T.waitingChip(n)) + '</button>' : '')
     + '<button class="al-all" data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '" title="' + esc(T.al.openPage) + '"><span class="t">' + esc(T.al.all(myAgents().length)) + '</span>' + svg(I.chev, 11) + '</button>'
@@ -257,7 +262,7 @@ function railConv() {
   var run = SX.runningOf(sessList()).length, cur = curAgent();
   var cell = function (act, body, tip, on) { return '<button class="cell' + (on ? ' on' : '') + '" style="height:32px" ' + act + ' data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + body + '</button>'; };
   return '<div class="rscroll">' + AG.agentRows(W(), S.apins).map(function (r) {
-    var need = needWords(r), tip = [agentName(r.id), need, r.running ? T.runN(r.running) : '', AG.agentMark(r, false, standbyOf(r.id)) === 'standby' ? T.idle : ''].filter(Boolean).join(T.sep);
+    var need = needTip(r), tip = [agentName(r.id), need, r.running ? T.runN(r.running) : '', AG.agentMark(r, false, standbyOf(r.id)) === 'standby' ? T.idle : ''].filter(Boolean).join(T.sep);
     return '<button class="rcell' + (cur === r.id ? ' here' : '') + '" data-act="agent" data-id="' + esc(r.id) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + agentAv(r) + '</button>';
   }).join('')
     + cell('data-act="page" data-p="' + esc(D.PAGE_AGENTS) + '"', svg(IS.bot, 16), T.al.page, S.view === 'home' && S.page === D.PAGE_AGENTS)

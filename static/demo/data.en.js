@@ -53,7 +53,7 @@ var T = {
   /* card 20659489: copied from the product v0.212.0, never written here. al = common.json nav.sidebarView.agents (the agent list),
      sw = pages.json conversations.switch (the title switcher), tab = sessionTabs, workspace and main/index.js (session tabs), aq = alfredQuick */
   al: { title: 'Agent', all: function (n) { return 'All ' + n; }, openPage: 'Open the Agent page: every agent, their settings, machines', page: 'Agent page', add: 'Add an agent',
-    onlyWaiting: 'Only who waits on you', noneWaiting: 'Nobody waits on you', waitingMany: function (n) { return n + ' waiting on you'; }, running: 'Running', runningMany: function (n) { return n + ' running'; },
+    onlyWaiting: 'Only who waits on you', noneWaiting: 'Nobody waits on you', waitingMany: function (n) { return n + ' waiting on you'; }, asks: 'Needs a choice', asksMany: function (n) { return n + ' need a choice'; }, asksTip: function (n) { return pl(n, 'session needs', 'sessions need') + ' a choice'; }, running: 'Running', runningMany: function (n) { return n + ' running'; },
     said: function (n, x) { return n + ': ' + x; }, none: 'Without an agent', never: 'Nothing said yet' },
   sw: { hint: 'Click to switch conversation or find an earlier one', label: function (n) { return 'Conversations with ' + n; }, waitingMore: function (n) { return n + ' more waiting on you'; }, goTo: function (c) { return 'Go to "' + c + '"'; }, newWith: function (n) { return 'New conversation with ' + n; },
     month: function (d, n, now) { return MONTHS_LONG[d.getMonth()] + (d.getFullYear() === now.getFullYear() ? '' : ' ' + d.getFullYear()) + (n ? ', ' + pl(n, 'conversation', 'conversations') : ''); },

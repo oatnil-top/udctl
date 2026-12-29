@@ -113,6 +113,19 @@ test('a page of only ended ones is read past, unless they are unfolded', () => {
   assert.equal(AG.readOlder(ww, 'dev', o, true).read, 12);
 });
 
+test('a session stopped at a choice or permission box makes its agent wait on you: yellow, also while it works; counted once with its conversation (card f452a540)', () => {
+  assert.equal(AG.agentMark({ needs: 0, asks: 1, running: 0 }), 'waiting');
+  assert.equal(AG.agentMark({ needs: 0, asks: 1, running: 2 }, true, true), 'waiting', 'another session of it works');
+  const { w } = world('zh');
+  const none = AG.agentRows(w, []).filter((r) => r.id === 'rel')[0];
+  assert.deepEqual([none.needs, none.asks, none.askOnly], [0, 0, 0], 'a world that says nothing about boxes');
+  const rows = AG.agentRows({ ...w, asking: (r) => (r.id === 'rel' || r.id === 'settings' ? [r.id === 'rel' ? 'rel' : 'arch'] : []) }, []);
+  const rel = rows.filter((r) => r.id === 'rel')[0], arch = rows.filter((r) => r.id === 'arch')[0];
+  assert.deepEqual([rel.needs, rel.asks, rel.askOnly], [0, 1, 1], 'only the box waits');
+  assert.deepEqual([arch.needs, arch.asks, arch.askOnly], [1, 1, 0], 'its conversation waits as well: once');
+  assert.ok(rows.findIndex((r) => r.id === 'rel') < rows.findIndex((r) => r.id === 'tester'), 'sorted with those that wait on you');
+});
+
 test('the border of an avatar: waiting on you wins over at work; neither, none', () => {
   assert.equal(AG.agentMark({ needs: 1, running: 2 }), 'waiting');
   assert.equal(AG.agentMark({ needs: 0, running: 1 }), 'working');

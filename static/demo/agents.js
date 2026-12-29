@@ -3,7 +3,8 @@
    components/conversations/current-agent.ts (whose a conversation is), agent-target.ts (where a click on an agent goes),
    agent-switch.ts (what the title of a conversation lists).
    A row here is a conversation of the data: { id, parts, ago (minutes), status, needBy, direct }.
-   w (the workspace) = { rows, members, me, runners(row): the agents at work in it }.
+   w (the workspace) = { rows, members, me, runners(row): the agents at work in it, asking(row): those of its agents with a session
+   stopped at a choice or permission box (optional) }.
    No DOM. ui.js draws what these return; scripts/demo-tests/agents.test.mjs checks them under node. */
 (function (root) {
 'use strict';
@@ -35,15 +36,18 @@ function agentRows(w, pins) {
     var direct = w.rows.filter(function (r) { return r.direct && r.parts.indexOf(id) >= 0; })[0];
     var own = threads(w).filter(function (r) { return isUnder(w, r, id); });
     var last = direct || latest(own)[0] || null;
+    /* card f452a540: a session stopped at a box waits on you like a conversation does; one whose conversation already waits counts once */
+    var boxes = !w.asking || id === NONE ? [] : (direct ? [direct] : []).concat(own).filter(function (r) { return w.asking(r).indexOf(id) >= 0; });
     return { id: id, last: last, ago: last ? last.ago : Infinity, direct: !!direct,
       needs: own.filter(function (r) { return waitsFor(w, r, id); }).length,
+      asks: boxes.length, askOnly: boxes.filter(function (r) { return !waitsFor(w, r, id); }).length,
       running: (direct ? [direct] : []).concat(own).filter(function (r) { var x = w.runners(r); return id === NONE ? x.length > 0 : x.indexOf(id) >= 0; }).length,
       pinned: pins.indexOf(id) >= 0 };
   };
   var pin = function (r) { return r.pinned ? pins.indexOf(r.id) : Infinity; };
   var by = function (a, b) { return a === b ? 0 : a < b ? -1 : 1; };
   var rows = ids.map(rowOf).sort(function (a, b) {
-    return (b.direct - a.direct) || by(pin(a), pin(b)) || ((b.needs > 0) - (a.needs > 0)) || by(a.ago, b.ago);
+    return (b.direct - a.direct) || by(pin(a), pin(b)) || ((b.needs + b.asks > 0) - (a.needs + a.asks > 0)) || by(a.ago, b.ago);
   });
   var none = rowOf(NONE);
   return none.last ? rows.concat([none]) : rows;
@@ -60,9 +64,9 @@ function target(w, id) {
 }
 
 /* the border of an agent's avatar, one rule for the sidebar, the rail and the overview: yellow while something of it waits on
-   you, else green while it works, else grey while a session of it is open and does not work (standby, product card 90bed506), else
+   you (a conversation, or a session stopped at a choice or permission box), else green while it works, else grey while a session of it is open and does not work (standby, product card 90bed506), else
    none (product agentMark). r: its agentRows() row, if it has one; atWork: a session of it works; standby: one is open on standby */
-function agentMark(r, atWork, standby) { return r && r.needs ? 'waiting' : atWork || (r && r.running) ? 'working' : standby ? 'standby' : ''; }
+function agentMark(r, atWork, standby) { return r && (r.needs || r.asks) ? 'waiting' : atWork || (r && r.running) ? 'working' : standby ? 'standby' : ''; }
 
 /* what the title lists: pinned, waiting, then a week's activity or at work; the rest by month, newest first; those that are
    over apart, pinned ones too. Read page by page from the newest (o.read rows so far); pins, what waits and the open one

@@ -34,6 +34,8 @@ A year is billed as ten months, so two months are on us. Prices are in US dollar
 
 **[Contact us for a license](/contact)**
 
+Beta testers can get the Team license free forever: give feedback on GitHub, and it is yours once we confirm with a reply. [How it works](/beta)
+
 ## A band, not a headcount
 
 Each license covers a size band at one flat price. Going from 4 people to 20 costs exactly nothing; only crossing into the next band changes the number. Your bill never grows because someone joined.

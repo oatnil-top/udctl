@@ -156,6 +156,17 @@ const config: Config = {
     colorMode: {
       respectPrefersColorScheme: true,
     },
+    // The beta offer on top of every page. The words, in both languages, are in
+    // src/data/beta.ts and drawn by src/theme/AnnouncementBar/Content; `content` below is
+    // required by the theme but not shown. A new id shows the bar again to people who
+    // closed it. To take the bar down, delete this block.
+    announcementBar: {
+      id: 'beta-2026-12',
+      content: 'Beta testers wanted. See /beta.',
+      backgroundColor: '#f0ede4',
+      textColor: '#141413',
+      isCloseable: true,
+    },
     navbar: {
       title: 'udctl',
       logo: {

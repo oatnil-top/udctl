@@ -1,0 +1,15 @@
+/* The bar is 30px high from 997px up (theme default), so the words must stay on one line there. */
+.content {
+  padding: 5px 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+.content a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}

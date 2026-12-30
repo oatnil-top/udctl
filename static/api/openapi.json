@@ -7,15 +7,12 @@
     "info": {
         "description": "A comprehensive personal management backend API for authentication, invite codes, expenses, budgets, and more.",
         "title": "UnDercontrol Backend API",
-        "termsOfService": "https://undercontrol.com/terms",
         "contact": {
             "name": "API Support",
-            "url": "https://undercontrol.com/support",
-            "email": "support@undercontrol.com"
+            "url": "https://udctl.com/contact/"
         },
         "license": {
-            "name": "Proprietary",
-            "url": "https://undercontrol.com/license"
+            "name": "Proprietary"
         },
         "version": "1.0"
     },
@@ -9966,7 +9963,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Groups of threads on cards the caller can read, by member (each thread under every writer but the caller; only_me for threads nobody else wrote in, a direct answer included) or by card (no_card for app conversations). Order: groups with a thread waiting on the caller first, then newest activity, ties by key; only_me and no_card last. Counts are aggregated by the database. With keys, exactly those groups in that order, a key with no thread coming back with open 0, and no paging. no_agent (by member: threads with no agent taking part, the caller's own included) is returned only when named in keys and is not counted in total_groups.",
+                "description": "Groups of threads on cards the caller can read, by member (each thread under every writer but the caller; only_me for threads nobody else wrote in, a direct answer included) or by card (no_card for app conversations). Order: groups with a thread waiting on the caller first, then newest activity, ties by key; only_me and no_card last. Counts are aggregated by the database. With keys, exactly those groups in that order, a key with no thread coming back with open 0, and no paging. no_agent (by member: threads with no agent taking part, the caller's own included) is returned only when named in keys, or beside the first page as no_agent when with_no_agent asks, and is not counted in total_groups.",
                 "produces": [
                     "application/json"
                 ],
@@ -10016,6 +10013,12 @@
                         "collectionFormat": "multi",
                         "description": "Fetch exactly these groups (user:\u003cid\u003e, task:\u003cid\u003e, only_me, no_card, no_agent)",
                         "name": "keys",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "By member, without keys: the first page also brings the no_agent group, as no_agent",
+                        "name": "with_no_agent",
                         "in": "query"
                     }
                 ],
@@ -10218,7 +10221,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Every session ever bound to the thread rooted at rootCommentId, ended ones included, oldest first by started_at (the creation time for a session that never started). Each row says whose it is (owner), who started it (actor), the thread's name (title: the root comment's title, empty when unnamed, the same on every row; not the session's card) and root_message (the root's content, cut as GET /conversations/{rootCommentId} cuts it), where it runs, its status and start/end. muted is the thread-unsubscribe tombstone; muted sessions are listed. A session belonging to another person is listed with viewable=false and why_not=not_owner: its output is not reachable. Read-scoped: any thread on a card the caller can read; a missing root, a reply id, or a card the caller cannot read is 404 CONVERSATION_NOT_FOUND.",
+                "description": "Every session ever bound to the thread rooted at rootCommentId, ended ones included, oldest first by when each was made. started_at is the creation time for a session that never started. Each row says whose it is (owner), who started it (actor), the thread's name (title: the root comment's title, empty when unnamed, the same on every row; not the session's card) and root_message (the root's content, cut as GET /conversations/{rootCommentId} cuts it), where it runs, its status and start/end. muted is the thread-unsubscribe tombstone; muted sessions are listed. A session belonging to another person is listed with viewable=false and why_not=not_owner: its output is not reachable. Read-scoped: any thread on a card the caller can read; a missing root, a reply id, or a card the caller cannot read is 404 CONVERSATION_NOT_FOUND.",
                 "produces": [
                     "application/json"
                 ],
@@ -27729,6 +27732,33 @@
                 }
             }
         },
+        "github_com_undercontrol_backend_internal_adapter_web_conversation.SessionAtBoxDTO": {
+            "type": "object",
+            "properties": {
+                "agent_user_id": {
+                    "type": "string"
+                },
+                "counted": {
+                    "description": "Counted: a conversation it is in is one of needs_me_total; false is a wait beside those.",
+                    "type": "boolean"
+                },
+                "root_comment_id": {
+                    "description": "RootCommentID is the conversation to answer it in, not resolved; absent when it is in none.",
+                    "type": "string"
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "waiting_kind": {
+                    "type": "string",
+                    "enum": [
+                        "permission",
+                        "choice",
+                        "unknown"
+                    ]
+                }
+            }
+        },
         "github_com_undercontrol_backend_internal_adapter_web_conversation.TreeGroupDTO": {
             "type": "object",
             "properties": {
@@ -27774,6 +27804,10 @@
                 "needs_me": {
                     "type": "integer"
                 },
+                "needs_reply": {
+                    "description": "NeedsReply: of needs_me, the threads that wait for words of the caller; the others only have a session at a box.",
+                    "type": "integer"
+                },
                 "open": {
                     "type": "integer"
                 },
@@ -27793,6 +27827,7 @@
                     "type": "integer"
                 },
                 "running": {
+                    "description": "Running: the sessions at work in the group's conversations right now, each once however many of them it is in.",
                     "type": "integer"
                 },
                 "unanswered": {
@@ -27827,6 +27862,21 @@
                 },
                 "next_cursor": {
                     "type": "string"
+                },
+                "no_agent": {
+                    "description": "NoAgent is the no_agent group, open 0 when it has no thread; only on the first page with with_no_agent.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_conversation.TreeGroupDTO"
+                        }
+                    ]
+                },
+                "sessions_at_box": {
+                    "description": "SessionsAtBox: the caller's sessions that an agent runs and that stopped at a box in their terminal for the caller to choose, in a conversation or not, the longest waiting first. By member, on the first page without keys; else absent.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_conversation.SessionAtBoxDTO"
+                    }
                 },
                 "total_groups": {
                     "description": "TotalGroups is how many groups the paged list has in all (only_me and no_card included, no_agent not).",
@@ -28012,6 +28062,10 @@
         "github_com_undercontrol_backend_internal_adapter_web_todolist.CommentResponseDTO": {
             "type": "object",
             "properties": {
+                "about_agent_id": {
+                    "description": "AboutAgentID: of a notice udctl signs itself (created_by \"system\"), the user id of the agent it\nis about; absent otherwise. A failed start goes away once that agent, and no other, has answered\n(card f7d4a10d).",
+                    "type": "string"
+                },
                 "anchor_target": {
                     "type": "string"
                 },
@@ -28060,6 +28114,13 @@
                             "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_todolist.CommentRunAsDTO"
                         }
                     ]
+                },
+                "said_to": {
+                    "description": "SaidTo is which agents the comment goes to, on a create or reply that sent want_said_to; empty\nwhen it goes to nobody. Absent when not asked, or when it could not be told.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_todolist.SaidToDTO"
+                    }
                 },
                 "status": {
                     "type": "string"
@@ -28199,6 +28260,10 @@
         "github_com_undercontrol_backend_internal_adapter_web_todolist.RecentCommentDTO": {
             "type": "object",
             "properties": {
+                "about_agent_id": {
+                    "description": "AboutAgentID: of a notice udctl signs itself (created_by \"system\"), the user id of the agent it\nis about; absent otherwise. A failed start goes away once that agent, and no other, has answered\n(card f7d4a10d).",
+                    "type": "string"
+                },
                 "anchor_target": {
                     "type": "string"
                 },
@@ -28247,6 +28312,13 @@
                             "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_todolist.CommentRunAsDTO"
                         }
                     ]
+                },
+                "said_to": {
+                    "description": "SaidTo is which agents the comment goes to, on a create or reply that sent want_said_to; empty\nwhen it goes to nobody. Absent when not asked, or when it could not be told.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_undercontrol_backend_internal_adapter_web_todolist.SaidToDTO"
+                    }
                 },
                 "status": {
                     "type": "string"
@@ -28309,6 +28381,28 @@
                 },
                 "totalPages": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_undercontrol_backend_internal_adapter_web_todolist.SaidToDTO": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "description": "AgentID and Name are absent for an agent that listens to the thread and that the caller may not use.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State: going; waiting: held back for now, its machine is away or it is still starting; not_sent;\nlistening: one that the caller may not use, whatever becomes of the comment.",
+                    "type": "string",
+                    "enum": [
+                        "going",
+                        "waiting",
+                        "not_sent",
+                        "listening"
+                    ]
                 }
             }
         },
@@ -32952,6 +33046,52 @@
                 }
             }
         },
+        "internal_adapter_web_conversation.SessionAtBoxDTO": {
+            "type": "object",
+            "properties": {
+                "agent_user_id": {
+                    "type": "string"
+                },
+                "counted": {
+                    "description": "Counted: a conversation it is in is one of needs_me_total; false is a wait beside those.",
+                    "type": "boolean"
+                },
+                "root_comment_id": {
+                    "description": "RootCommentID is the conversation to answer it in, not resolved; absent when it is in none.",
+                    "type": "string"
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "waiting_kind": {
+                    "type": "string",
+                    "enum": [
+                        "permission",
+                        "choice",
+                        "unknown"
+                    ]
+                }
+            }
+        },
+        "internal_adapter_web_conversation.SessionProgressDTO": {
+            "type": "object",
+            "properties": {
+                "message_id": {
+                    "description": "MessageID is the message it stands under; empty is after the last one the session has (it has answered and works on): what is held stands below the line.",
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "starting",
+                        "reading",
+                        "answering",
+                        "asking",
+                        "unreachable"
+                    ]
+                }
+            }
+        },
         "internal_adapter_web_conversation.ThreadSessionDTO": {
             "type": "object",
             "properties": {
@@ -32989,12 +33129,20 @@
                 "owner_name": {
                     "type": "string"
                 },
+                "progress": {
+                    "description": "Progress is how far the session is with what was said in this thread, for one line under that message; absent when there is nothing to say. Clients show it and work out nothing from the status.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_adapter_web_conversation.SessionProgressDTO"
+                        }
+                    ]
+                },
                 "root_message": {
                     "description": "RootMessage is the thread root's content, cut exactly as GET /conversations/{rootCommentId} cuts root_message; the client names an unnamed thread from it with the same function as the conversation list.",
                     "type": "string"
                 },
                 "runtime": {
-                    "description": "Runtime is daemon or server; DaemonName the machine (alias, else machine name), empty for server sessions.",
+                    "description": "Runtime is daemon or server; DaemonName the machine (alias, else machine name), empty for server sessions, and for a reader who neither owns the session nor may use its agent.",
                     "type": "string",
                     "enum": [
                         "daemon",
@@ -33096,6 +33244,10 @@
                 "needs_me": {
                     "type": "integer"
                 },
+                "needs_reply": {
+                    "description": "NeedsReply: of needs_me, the threads that wait for words of the caller; the others only have a session at a box.",
+                    "type": "integer"
+                },
                 "open": {
                     "type": "integer"
                 },
@@ -33115,6 +33267,7 @@
                     "type": "integer"
                 },
                 "running": {
+                    "description": "Running: the sessions at work in the group's conversations right now, each once however many of them it is in.",
                     "type": "integer"
                 },
                 "unanswered": {
@@ -33149,6 +33302,21 @@
                 },
                 "next_cursor": {
                     "type": "string"
+                },
+                "no_agent": {
+                    "description": "NoAgent is the no_agent group, open 0 when it has no thread; only on the first page with with_no_agent.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_adapter_web_conversation.TreeGroupDTO"
+                        }
+                    ]
+                },
+                "sessions_at_box": {
+                    "description": "SessionsAtBox: the caller's sessions that an agent runs and that stopped at a box in their terminal for the caller to choose, in a conversation or not, the longest waiting first. By member, on the first page without keys; else absent.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_conversation.SessionAtBoxDTO"
+                    }
                 },
                 "total_groups": {
                     "description": "TotalGroups is how many groups the paged list has in all (only_me and no_card included, no_agent not).",
@@ -40381,6 +40549,10 @@
         "internal_adapter_web_todolist.CommentResponseDTO": {
             "type": "object",
             "properties": {
+                "about_agent_id": {
+                    "description": "AboutAgentID: of a notice udctl signs itself (created_by \"system\"), the user id of the agent it\nis about; absent otherwise. A failed start goes away once that agent, and no other, has answered\n(card f7d4a10d).",
+                    "type": "string"
+                },
                 "anchor_target": {
                     "type": "string"
                 },
@@ -40429,6 +40601,13 @@
                             "$ref": "#/definitions/internal_adapter_web_todolist.CommentRunAsDTO"
                         }
                     ]
+                },
+                "said_to": {
+                    "description": "SaidTo is which agents the comment goes to, on a create or reply that sent want_said_to; empty\nwhen it goes to nobody. Absent when not asked, or when it could not be told.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_todolist.SaidToDTO"
+                    }
                 },
                 "status": {
                     "type": "string"
@@ -40537,6 +40716,10 @@
                 },
                 "quoted_text": {
                     "type": "string"
+                },
+                "want_said_to": {
+                    "description": "WantSaidTo: answer with said_to.",
+                    "type": "boolean"
                 }
             }
         },
@@ -40646,6 +40829,10 @@
                 },
                 "only_mentioned": {
                     "description": "OnlyMentioned: deliver this reply to the members it mentions only: no thread\nbroadcast. The conversation page's 「Send to」 row sends it\nwhen an agent is switched off for this message (card 2f67cb40). Absent = false,\nso the CLI, IM bridges and older clients route as before.",
+                    "type": "boolean"
+                },
+                "want_said_to": {
+                    "description": "WantSaidTo: same as CreateCommentDTO.WantSaidTo.",
                     "type": "boolean"
                 }
             }
@@ -41323,6 +41510,10 @@
         "internal_adapter_web_todolist.RecentCommentDTO": {
             "type": "object",
             "properties": {
+                "about_agent_id": {
+                    "description": "AboutAgentID: of a notice udctl signs itself (created_by \"system\"), the user id of the agent it\nis about; absent otherwise. A failed start goes away once that agent, and no other, has answered\n(card f7d4a10d).",
+                    "type": "string"
+                },
                 "anchor_target": {
                     "type": "string"
                 },
@@ -41371,6 +41562,13 @@
                             "$ref": "#/definitions/internal_adapter_web_todolist.CommentRunAsDTO"
                         }
                     ]
+                },
+                "said_to": {
+                    "description": "SaidTo is which agents the comment goes to, on a create or reply that sent want_said_to; empty\nwhen it goes to nobody. Absent when not asked, or when it could not be told.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_adapter_web_todolist.SaidToDTO"
+                    }
                 },
                 "status": {
                     "type": "string"
@@ -41444,6 +41642,28 @@
             "properties": {
                 "status": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_adapter_web_todolist.SaidToDTO": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "description": "AgentID and Name are absent for an agent that listens to the thread and that the caller may not use.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State: going; waiting: held back for now, its machine is away or it is still starting; not_sent;\nlistening: one that the caller may not use, whatever becomes of the comment.",
+                    "type": "string",
+                    "enum": [
+                        "going",
+                        "waiting",
+                        "not_sent",
+                        "listening"
+                    ]
                 }
             }
         },
@@ -43144,6 +43364,15 @@
                         {
                             "$ref": "#/definitions/internal_adapter_web_workspace.SessionViewThreadDTO"
                         }
+                    ]
+                },
+                "waiting_kind": {
+                    "description": "WaitingKind is what an awaiting_input session has stopped for in its terminal, for the user to answer; absent when it just finished speaking and in every other status.",
+                    "type": "string",
+                    "enum": [
+                        "permission",
+                        "choice",
+                        "unknown"
                     ]
                 },
                 "working": {

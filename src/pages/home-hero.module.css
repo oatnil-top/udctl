@@ -278,7 +278,7 @@
    first screen. The 1000px floor is what the English row one needs. */
 @container (min-width: 1000px) {
   .body {
-    --demo-h: clamp(540px, 100svh - 216px, 800px);
+    --demo-h: clamp(540px, 100svh - 216px - 30px, 800px); /* 30px = announcement bar; drop it with the bar */
     --stage: min(100%, max(1000px, var(--demo-h) * 1.64));
     padding-top: 28px;
   }

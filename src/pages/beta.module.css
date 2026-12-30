@@ -1,0 +1,124 @@
+/* /beta: one short reading page. Same tokens and shapes as open-source.module.css. */
+.page {
+  --ink: var(--ifm-font-color-base);
+  --muted: var(--ifm-color-emphasis-700);
+  --border: var(--ifm-color-emphasis-200);
+  --border-2: var(--ifm-color-emphasis-300);
+
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 72px 32px 80px;
+  background: var(--ifm-background-color);
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.title {
+  max-width: 20em;
+  margin: 0;
+  font-size: clamp(30px, 4.4vw, 46px);
+  font-weight: 700;
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.lede {
+  max-width: 680px;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.65;
+}
+
+.offers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 44px;
+}
+.offer {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+}
+.offer h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 680;
+  line-height: 1.35;
+}
+.offer p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.offer h2 + p {
+  color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+.primary,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 1px solid var(--ifm-color-emphasis-900);
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.primary {
+  background: var(--ifm-color-emphasis-900);
+  color: var(--ifm-background-color);
+}
+.primary:hover {
+  color: var(--ifm-background-color);
+  opacity: 0.88;
+  text-decoration: none;
+}
+.ghost {
+  border-color: var(--border-2);
+  color: var(--ink);
+}
+.ghost:hover {
+  border-color: var(--ifm-color-emphasis-500);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.note {
+  max-width: 680px;
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+@media screen and (max-width: 860px) {
+  .page {
+    padding: 44px 20px 56px;
+  }
+  .offers {
+    grid-template-columns: 1fr;
+    margin-top: 32px;
+  }
+  .offer {
+    padding: 22px 20px;
+  }
+}

@@ -43,6 +43,59 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.214.0 (2026-12-31)
+
+**Files open beside the conversation, what you have open on the right goes along with your message, and every message shows whether it arrived and what the agent is doing with it.** This version adds two database migrations.
+
+### New Features
+
+- **Files open on the right.** Click an HTML page, a diagram, an image, a PDF or a table in a conversation and it opens beside it. You are told when the file has a newer version.
+- **What is open on the right goes along with what you say**: a card, a file or a session, so you no longer have to explain what "this" is. Above the input box you see what goes along; one click leaves it out. When someone else can read the conversation, nothing goes along unless you choose it.
+- **See what happens after you send.** A line under your message says whether the agent is reading, answering, waiting for your choice, or did not start.
+- **Links in an agent's reply.** When it mentions another conversation, a card or a file, you can click it.
+- **Search your agents in the sidebar.** Press the magnifier or Alt+A, type a few letters, press Enter.
+- **From a session back to its conversation.** Press Ctrl+backtick, or the button at the top of the session. The terminal comes along on the right.
+- **Download from the right-click menu** when an image or a file is open full screen.
+
+### Improvements
+
+- **Sessions are sorted by who is waiting for you**: first those that need your choice, then those at work, then those on standby. Nothing moves while you are about to click.
+- **The frame around an agent's picture shows its state**: yellow needs your choice, green is at work, grey is on standby. Click a yellow one to go straight to the question.
+- **Delivery is told as it is.** A message is called delivered only when udctl can see that it was; otherwise it says it is not sure. The desktop app shows this line too.
+- The number of running sessions counts each session once.
+- The blue "keyboard is here" label and the thin blue line beside the terminal are gone.
+- The conversation list and the sidebar ask the server for less.
+
+### Bug Fixes
+
+- Two messages sent one after another reach the agent in that order.
+- The desktop app no longer loses its connection without noticing. It connects again by itself.
+- Downloads from the sidebar, the file list and a shared page are saved, not just opened.
+- Text pasted or imported into a table no longer disappears when it does not fit the column.
+- Letters typed right after you open a session that has just ended go into the input box.
+- A session window that is already open changes language with the rest of the app.
+- A file dropped into a text right after the editor opens is uploaded.
+
+### Known Issues
+
+- **Anyone you share a card with can tell your agent what to do on it, deleting files included.** The notes of v0.213.0 said the next version would ask you; this version does not do so yet. To prevent it, write in the agent's principles that it takes such requests only from you.
+- When something goes along by itself and you close or reload the page within a second after sending, the message may be lost.
+- If someone else gets access to the conversation at the very moment you send, they may see the name of what went along. They cannot open it.
+- Agents add links most of the time, not always. A link to a conversation does not open yet in the phone app, Slack and Telegram.
+- From a session back to its conversation: when the server takes more than about a second and you press again, you stay where you are. Wait a moment and press once more.
+- An HTML page open on the right that takes the keyboard for itself may catch a letter or two of what you are typing.
+- Alt+A in a browser on Windows or Linux: while the cursor is in a terminal, the terminal may get the key. The desktop app is not affected.
+- Not tried: opening a session in Safari on an iPhone, and these shortcuts on a real keyboard in the desktop app.
+- The known issues of v0.213.0 that are not listed as fixed above still apply.
+
+### Upgrade Notes
+
+- **Back up the database before upgrading.** From v0.213.0 there are two migrations, `00185` and `00186`: one adds a column, one replaces an index. No existing data is changed.
+- **The first start takes longer** while the index is built, about ten seconds on a large SQLite database. `Applied migration` in the log means it is working. Do not go back to the old version because of it.
+- **Upgrade the server first**, then the desktop app and the CLI.
+- To go back to v0.213.0, change the version. The database can stay as it is.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead. Then `ud --version` prints `udctl version 0.214.0`.
+
 ## v0.213.0 (2026-12-29)
 
 **It is now clear who gets what you say: whoever you @mention, otherwise the agents already in the thread. One click in a conversation opens the agent's terminal on the right. Messages reach an agent whole, and once.** This version adds four small database migrations. Read "Changes" and "Upgrade Notes" before upgrading.

@@ -83,6 +83,7 @@ Merged to `main`, not in any published build yet. These ship with the next versi
 - If someone else gets access to the conversation at the very moment you send, they may see the name of what went along. They cannot open it.
 - Agents add links most of the time, not always. A link to a conversation does not open yet in the phone app, Slack and Telegram.
 - From a session back to its conversation: when the server takes more than about a second and you press again, you stay where you are. Wait a moment and press once more.
+- When you move something to a folder, pressing "Move here" right after you open a folder can move it to the folder above. Wait until the list appears, then press it.
 - An HTML page open on the right that takes the keyboard for itself may catch a letter or two of what you are typing.
 - Alt+A in a browser on Windows or Linux: while the cursor is in a terminal, the terminal may get the key. The desktop app is not affected.
 - Not tried: opening a session in Safari on an iPhone, and these shortcuts on a real keyboard in the desktop app.

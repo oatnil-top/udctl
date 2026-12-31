@@ -4,18 +4,18 @@
  *
  * Wide (hero >= 1000px): row one is headline + subtitle left, buttons + fine
  * line right; row two is only the "full window" link; row three is the playable
- * demo (an iframe of static/demo); the seven tiles sit under it. 700-1000px
+ * demo (an iframe of static/demo), and the page ends there. 700-1000px
  * stacks row one centred; under 700px is the phone layout at the end.
  *
  * This replaces the earlier copy-of-a-reference-screen layout (d9f0567c): do not
  * restore its measured ratios. Kept from it: the colour variables, the Jost
- * headline, the button shape and the tiles. Sizes stay shares of the hero's own
- * width (cqw), capped at --shot — except the wide rows above the tiles (ud card
+ * headline and the button shape. Sizes stay shares of the hero's own
+ * width (cqw), capped at --shot — except the wide rows (ud card
  * 3bfcd50e): the "stage" width there is derived from the demo height, and their
  * type is px.
  *
- * The hero paints its own near-black world and does NOT follow the site theme
- * — it is the same screen in light and dark mode, and so is the demo inside it.
+ * The hero follows the site's light/dark mode (owner, 2026-12-31; until then it was
+ * dark in both). The demo inside does the same by itself, see static/demo/app.html.
  */
 
 .hero {
@@ -26,64 +26,43 @@
   margin: 0 auto;
 
   --shot: 1440px;
-  --d-bg: #141413;
-  --d-hair: #2b2a27;
-  --d-cream: #f0ede4;
-  --d-gray: #8d8b84;
-  --d-faint: #78756e;
-  --d-tile: #1c1b19;
-  --d-tileline: #312f2b;
-  --d-tilelabel: #c7c4bc;
-  --d-btn2: #33322e;
-
-  background: var(--d-bg);
-  color: var(--d-cream);
+  background: var(--h-bg);
+  color: var(--h-ink);
 }
 
-/* The dark band itself is full-bleed; only the content inside is capped. */
+/* The ground is full-bleed; only the content inside is capped. */
 .heroBleed {
-  background: #141413;
+  --h-bg: #ffffff;
+  --h-ink: #141413;
+  --h-gray: #5f5d57;
+  --h-faint: #706d66;
+  --h-line: #d9d6cd;
+  --h-since: #3d3b37;
+  --h-btn: #141413;
+  --h-btnink: #f0ede4;
+  --h-btn2: #efede6;
+  --h-demo: #ffffff;
+
+  background: var(--h-bg);
 }
-
-/* ---------------------------------------------------------------------------
-   Dark mode: the first screen stops being a BAND and becomes the page.
-   (ud task 8496fc04, master 2026-08-29 「兼容 light 和 dark 两种配色」.)
-
-   This is arithmetic, not taste. The hero paints its own near-black world and
-   deliberately does not follow the theme, so its fill is #141413 in both
-   modes. Against the grounds it actually sits on:
-
-     light  page #ffffff        vs band #141413 = 18.43:1   — unmistakable
-     dark   homepage #0c0c0c    vs band #141413 =  1.06:1   — invisible
-     dark   doc page #0f0f0f    vs band #141413 =  1.04:1   — invisible
-
-   And no colour value rescues it. Pushing the ground down to #060606 gives
-   1.10:1; lifting the band to #1c1b19 gives 1.11:1. To reach the WCAG 3:1
-   non-text ratio against #141413 the neighbouring surface has to be about
-   #626262 — a mid grey, which in a dark theme is a card, not a page ground.
-   Two near-blacks cannot be separated by luminance; that is the shape of the
-   sRGB curve at the bottom, not a palette choice.
-
-   So in dark mode the question stops being "how is the band distinguished"
-   and becomes "where does the first screen END" — and that is carried by a
-   line. This is not a workaround invented here: the seven tiles inside the
-   band are already read this way today, their fill contributing only 1.07:1
-   against it while their 1px border carries the whole shape.
-
-   The line is #4a4741 (2.11:1 against the dark homepage ground) — the same
-   value the tiles already use on hover. It does NOT meet 3:1 and is not
-   claimed to: 3:1 governs visual information required to identify a UI
-   component, and this is a decorative section boundary. That reading is ours
-   and has not been checked against the spec text — see the task's
-   「没证到什么」 column, which stays.
-   --------------------------------------------------------------------------- */
 [data-theme='dark'] .heroBleed {
-  border-bottom: 1px solid #4a4741;
+  --h-bg: #141413;
+  --h-ink: #f0ede4;
+  --h-gray: #8d8b84;
+  --h-faint: #78756e;
+  --h-line: #312f2b;
+  --h-since: #c7c4bc;
+  --h-btn: #f0ede4;
+  --h-btnink: #141413;
+  --h-btn2: #33322e;
+  --h-demo: #121418;
 }
 
+/* The hero's ground and the footer's are nearly the same in both modes: the footer's
+   own top border shows where the screen ends, so nothing is drawn here. */
 .body {
   text-align: center;
-  padding: 8.4cqw 4cqw 0;
+  padding: 8.4cqw 4cqw 40px;
 }
 
 /* Jost ExtraLight 200 — candidate C, chosen by master 2026-08-29 out of three
@@ -100,14 +79,14 @@
   font-size: 7.9cqw;
   line-height: 1.04;
   letter-spacing: -0.006em;
-  color: var(--d-cream);
+  color: var(--h-ink);
   margin: 0;
 }
 
 .sub {
   font-size: 1.92cqw;
   line-height: 1.42;
-  color: var(--d-gray);
+  color: var(--h-gray);
   margin: 2.2cqw auto 0;
   max-width: 57cqw;
   font-weight: 400;
@@ -135,11 +114,11 @@
 }
 .ctaPrimary {
   composes: cta;
-  background: var(--d-cream);
-  color: #141413;
+  background: var(--h-btn);
+  color: var(--h-btnink);
 }
 .ctaPrimary:hover {
-  color: #141413;
+  color: var(--h-btnink);
 }
 /* The reference puts an Apple mark on this button. Ours is a drawn download
    arrow: Apple forbids third parties from using the Apple logo without an
@@ -147,11 +126,11 @@
    there is no version of that button we may ship. */
 .ctaSecondary {
   composes: cta;
-  background: var(--d-btn2);
-  color: var(--d-cream);
+  background: var(--h-btn2);
+  color: var(--h-ink);
 }
 .ctaSecondary:hover {
-  color: var(--d-cream);
+  color: var(--h-ink);
 }
 .cta svg {
   width: 1.45cqw;
@@ -161,12 +140,12 @@
 
 .fine {
   font-size: 1.18cqw;
-  color: var(--d-faint);
+  color: var(--h-faint);
   margin: 1.6cqw 0 0;
 }
 
 .fineSince {
-  color: var(--d-tilelabel);
+  color: var(--h-since);
   white-space: nowrap;
 }
 
@@ -176,99 +155,25 @@
   margin: 28px 0 12px;
 }
 .demoLink a {
-  color: var(--d-gray);
+  color: var(--h-gray);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .demoLink a:hover {
-  color: var(--d-cream);
+  color: var(--h-ink);
 }
 /* No shadow, no fake window chrome: the demo's ground is nearly the hero's, so
-   the hairline is what gives it a shape (same as the tiles). */
+   the hairline is what gives it a shape. */
 .demoFrame {
   display: block;
   width: 100%;
   height: clamp(540px, 100svh - 330px, 700px);
-  border: 1px solid var(--d-tileline);
+  border: 1px solid var(--h-line);
   border-radius: 12px;
-  background: #121418;
-}
-
-/* Seven tiles, not eight. The reference has eight; ours come from the platform
-   census on the download page (four surfaces you install onto, three tools that
-   reach in) and there is no eighth. Splitting "Chat apps" into Telegram and
-   Discord would reach eight and both are real — but that regrouping belongs to
-   the download page's census, and doing it here would be padding to a round
-   number. Seven centres fine on this grid. */
-.waysLabel {
-  font-size: 1.22cqw;
-  color: var(--d-gray);
-  margin: 6.4cqw 0 0;
-  text-align: center;
-}
-.tiles {
-  display: flex;
-  justify-content: center;
-  gap: 0.8cqw;
-  margin: 1.5cqw 0 0;
-  flex-wrap: wrap;
-  padding-bottom: 6.2cqw;
-  list-style: none;
-}
-.tile {
-  width: 6.4cqw;
-  height: 6.5cqw;
-  border-radius: 0.6cqw;
-  background: var(--d-tile);
-  border: 1px solid var(--d-tileline);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6cqw;
-  color: var(--d-tilelabel);
-  text-decoration: none;
-}
-.tile:hover {
-  border-color: #4a4741;
-  color: var(--d-cream);
-  text-decoration: none;
-}
-.tileIcon {
-  width: 1.85cqw;
-  height: 1.85cqw;
-  color: var(--d-cream);
-  opacity: 0.92;
-}
-.tileLabel {
-  font-size: 0.95cqw;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-/* The agent-onboarding pill. The reference's first screen has no counterpart,
-   so copying the screen means this no longer fits above the fold — it now sits
-   immediately below it. That is the price of "完全模仿" and it is a real loss:
-   it went from first-glance to one scroll away. */
-.agentRow {
-  border-top: 1px solid #262626;
-  padding: 34px 24px 40px;
-  text-align: center;
-}
-
-/* In dark mode the boundary above this row is now drawn by .heroBleed, and
-   two hairlines one pixel apart read as a smudge rather than an edge. One
-   boundary, not two. */
-[data-theme='dark'] .agentRow {
-  border-top-color: transparent;
-}
-.agentLabel {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #8a8a8a;
-  margin: 0 0 12px;
+  background: var(--h-demo);
+  /* Until the demo's own page is there the frame is see-through, so it shows the line above
+     and never a white flash in dark mode. It is see-through only while both are 'light'. */
+  color-scheme: light;
 }
 
 /* Wide: the demo reads as an app window (about 1.64:1; at 900 tall that is just
@@ -339,13 +244,6 @@
   .demoFrame {
     height: var(--demo-h);
   }
-  .waysLabel {
-    font-size: 1.04cqw;
-    margin-top: 34px;
-  }
-  .tiles {
-    padding-bottom: 40px;
-  }
 }
 
 /* Below ~700px the copied ratios stop being readable — a 7.9% headline on a
@@ -354,7 +252,7 @@
    elements and the same order, and only stops shrinking them. */
 @container (max-width: 700px) {
   .body {
-    padding: 24px 20px 0;
+    padding: 24px 20px 32px;
   }
   .h1 {
     font-size: 2.4rem;
@@ -413,27 +311,5 @@
     margin: 0 -8px;
     height: min(600px, 76svh);
     border-radius: 10px;
-  }
-  .waysLabel {
-    font-size: 0.8rem;
-    margin-top: 40px;
-  }
-  .tiles {
-    gap: 8px;
-    margin-top: 14px;
-    padding-bottom: 40px;
-  }
-  .tile {
-    width: 84px;
-    height: 84px;
-    border-radius: 8px;
-    gap: 8px;
-  }
-  .tileIcon {
-    width: 22px;
-    height: 22px;
-  }
-  .tileLabel {
-    font-size: 0.68rem;
   }
 }

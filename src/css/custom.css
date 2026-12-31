@@ -201,26 +201,41 @@ a:hover {
 }
 
 /* ---------------------------------------------------------------------------
-   Site-wide dark header (ud task d9f0567c, master 2026-08-29 「首屏完全模仿」).
+   Site-wide header. One header on all pages, light or dark with the site's mode
+   (owner, 2026-12-31: the homepage and its demo get both modes; from 2026-08-29
+   until then the bar was dark in both). Never give the homepage a bar of its own:
+   it would change face when a visitor clicks from there into Docs.
 
-   The copied first screen contains the header, and the header is theme-rendered
-   and shared by every page — so it is dark everywhere, on all 266 pages, in
-   both colour modes. That was chosen over swizzling a second navbar for the
-   homepage: two navbars means the header changes face when a visitor clicks
-   from the homepage into Docs, which is worse than a white doc page under a
-   dark bar. The cost is real and is exactly that: white doc pages now sit under
-   a dark bar.
-
-   This supersedes the v7 iron law of "no filled blocks in the header" (task
-   4bd20228) for this element only — the reference's header has one filled
-   button, and the filled/outlined pair IS the hierarchy being copied.
+   The filled/outlined pair on the right IS the hierarchy; it supersedes the v7
+   iron law of "no filled blocks in the header" (task 4bd20228) for this element.
    --------------------------------------------------------------------------- */
 .navbar {
-  --ifm-navbar-background-color: #141413;
-  --ifm-navbar-link-color: #f0ede4;
-  --ifm-navbar-link-hover-color: #ffffff;
-  border-bottom: 1px solid #2b2a27;
+  --bar-ink: #141413;
+  --bar-ink-hover: #000000;
+  --bar-hover: #f3f2ee;
+  --bar-panel: #ffffff;
+  --bar-outline: #bdbab1;
+  --bar-cta: #141413;
+  --bar-cta-hover: #33322e;
+  --bar-cta-ink: #f0ede4;
+
+  --ifm-navbar-background-color: #ffffff;
+  --ifm-navbar-link-color: var(--bar-ink);
+  --ifm-navbar-link-hover-color: var(--bar-ink-hover);
+  border-bottom: 1px solid #e5e7eb;
   box-shadow: none;
+}
+[data-theme='dark'] .navbar {
+  --bar-ink: #f0ede4;
+  --bar-ink-hover: #ffffff;
+  --bar-hover: #23221f;
+  --bar-panel: #1c1b19;
+  --bar-outline: #55534d;
+  --bar-cta: #f0ede4;
+  --bar-cta-hover: #ffffff;
+  --bar-cta-ink: #141413;
+
+  --ifm-navbar-background-color: #141413;
 }
 
 .navbar__title,
@@ -228,7 +243,7 @@ a:hover {
 .navbar__brand,
 .navbar .navbar__toggle,
 .navbar .dropdown > .navbar__link {
-  color: #f0ede4;
+  color: var(--bar-ink);
 }
 
 /* The wordmark takes the display face too — "全站的标题字族用 C" is about the
@@ -242,68 +257,62 @@ a:hover {
 
 .navbar__link:hover,
 .navbar__item.dropdown:hover .navbar__link {
-  color: #ffffff;
+  color: var(--bar-ink-hover);
 }
 
-/* The colour-mode toggle is a theme button, not a navbar__link — without this
-   it keeps Infima's near-black ink and disappears into the dark bar. */
+/* The colour-mode toggle is a theme button, not a navbar__link. */
 .navbar .clean-btn,
 .navbar .clean-btn svg {
-  color: #f0ede4;
+  color: var(--bar-ink);
 }
 .navbar .clean-btn:hover {
-  background-color: #23221f;
+  background-color: var(--bar-hover);
 }
 
-/* The dropdown panel is a light popover hanging off a dark bar; keep it light
-   so its own items stay readable. */
 .navbar .dropdown__menu {
-  background-color: #ffffff;
-}
-[data-theme='dark'] .navbar .dropdown__menu {
-  background-color: #1c1b19;
+  background-color: var(--bar-panel);
 }
 
-/* Right-hand pair, copied in shape: outlined secondary, filled primary. */
+/* Right-hand pair: outlined secondary, filled primary. */
 .navbar__inner .navbar__outline {
-  border: 1px solid #55534d;
+  border: 1px solid var(--bar-outline);
   border-radius: 4px;
   padding: 0.4rem 0.85rem;
-  color: #f0ede4;
+  color: var(--bar-ink);
   margin-left: 0.25rem;
 }
 .navbar__inner .navbar__outline:hover {
-  border-color: #f0ede4;
-  color: #ffffff;
+  border-color: var(--bar-ink);
+  color: var(--bar-ink-hover);
 }
 
 .navbar__inner .navbar__cta {
-  background-color: #f0ede4;
-  color: #141413;
-  border: 1px solid #f0ede4;
+  background-color: var(--bar-cta);
+  color: var(--bar-cta-ink);
+  border: 1px solid var(--bar-cta);
   border-radius: 4px;
   font-weight: 500;
   padding: 0.4rem 0.85rem;
   margin-left: 0.5rem;
 }
 .navbar__inner .navbar__cta:hover {
-  background-color: #ffffff;
-  color: #141413;
+  background-color: var(--bar-cta-hover);
+  color: var(--bar-cta-ink);
 }
 
-/* The collapsed mobile menu drops out of the dark bar, so it inherits it. */
+/* The collapsed mobile menu drops out of the bar, so it inherits it. */
 .navbar-sidebar {
-  background-color: #141413;
-  color: #f0ede4;
+  background-color: var(--ifm-navbar-background-color);
+  color: var(--bar-ink);
 }
 .navbar-sidebar .menu__link,
 .navbar-sidebar .navbar__title,
 .navbar-sidebar .navbar-sidebar__back {
-  color: #f0ede4;
+  color: var(--bar-ink);
 }
 .navbar-sidebar .menu__link:hover {
-  background-color: #23221f;
-  color: #ffffff;
+  background-color: var(--bar-hover);
+  color: var(--bar-ink-hover);
 }
 /* Inside the sheet the two buttons are list rows like every other item —
    the filled/outlined pair only means something in the horizontal bar.
@@ -316,7 +325,7 @@ a:hover {
 .navbar-sidebar .navbar__outline {
   background-color: transparent;
   border: 0;
-  color: #f0ede4;
+  color: var(--bar-ink);
 }
 
 /* ---------------------------------------------------------------------------

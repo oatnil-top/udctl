@@ -9,7 +9,7 @@
     "message": "今天起，把事情交给 Alfred。"
   },
   "alfredp.engine.back": {
-    "message": "← 回首页看全部角度"
+    "message": "← 回首页"
   },
   "alfredp.engine.eyebrow": {
     "message": "引擎"
@@ -223,209 +223,11 @@
   "contact.methods.telegram.title": {
     "message": "Telegram 群"
   },
-  "demo.agents.hint": {
-    "message": "点击任一 Agent"
-  },
-  "demo.graph.hint": {
-    "message": "拖动节点试试"
-  },
-  "demo.kanban.hint": {
-    "message": "拖动卡片试试"
-  },
-  "home4.arch.alfredSub": {
-    "message": "私人管家"
-  },
-  "home4.arch.aria": {
-    "message": "udctl 架构图"
-  },
-  "home4.arch.cli": {
-    "message": "CLI 执行层 — 真正干活的"
-  },
-  "home4.arch.configSub": {
-    "message": "agent 定义 · project"
-  },
-  "home4.arch.configures": {
-    "message": "配置"
-  },
-  "home4.arch.eyebrow": {
-    "message": "架构"
-  },
-  "home4.arch.fires": {
-    "message": "到点触发"
-  },
-  "home4.arch.im": {
-    "message": "IM 入口"
-  },
-  "home4.arch.lede": {
-    "message": "对你，它是一场对话；往下看，是记忆、调度、定时三个系统，压在一个真正干活的执行层上。"
-  },
-  "home4.arch.memory": {
-    "message": "记忆系统"
-  },
-  "home4.arch.orch": {
-    "message": "调度系统"
-  },
-  "home4.arch.orchSub": {
-    "message": "agent 团队 + 常驻 daemon"
-  },
-  "home4.arch.sched": {
-    "message": "定时任务"
-  },
-  "home4.arch.step1": {
-    "message": "① 发一条消息"
-  },
-  "home4.arch.step2": {
-    "message": "② 理解并记住"
-  },
-  "home4.arch.step3": {
-    "message": "③ 派活"
-  },
-  "home4.arch.step4": {
-    "message": "④ 执行"
-  },
-  "home4.arch.step5": {
-    "message": "⑤ 结果回到聊天"
-  },
-  "home4.arch.title": {
-    "message": "udctl 是怎么搭起来的"
-  },
-  "home4.arch.writesBack": {
-    "message": "写回记录"
-  },
-  "home4.arch.you": {
-    "message": "💬 你"
-  },
-  "home4.cta.apiRef": {
-    "message": "API 参考"
-  },
-  "home4.cta.cliRef": {
-    "message": "CLI 参考"
-  },
-  "home4.cta.gettingStarted": {
-    "message": "快速开始"
-  },
-  "home4.cta.compare": {
-    "message": "对比"
-  },
-  "home4.cta.compareBeads": {
-    "message": "对比 Beads"
-  },
-  "home4.cta.compareTaskwarrior": {
-    "message": "对比 Taskwarrior + Vikunja"
-  },
-  "home4.cta.compareVibeKanban": {
-    "message": "对比 Vibe Kanban"
-  },
-  "home4.cta.faq": {
-    "message": "常见问题"
-  },
-  "home4.cta.fine": {
-    "message": "个人免费 · 可自托管 · 五分钟跑起来"
-  },
-  "home4.cta.installLead": {
-    "message": "更喜欢终端？"
-  },
-  "home4.cta.primary": {
-    "message": "开始使用 Alfred"
-  },
-  "home4.cta.title": {
-    "message": "今天起，把事情交给 Alfred。"
-  },
-  "home4.engine.agents.d": {
-    "message": "可雇佣、可组队、可交接的 AI 同事。"
-  },
-  "home4.engine.agents.t": {
-    "message": "Agent 团队"
-  },
-  "home4.engine.eyebrow": {
-    "message": "一个引擎"
-  },
-  "home4.engine.finance.d": {
-    "message": "多币种记账与月度汇总。"
-  },
-  "home4.engine.finance.t": {
-    "message": "账本"
-  },
-  "home4.engine.notes.d": {
-    "message": "长内容与文档，和任务长在一起。"
-  },
-  "home4.engine.notes.t": {
-    "message": "笔记"
-  },
-  "home4.engine.selfhost.d": {
-    "message": "你的数据，在你自己的机器上。"
-  },
-  "home4.engine.selfhost.t": {
-    "message": "自托管"
-  },
-  "home4.engine.tasks.d": {
-    "message": "万物皆任务，视图随你组织。"
-  },
-  "home4.engine.tasks.t": {
-    "message": "任务与看板"
-  },
-  "home4.engine.title": {
-    "message": "五个角度，同一个 udctl"
-  },
-  "home4.hero.ctaDownload": {
-    "message": "下载"
-  },
-  "home4.hero.ctaMeet": {
-    "message": "认识 Alfred →"
-  },
   "home4.hero.ctaPrimary": {
     "message": "开始使用 Alfred"
   },
-  "home4.hero.ctaSelfhost": {
-    "message": "自部署"
-  },
   "home4.hero.ctaStart": {
     "message": "开始使用"
-  },
-  "home4.hero.fine": {
-    "message": "个人免费 · 可自托管 · 桌面、网页、iOS、聊天软件 · 自 2024 年 9 月持续开发"
-  },
-  "home4.hero.stageAria": {
-    "message": "产品展示"
-  },
-  "home4.meet.cta": {
-    "message": "认识 Alfred →"
-  },
-  "home4.meet.eyebrow": {
-    "message": "主打角度"
-  },
-  "home4.meet.lede": {
-    "message": "上面的一切——任务、账本、agent 团队——都可以只通过和 Alfred 聊天来使用。"
-  },
-  "home4.meet.title": {
-    "message": "不想学任何界面？从 Alfred 开始。"
-  },
-  "home4.slide.agents.sub": {
-    "message": "开发、运维、写作各有专人。Alfred 是总管，把活派给最合适的那位。"
-  },
-  "home4.slide.agents.t1": {
-    "message": "一支 agent 团队，"
-  },
-  "home4.slide.agents.t2": {
-    "message": "听你调遣。"
-  },
-  "home4.slide.alfred.sub": {
-    "message": "住在 Telegram 里的私人管家：理解、记住、派活、追踪，结果回到聊天里。"
-  },
-  "home4.slide.alfred.t1": {
-    "message": "你只管说，"
-  },
-  "home4.slide.alfred.t2": {
-    "message": "Alfred 来安排。"
-  },
-  "home4.slide.boards.sub": {
-    "message": "Alfred 记下的每件事，都落进你的看板；想动手管理时，一切都在。"
-  },
-  "home4.slide.boards.t1": {
-    "message": "任务、看板、笔记，"
-  },
-  "home4.slide.boards.t2": {
-    "message": "一处管齐。"
   },
   "home4.slide.finance.sub": {
     "message": "「打车 38 块」——分类、入账、月度汇总，Alfred 顺手就办了。"
@@ -436,29 +238,8 @@
   "home4.slide.finance.t2": {
     "message": "账就记好了。"
   },
-  "home4.slide.knowledge.sub": {
-    "message": "Markdown 笔记、会议记录、决策存档——互相链接成一张网，全文检索一秒找回。"
-  },
-  "home4.slide.knowledge.t1": {
-    "message": "任务即文档，"
-  },
-  "home4.slide.knowledge.t2": {
-    "message": "搜一下，全都在。"
-  },
-  "home4.tab.agents": {
-    "message": "Agents"
-  },
-  "home4.tab.alfred": {
-    "message": "Alfred 对话"
-  },
-  "home4.tab.boards": {
-    "message": "任务看板"
-  },
   "home4.tab.finance": {
     "message": "账本"
-  },
-  "home4.tab.knowledge": {
-    "message": "知识库"
   },
   "home4.vig.ag.bookkeeper": {
     "message": "记账员"
@@ -739,15 +520,6 @@
   "homepage.docs.workspace.title": {
     "description": "Homepage: docs.workspace.title",
     "message": "工作区 & 代理"
-  },
-  "homepage.hero.agentSetup.aria": {
-    "message": "复制 AI 代理接入提示词"
-  },
-  "homepage.hero.agentSetup.copied": {
-    "message": "已复制 — 粘贴给你的 AI 代理"
-  },
-  "homepage.hero.agentSetup.label": {
-    "message": "让你的 AI 代理接入 udctl"
   },
   "homepage.hero.download": {
     "message": "下载桌面应用"
@@ -2270,116 +2042,11 @@
   "home5.hero.fineSince": {
     "message": "自 2024 年 9 月持续开发"
   },
-  "home5.hero.ways": {
-    "message": "其它使用 udctl 的方式："
-  },
-  "home5.agent.label": {
-    "message": "带了 AI Agent？把这句粘给它"
-  },
-  "home5.tile.desktop": {
-    "message": "桌面端"
-  },
-  "home5.tile.web": {
-    "message": "网页版"
-  },
-  "home5.tile.ios": {
-    "message": "iOS"
-  },
-  "home5.tile.android": {
-    "message": "Android"
-  },
-  "home5.tile.chat": {
-    "message": "聊天软件"
-  },
-  "home5.tile.terminal": {
-    "message": "命令行"
-  },
-  "home5.tile.extension": {
-    "message": "浏览器扩展"
-  },
   "home8.demo.fullWindow": {
     "message": "整窗打开"
   },
   "home8.demo.frameTitle": {
     "message": "udctl 可试玩演示"
-  },
-  "home7.video.eyebrow": {
-    "message": "介绍短片"
-  },
-  "home7.video.title": {
-    "message": "两分钟内看懂它。"
-  },
-  "home7.video.aria": {
-    "message": "udctl 介绍视频，时长 1 分 50 秒，带配音和画面字幕"
-  },
-  "home6.what.eyebrow": {
-    "message": "udctl 是什么"
-  },
-  "home6.what.title": {
-    "message": "老实说，它是一大堆东西。"
-  },
-  "home6.what.agile.t": {
-    "message": "一套敏捷项目追踪"
-  },
-  "home6.what.agile.d": {
-    "message": "看板、sprint、backlog、燃尽图——你原本要在 Jira 里跑的那一套。"
-  },
-  "home6.what.docs.t": {
-    "message": "一个知识库"
-  },
-  "home6.what.docs.d": {
-    "message": "每张卡都是一篇 Markdown 文档；笔记、全文搜索、链接图谱——你原本要写在 Confluence 里的那些页面。"
-  },
-  "home6.what.vault.t": {
-    "message": "一个本地笔记文件夹"
-  },
-  "home6.what.vault.d": {
-    "message": "{pull} 把任务铺成 Obsidian 能直接打开的 .md 文件；改完，{push} 推回去。自部署自带同步，不是另外买的东西；图片等嵌入资源自动管理——拉下来就是 ![[…]] 嵌入，推回去自动挂回卡。"
-  },
-  "home6.what.vpath.t": {
-    "message": "一棵虚拟目录树"
-  },
-  "home6.what.vpath.d": {
-    "message": "任务、文件、技能、图表挂在同一棵目录树上，在 app 里像文件管理器一样翻。"
-  },
-  "home6.what.ledger.t": {
-    "message": "一本账"
-  },
-  "home6.what.ledger.d": {
-    "message": "支出、预算、账户——多币种。"
-  },
-  "home6.what.calendar.t": {
-    "message": "一个日历，外加甘特图"
-  },
-  "home6.what.calendar.d": {
-    "message": "启动和截止，落在月历上，也落在时间轴上。"
-  },
-  "home6.what.cli.t": {
-    "message": "一个 kubectl 风格的命令行"
-  },
-  "home6.what.cli.d": {
-    "message": "{get}、{apply}——同一批卡，在终端里管。"
-  },
-  "home6.what.agents.t": {
-    "message": "一个 agent 编排台"
-  },
-  "home6.what.agents.d": {
-    "message": "雇一支各有所长的 agent 团队——组队、派活、定时唤醒；还有一位住在你 Telegram 里的管家。"
-  },
-  "home6.what.selfhost.t": {
-    "message": "……而且自部署"
-  },
-  "home6.what.selfhost.d": {
-    "message": "这一整套，可以跑在你自己的机器上——个人免费，账单里没有「每人每月」。"
-  },
-  "home6.what.turn": {
-    "message": "看着就很难学？没错——如果要你亲自操作，它确实复杂。"
-  },
-  "home6.what.mention": {
-    "message": "@dev 把这个 bug 修了"
-  },
-  "home6.what.catch": {
-    "message": "但你不用。在任何一张卡上留一句 {mention}——这句话本身就会启动一个 agent 会话：绑在这张卡上，进度写回卡里，结果回到你这句话底下。看板、命令行、聊天窗，底下是同一份数据。AI 替你操作这一切，你一样都不用学。"
   },
   "oss.hero.eyebrow": {
     "message": "开源组件"

@@ -1,8 +1,6 @@
 /**
- * PhoneDemo — the Alfred chat playback. Styles moved out of butler.module.css
- * (task b00f9e8f) so the demo is a self-contained module used by both /alfred
- * (framed, standalone figure) and the homepage hero stage (frameless: the
- * stage supplies the frame). Tokens come from the enclosing .scope.
+ * PhoneDemo — the Alfred chat playback on /alfred. Tokens come from the
+ * enclosing .scope (butler.module.css).
  */
 
 .phone {
@@ -15,31 +13,6 @@
   justify-self: end;
   width: 100%;
   margin: 0;
-}
-
-/* Inside the hero stage the frame (border, shadow, radius) belongs to the
- * stage box — the demo just fills it. */
-.frameless {
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-  max-width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-/* The stage is a fixed 400px frame — tighten the chat metrics slightly so all
- * five beats fit without clipping. */
-.frameless .chat {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  padding: 12px 14px 14px;
-  gap: 8px;
-}
-.frameless .msg {
-  font-size: 0.82rem;
-  padding: 8px 12px;
 }
 
 .phoneHead {
@@ -156,9 +129,6 @@
 @media (max-width: 880px) {
   .phone {
     justify-self: stretch;
-    max-width: 100%;
-  }
-  .frameless {
     max-width: 100%;
   }
 }

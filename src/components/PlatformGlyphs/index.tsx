@@ -5,10 +5,8 @@ import styles from './styles.module.css';
 /**
  * The one drawn icon set for our seven access surfaces.
  *
- * Shared by the homepage hero tile row (src/pages/index.tsx) and the download
- * page's platform census (src/pages/download.tsx) — it used to live inside
- * download.tsx, and the copy that grew on the homepage drifted from it the
- * moment the homepage redrew two glyphs. One definition, two consumers.
+ * Used by the download page's platform census (src/pages/download.tsx). The
+ * homepage's tile row used it too until that row was removed (2026-12-31).
  *
  * DRAWN, NOT VENDOR MARKS — and that is a licence fact, not a style
  * preference. Three of the seven (Desktop / Web / Terminal) are CATEGORIES and
@@ -70,9 +68,7 @@ export function PlatformGlyphDefs(): ReactNode {
 }
 
 /**
- * One glyph. `className` carries the size — the two consumers draw at
- * different scales (22px on the download page, a share of the hero width on
- * the homepage), so the size never lives here.
+ * One glyph. `className` carries the size, so the size never lives here.
  */
 export function PlatformGlyph({id, className}: {id: string; className?: string}): ReactNode {
   return (

@@ -16,7 +16,7 @@ automatically via Cloudflare Workers Builds on push to `main`. i18n: `en`
   single-file `{en, zh}` string maps switched on `i18n.currentLocale`
   (see `src/pages/configuration.tsx`) — no page mirror files.
 - `docs/` — plain, structured markdown with stable URLs. AI agents consume these
-  as raw text (the homepage agent-setup prompt flow fetches
+  as raw text (the agent-setup prompt flow fetches
   `https://udctl.com/agent-setup/prompt.md`, served as `text/markdown` from
   `static/`), so keep them machine-readable: no React components, no visual
   tricks, facts stated plainly. The rendered HTML is a byproduct for human readers.
@@ -34,7 +34,7 @@ automatically via Cloudflare Workers Builds on push to `main`. i18n: `en`
   `go-backend/internal/config/config.go` in the main repo — any variable
   add/rename/default change there must update the page's `REFERENCE` data and the
   ConfigBuilder banner strings in the same task.
-- The homepage "Fetch <url>" agent-setup prompt is served from
+- The "Fetch <url>" agent-setup prompt is served from
   `static/agent-setup/prompt.md`, but since card `d8a154e9` that file is
   **generated — do not hand-edit it** (it opens with a provenance stamp saying so).
   The single source is the template module

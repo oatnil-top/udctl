@@ -4,13 +4,10 @@ import Translate, {translate} from '@docusaurus/Translate';
 import styles from './PhoneDemo.module.css';
 
 /**
- * Alfred chat playback demo. Extracted from /alfred (task b00f9e8f) so the
- * homepage hero stage shows the same simulation instead of a screenshot.
- * `frameless` drops the figure's own border/shadow for use inside the stage
- * frame. Translate ids stay under alfredp.phone.* — they predate the move and
- * the ZH translations key on them.
+ * Alfred chat playback demo, the hero of /alfred. Translate ids stay under
+ * alfredp.phone.* — the ZH translations key on them.
  */
-export default function PhoneDemo({frameless = false}: {frameless?: boolean}) {
+export default function PhoneDemo() {
   // Remounting the message list restarts every CSS animation — that's the replay.
   const [playId, setPlayId] = useState(0);
 
@@ -71,7 +68,7 @@ export default function PhoneDemo({frameless = false}: {frameless?: boolean}) {
   ];
 
   return (
-    <figure className={frameless ? `${styles.phone} ${styles.frameless}` : styles.phone}>
+    <figure className={styles.phone}>
       {/* The demo marker must live in the TEXT FLOW, not in styling (task
           15455d96 item 4): stripped of CSS, this dialog reads like an
           operation log, and a fetching agent was quoting it as one. The

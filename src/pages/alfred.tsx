@@ -9,8 +9,7 @@ import styles from './butler.module.css';
 
 /**
  * Alfred's dedicated page, design v4 (task 84ce8bf7, note fc24c386). Carries the
- * full butler narrative: chat-demo hero (PhoneDemo, shared with the homepage
- * hero stage — src/components/HeroDemos/) → four verbs (understand / remember /
+ * full butler narrative: chat-demo hero (PhoneDemo) → four verbs (understand / remember /
  * delegate / track) → the journey of one message → the engine behind him → CTA.
  * Mirrored as /alfred in the Vite app — keep structure and copy aligned when
  * editing either. Get-started CTAs point at /download (boss decision
@@ -184,7 +183,7 @@ function EngineSection() {
           </p>
         </div>
         <Link className={styles.btnGhost} to="/">
-          <Translate id="alfredp.engine.back">← All angles on the homepage</Translate>
+          <Translate id="alfredp.engine.back">← Back to the homepage</Translate>
         </Link>
       </div>
     </section>

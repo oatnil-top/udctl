@@ -43,6 +43,47 @@ Merged to `main`, not in any published build yet. These ship with the next versi
   (Nothing owed right now: every bullet that was listed here was folded into v0.171.0.)
 -->
 
+## v0.215.0 (2027-01-01)
+
+**There is a Chat in the sidebar: ask a model directly, with no agent and no computer online. Images and files in a conversation load when you are about to see them. Sessions on Pi work now.** This version adds two database migrations.
+
+### New Features
+
+- **Chat.** One more row in the sidebar. Open it and ask; the model configured on the server answers, and you see the words as they are written. It only talks: it has no tools and does not read or write your cards. It answers only what you say yourself, not what an agent or a scheduled job writes. To get something done, @mention an agent there, and that agent answers from then on. You can change its name and the colour of its avatar.
+- Chat counts against the same daily allowance per person as before. When there is no model, the model has no price, or today's allowance is used up, the page says what is missing and where to set it.
+- When an answer of Chat's is cut off, what was written stays, and you can have it continued or answered again.
+- **Copy a message as Markdown or rich text.** Right-click a message and choose "Copy as". The Markdown is the original text, links included.
+
+### Improvements
+
+- Images and files in conversations, cards and notes load when they are about to come into view.
+- The activity feed and the storage settings ask the database for less.
+- While editing, hold Cmd or Ctrl and click a link to a file to open it.
+
+### Bug Fixes
+
+- A file link from an agent opens beside the conversation even when its id is short; it no longer turns into a download. `.drawio.png` files open there too.
+- A session on Pi gets its briefing and long messages, and its state changes when it stops to wait for you.
+- On a local install, "Settings > AI" offers the AI provided by udctl.com again.
+- An image copied from full screen or from a comment is pasted as that file.
+
+### Known Issues
+
+- Images load as they scroll into view; when scrolling up, the text may occasionally jump a little. Fix in the next version.
+- If you already have an agent named chat, the Chat row does not appear.
+- Pi on Windows has not been tried.
+- The known issues of v0.214.0 that are not listed as fixed above still apply.
+
+### Upgrade Notes
+
+- **Back up the database before upgrading.** From v0.214.0 there are two migrations, `00187` and `00188`: one adds an index, one adds a column. No existing data is changed.
+- **The first start takes longer** while the index is built, about ten seconds on a large SQLite database. `Applied migration` in the log means it is working. Do not go back to the old version because of it.
+- **Upgrade the server first**, then the desktop app and the CLI.
+- To go back to v0.214.0, change the version. The database can stay as it is. The Chat row and its conversations stay, but nobody answers there until you upgrade again.
+- CLI: `npm i -g @oatnil/ud` or `brew update && brew upgrade ud`; if you installed the CLI from the desktop app, update the desktop app instead. Then `ud --version` prints `udctl version 0.215.0`.
+
+---
+
 ## v0.214.0 (2026-12-31)
 
 **Files open beside the conversation, what you have open on the right goes along with your message, and every message shows whether it arrived and what the agent is doing with it.** This version adds two database migrations.

@@ -18,7 +18,7 @@ It is off until you turn it on. Before that, the app does not send your content 
 ## Two things to know before you turn it on
 
 1. **It has a daily limit.** Once today's allowance is used up, it stops until the next day; the allowance resets at 00:00 UTC. One Alfred answer can take several model calls. While it is on, the line above the conversation input shows what is left, for example "via udctl.com · 27 of 30 left today". There is also a daily cap per network and a daily total for udctl.com; when any of them runs out, Alfred says which one in the thread.
-2. **Your conversation leaves this computer.** Once on, your conversations with Chat and with Alfred, your global instructions, and the cards Alfred reads to answer are sent to udctl.com and passed on to the model provider (Anthropic) to generate the answer. Chat reads no cards.
+2. **Your conversation leaves this computer.** Once on, your conversations with Chat and with Alfred, your global instructions, and what Alfred uses to answer, such as the cards it reads, are sent to udctl.com and passed on to the model provider (Anthropic) to generate the answer. Chat reads no cards.
 
 ## What is sent, and where
 
@@ -27,10 +27,10 @@ Only three kinds of request go to udctl.com, and only while the option is on:
 | Request | When |
 |---|---|
 | Enroll | Once, when you click **Turn on**. udctl.com returns an anonymous access token that this install uses from then on. |
-| Message | When Chat or Alfred answers you. The request carries the conversation, your global instructions, the usernames of the people speaking, Alfred's prompt and the principles you wrote for it, and the cards and the list of agents, with their owners' names, that Alfred read. Where a username is a login email, Chat replaces it with a neutral name and Alfred sends it as it is. |
+| Message | When Chat or Alfred answers you. The request carries the conversation, your global instructions, and what Alfred uses to answer, such as the cards it reads. |
 | Usage | When you open a conversation or the settings page, right after turning it on, and after an answer ends. |
 
-There is no timer and no background heartbeat. The requests carry no machine ID, install ID or app version. udctl.com recognises this install by the anonymous token. udctl.com's access log records the source IP address and request time, not the conversation content.
+There is no timer and no background heartbeat. The requests carry no machine ID, install ID or app version. udctl.com's access log records the source IP address and request time, not the conversation content.
 
 Only Chat, Alfred and conversation answers use it. Other AI features (AI actions on tasks, notes and images, receipt scanning, scheduled AI jobs) do not; they still need a provider of your own.
 

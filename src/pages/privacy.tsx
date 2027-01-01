@@ -31,7 +31,7 @@ function HeroSection() {
         </Translate>
       </p>
       <p className={styles.heroDate}>
-        <Translate id="privacy.lastUpdated">Last updated: August 2026</Translate>
+        <Translate id="privacy.lastUpdated">Last updated: January 2027</Translate>
       </p>
     </section>
   );
@@ -92,7 +92,7 @@ function PolicyContent() {
             </Translate>
             <strong className={styles.highlight}>
               <Translate id="privacy.sections.yourChoices.p1_highlight">
-                your data stays 100% on your device, never touches any server. Or you can Self-Host — run your own instance, full control, your infrastructure.
+                your data stays on your device; only when you turn on something that needs the network, such as AI, is what it uses sent out. Or you can Self-Host — run your own instance, full control, your infrastructure.
               </Translate>
             </strong>
           </span>,
@@ -149,7 +149,7 @@ function PolicyContent() {
           // p1b: same wording as the in-app privacy page (ud-vite-app pages.json
           // privacy.sections.thirdParties.p1b), ud card 62586f49.
           <Translate key="p1b" id="privacy.sections.thirdParties.p1b">
-            {"The desktop app and self-hosted instances send nothing to udctl.com by default. If you turn on the AI provided by udctl.com, the following is passed through udctl.com to the model provider: your conversations with Chat and with Alfred (including what other people say in them), your global instructions, the usernames of the people speaking, Alfred's prompt and the principles you wrote for it, and the cards and the list of agents, with their owners' names, that Alfred reads. Where a username is a login email, Chat replaces it with a neutral name and Alfred sends it as it is. udctl.com's access log records the source IP address and request time, not the conversation content."}
+            {"The desktop app and self-hosted instances do not send your content to udctl.com by default. If you turn on the AI provided by udctl.com, the following is passed through udctl.com to the model provider: your conversations with Chat and with Alfred (including what other people say in them), your global instructions, the usernames of the people speaking, Alfred's prompt and the principles you wrote for it, and the cards and the list of agents, with their owners' names, that Alfred reads. Where a username is a login email, Chat replaces it with a neutral name and Alfred sends it as it is. udctl.com's access log records the source IP address and request time, not the conversation content."}
           </Translate>,
           <Translate key="p2" id="privacy.sections.thirdParties.p2">
             {"This website uses Google Analytics. oatnil.com \u2014 the marketing and documentation site you are reading this on \u2014 loads Google Analytics (measurement ID G-B3E5P48S9Y) with IP anonymisation enabled, to count page views. The apps do not load it, and there is no advertising or cross-site tracking anywhere."}
@@ -230,7 +230,7 @@ function PolicyContent() {
             </div>
             <div className={styles.optionCardDescription}>
               <Translate id="privacy.options.desktop.description">
-                100% local, your device only
+                Your data is stored on your device
               </Translate>
             </div>
           </div>

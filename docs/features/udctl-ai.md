@@ -7,7 +7,7 @@ description: Chat and Alfred need an AI model to answer. On the desktop app or a
 
 Chat and Alfred need an AI model to answer. On the desktop app or a single-user self-hosted install with no model of your own, you can turn on the AI provided by udctl.com instead of adding an API key. No sign-up is needed.
 
-It is off until you turn it on. Before that, the app sends nothing to udctl.com.
+It is off until you turn it on. Before that, the app does not send your content to udctl.com.
 
 ## Who gets it, and where
 

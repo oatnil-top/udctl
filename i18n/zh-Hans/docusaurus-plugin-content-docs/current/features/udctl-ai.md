@@ -7,7 +7,7 @@ description: Chat 和 Alfred 要有 AI 模型才能回答。桌面版或单人�
 
 Chat 和 Alfred 要有 AI 模型才能回答。桌面版或单人自托管实例上还没有自己的模型时，可以不填 API key,直接开启 udctl.com 提供的 AI。不用注册。
 
-它默认关闭。开启之前，应用不向 udctl.com 发送任何内容。
+它默认关闭。开启之前，应用不会把你的内容发给 udctl.com。
 
 ## 谁能用，在哪里开
 

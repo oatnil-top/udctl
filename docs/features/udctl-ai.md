@@ -27,7 +27,7 @@ Only three kinds of request go to udctl.com, and only while the option is on:
 | Request | When |
 |---|---|
 | Enroll | Once, when you click **Turn on**. udctl.com returns an anonymous access token that this install uses from then on. |
-| Message | When Chat or Alfred answers you. The request carries the conversation, your global instructions, the usernames of the people speaking, and the cards Alfred read. Where a username is a login email, Chat replaces it with a neutral name and Alfred sends it as it is. |
+| Message | When Chat or Alfred answers you. The request carries the conversation, your global instructions, the usernames of the people speaking, Alfred's prompt and the principles you wrote for it, and the cards and the list of agents, with their owners' names, that Alfred read. Where a username is a login email, Chat replaces it with a neutral name and Alfred sends it as it is. |
 | Usage | When you open a conversation or the settings page, right after turning it on, and after an answer ends. |
 
 There is no timer and no background heartbeat. The requests carry no machine ID, install ID or app version. udctl.com recognises this install by the anonymous token. udctl.com's access log records the source IP address and request time, not the conversation content.

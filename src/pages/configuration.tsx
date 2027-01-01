@@ -31,7 +31,7 @@ interface VarRow {
   badges?: Badge[];
   desc: L; // `backticks` render as inline code
   metaDefault?: string; // raw text, may contain `code`
-  metaFlags: string;
+  metaFlags?: string; // omitted when the variable has no CLI flag
 }
 
 interface Category {
@@ -382,6 +382,16 @@ const REFERENCE: Category[] = [
         },
         metaFlags: '--ocr-endpoint, …',
       },
+      {
+        id: 'ud_server_runtime_enabled',
+        names: ['UD_SERVER_RUNTIME_ENABLED'],
+        badges: [{kind: 'warn', label: {en: 'Off by default', zh: '默认关闭'}}],
+        desc: {
+          en: 'Lets agents answer inside the server. Off by default since v0.210.0: Alfred and every other agent answer from a machine you have connected (the desktop app, or `ud daemon start`), and the app hides the server options. Set it to `true` and restart to let agents run on the server again; the answers the server writes then need an AI provider. Nothing is deleted while it is off: an agent saved to run on the server runs on a connected machine until you turn it on, and a scheduled message saved with runtime `server` reports that it is off each time it runs. Environment variable only, no CLI flag.',
+          zh: '允许 agent 在服务器里回答。从 v0.210.0 起默认关闭：Alfred 和其他 agent 都在你连接的机器上回答（桌面版，或 `ud daemon start`），应用里也不显示服务器相关的选项。设为 `true` 并重启，agent 就能重新在服务器上运行；服务器写的回答需要有 AI 服务。关闭期间不会删除任何东西：设成在服务器上运行的 agent 会先在连接的机器上运行，直到你打开它；运行位置存成 `server` 的定时消息，每次运行都会报告它已关闭。只能用环境变量设置，没有命令行参数。',
+        },
+        metaDefault: '`false`',
+      },
     ],
   },
   {
@@ -509,8 +519,8 @@ const UI = {
   eyebrow: {en: 'udctl · Self-hosting', zh: 'udctl · 自部署'},
   title: {en: 'Configuration Reference', zh: '配置参考'},
   lede: {
-    en: 'Build a working configuration below, then look anything up in the full reference. Every setting can be given three ways, in order of precedence: CLI flag › environment variable › built-in default. A `.env` file in the working directory is loaded automatically.',
-    zh: '先用下面的生成器搭出一份可用配置，再到完整参考里查任何一项。每个配置项都有三种设置方式，优先级从高到低：CLI flag › 环境变量 › 内置默认值。工作目录下的 `.env` 文件会被自动加载。',
+    en: 'Build a working configuration below, then look anything up in the full reference. Settings can be given three ways, in order of precedence: CLI flag › environment variable › built-in default. An entry that lists no flag is set by environment variable only. A `.env` file in the working directory is loaded automatically.',
+    zh: '先用下面的生成器搭出一份可用配置，再到完整参考里查任何一项。配置项有三种设置方式，优先级从高到低：CLI flag › 环境变量 › 内置默认值。没有列出 Flag 的条目只能用环境变量设置。工作目录下的 `.env` 文件会被自动加载。',
   },
   values: {
     en: 'On/off settings accept `true/false`, `1/0`, `yes/no`, `on/off` and `enabled/disabled`, in any case and ignoring surrounding spaces. A value that cannot be read is **not** quietly replaced by the default: the server refuses to start and names the variable, what it received, and the accepted spellings. The same goes for numbers. Leaving a variable empty (`CRON_ENABLED=`) uses the default and logs a warning — remove the line instead if that is what you meant.',
@@ -681,10 +691,12 @@ export default function ConfigurationPage(): ReactNode {
                         {inline(row.metaDefault)}
                       </span>
                     )}
-                    <span>
-                      <span className={styles.metaKey}>{t(UI.flagKey)}</span>
-                      <code>{row.metaFlags}</code>
-                    </span>
+                    {row.metaFlags && (
+                      <span>
+                        <span className={styles.metaKey}>{t(UI.flagKey)}</span>
+                        <code>{row.metaFlags}</code>
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

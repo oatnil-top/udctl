@@ -168,7 +168,7 @@ Custom URI schemes for cross-referencing in task body/notes:
 Skills are reusable instruction sets that enhance agent capabilities:
 - **Builtin skills**: `ud get skills` lists them; `ud describe skill <name>` reads one
 - **Custom skills**: User-created, stored in the database
-- **Community skills**: Installable from the ud-schemas registry via @market-helper
+- **Community skills**: Installable from the ud-schemas registry: `ud market search <keyword>` to find one, `ud market install skill <name>` to install it
 
 ### Resources & Attachments
 

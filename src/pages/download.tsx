@@ -53,6 +53,7 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {Check, ChevronRight, Copy, Download as DownloadIcon, ExternalLink} from 'lucide-react';
 
 import {PlatformGlyph, PlatformGlyphDefs} from '@site/src/components/PlatformGlyphs';
+import {gaEvent} from '@site/src/lib/analytics';
 
 import versionConfig from '../../version.json';
 import styles from './download.module.css';
@@ -84,18 +85,11 @@ brew install ud`;
 
 type L = {en: string; zh: string};
 
-// Click analytics -> GA4 (card 925a4a3a). Standard events + standard params so the
-// Data API can read them without registered custom dimensions. Docusaurus's gtag
-// plugin injects window.gtag; absent (SSR, blocked, dev) = silent no-op.
-// .exe is NOT sent by hand: enhanced measurement already records its file_download,
-// and a second event would double the count. dl.udctl.com is a subdomain of
-// udctl.com, so GA4 treats it as on-site and records no outbound click for it.
-type Gtag = (command: 'event', name: string, params: Record<string, string>) => void;
-
-function gaEvent(name: string, params: Record<string, string>) {
-  const gtag = (typeof window !== 'undefined' ? (window as {gtag?: Gtag}).gtag : undefined);
-  if (typeof gtag === 'function') gtag('event', name, params);
-}
+// Click analytics -> GA4 (card 925a4a3a); the events are described in src/lib/analytics.ts.
+// Standard events + standard params so the Data API can read them without registered
+// custom dimensions. .exe is NOT sent by hand: enhanced measurement already records its
+// file_download, and a second event would double the count. dl.udctl.com is a subdomain
+// of udctl.com, so GA4 treats it as on-site and records no outbound click for it.
 
 /** file_download for dmg / AppImage / apk; skips .exe (see above). */
 function trackDownload(url: string) {

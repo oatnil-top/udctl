@@ -75,6 +75,9 @@ const config: Config = {
     },
   ],
 
+  // Site-wide click events for GA4 (open web app, copied install commands).
+  clientModules: ['./src/clientModules/conversions.ts'],
+
   presets: [
     [
       'classic',

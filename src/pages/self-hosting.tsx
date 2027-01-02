@@ -669,6 +669,16 @@ function DeploySection() {
         </Translate>
       </div>
 
+      {/* Same statement as the Helm chart's README and values.yaml: keep them in step. */}
+      <div className={styles.s3note}>
+        <b>
+          <Translate id="selfhosting.encryption.title">Want Telegram or Slack?</Translate>
+        </b>{' '}
+        <Translate id="selfhosting.encryption.desc">
+          Set UD_ENCRYPTION_KEY (Helm: backend.encryptionKey) to the output of openssl rand -hex 32. Without it Telegram and Slack cannot be connected; everything else works. Set it once and never change it: bot tokens stored with the old key become unreadable.
+        </Translate>
+      </div>
+
       {/* Only the compose tabs need a separate "bring it up" step; the npm,
           brew and helm blocks end with their own start command. */}
       {'compose' in current && current.compose ? (

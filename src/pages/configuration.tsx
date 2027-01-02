@@ -402,10 +402,10 @@ const REFERENCE: Category[] = [
         id: 'frontend_url',
         names: ['FRONTEND_URL'],
         desc: {
-          en: 'Where shareable links point when generated outside a browser (e.g. from the desktop app). Set it to the same public URL as `HOST_DOMAIN` for all-in-one deployments.',
-          zh: '在浏览器之外（如桌面应用）生成分享链接时的指向。all-in-one 部署请设为与 `HOST_DOMAIN` 相同的公网 URL。',
+          en: 'Address of the web app. The `ud login --web` confirm link, share links and the redirect after an OAuth login point there. Leave it unset when the web app is reached at `HOST_DOMAIN`, which is the case for every setup on the self-hosting page; set it only when the web app has an address of its own. Up to v0.215.0 the default was `http://localhost:12000`: on those versions set it to the same URL as `HOST_DOMAIN`.',
+          zh: '网页端的地址。`ud login --web` 的确认链接、分享链接和第三方登录后的跳转都指向它。网页就在 `HOST_DOMAIN` 上打开时不用设，自部署页上的几种装法都是这样；只有网页另有地址时才需要设。v0.215.0 及更早版本的默认值是 `http://localhost:12000`，那些版本请设为与 `HOST_DOMAIN` 相同的 URL。',
         },
-        metaDefault: '`http://localhost:12000`',
+        metaDefault: '`HOST_DOMAIN`',
         metaFlags: '--frontend-url',
       },
       {

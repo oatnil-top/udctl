@@ -12,6 +12,8 @@ import {
   FolderInput,
 } from 'lucide-react';
 
+import {trackInstallCopy} from '@site/src/lib/analytics';
+
 import styles from './self-hosting.module.css';
 
 // --- Free Pro trial license, valid until 2027-04-02 (dev-phase, shared publicly on purpose) ---
@@ -217,6 +219,7 @@ function renderCode(code: string): ReactNode {
 function CodeBlock({name, code, wrap}: {name: string; code: string; wrap?: boolean}) {
   const [copied, setCopied] = useState(false);
   const onCopy = () => {
+    trackInstallCopy(code);
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(code).then(
         () => {
@@ -315,6 +318,7 @@ function HeroSection() {
 function HeroCopy() {
   const [copied, setCopied] = useState(false);
   const onCopy = () => {
+    trackInstallCopy(HERO_RUN);
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(HERO_RUN).then(
         () => {
